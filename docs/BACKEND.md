@@ -274,7 +274,7 @@ while 400 wait for review.
 ## Two museums, one database
 
 This app (the clay pavilion) and
-[`virtual-walkthrough`](https://github.com/cxacraftecosystem-ui/virtual-walkthrough) (the hand block printing
+[`virtual-walkthrough`](https://github.com/craftecosystem-ui/virtual-walkthrough) (the hand block printing
 museum) are two Vercel projects that share one Supabase database and one S3 bucket. `src/site.ts` decides which
 museum a build is (`SITE.id`: `clay` here, `hand-block` there) and is the only file that differs between the two
 repositories by design.
