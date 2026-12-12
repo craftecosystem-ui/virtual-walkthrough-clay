@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
+import pg from 'pg'
 import { PostgresDb } from '../../src/server/db/postgres'
 import type { Param } from '../../src/server/db/types'
 
@@ -43,16 +44,21 @@ describe('PostgresDb pool', () => {
     assert.equal(db.pool.options.idleTimeoutMillis, 5_000)
   })
 
-  it('on Vercel, holds the invocation open after each release until idle clients have closed', async () => {
+  it('on Vercel, holds the invocation open after each release until idle clients have closed', async (t) => {
     Object.assign(process.env, { VERCEL: '1', VERCEL_URL: 'museum.example.vercel.app', VERCEL_REGION: 'bom1' })
     const held: Array<Promise<unknown>> = []
     scope[REQUEST_CONTEXT] = { get: () => ({ waitUntil: (promise: Promise<unknown>) => held.push(promise) }) }
     mock.timers.enable({ apis: ['setTimeout'] })
+    // The hook extends the request that checked a client out (@vercel/functions 3.11.3 and later), so
+    // the released client has to come from the pool's connect; pg's own connect is stubbed.
+    const client = {}
+    t.mock.method(pg.Pool.prototype, 'connect', async () => client)
 
     const db = new PostgresDb({ connectionString: DATABASE_URL })
     assert.equal(db.pool.listenerCount('release'), 1)
 
-    db.pool.emit('release', undefined, {})
+    assert.equal(await db.pool.connect(), client)
+    db.pool.emit('release', undefined, client)
     assert.equal(held.length, 1, 'the release extended the invocation')
 
     let done = false
