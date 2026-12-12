@@ -12,7 +12,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Web-Next.js_16-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Web: Next.js 16">
-  <img src="https://img.shields.io/badge/3D-Three.js_r186-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="3D: Three.js r186">
+  <img src="https://img.shields.io/badge/3D-Three.js_r187-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="3D: Three.js r187">
   <img src="https://img.shields.io/badge/Data-Postgres_17_+_S3-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Data: Postgres 17 and S3">
   <img src="https://img.shields.io/badge/Host-Vercel_bom1-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Host: Vercel, Mumbai">
   <a href="https://clay-traditions.vercel.app"><img src="https://img.shields.io/badge/Visit-clay--traditions-1E1B2E?style=for-the-badge&labelColor=CD9200" alt="Visit the pavilion"></a>
@@ -64,7 +64,7 @@ printing museum, and curators run every piece, maker and tour stop from there.
 </picture>
 
 One Next.js 16 app serves the landing page, the 3D pavilion, the admin and the API. The pavilion renders with
-Three.js r186 through React Three Fiber, loads its content from `/api/content` and falls back to the bundled
+Three.js r187 through React Three Fiber, loads its content from `/api/content` and falls back to the bundled
 `src/museum/config` when the API cannot be reached. Media goes from the browser straight to S3 with presigned
 URLs, so a large scan never passes through a function. `src/site.ts` makes this build the clay site, and every per-site
 row it reads or writes carries `site = 'clay'`.
@@ -179,7 +179,7 @@ from the forecourt are ready; the rest of the museum is prepared in the backgrou
 
 | Layer | Stack |
 |---|---|
-| Scene | Three.js r186, React Three Fiber 9, drei 10, postprocessing, three-gpu-pathtracer, three-mesh-bvh, `@react-three/xr` 6 |
+| Scene | Three.js r187, React Three Fiber 9, drei 10, postprocessing, three-gpu-pathtracer, three-mesh-bvh, `@react-three/xr` 6 |
 | App | Next.js 16 (App Router, Route Handlers), React 19.3, zustand 5, OpenSeadragon 6 |
 | Data | `pg` against Supabase Postgres 17, or `node:sqlite` locally; AWS SDK v3 for S3 |
 | Capture | glTF Transform 4 and meshoptimizer in Web Workers, DZI tiling in the browser |

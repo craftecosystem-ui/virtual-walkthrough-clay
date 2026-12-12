@@ -7,13 +7,14 @@
  */
 import './bvhWorkerGlobals'
 import { BufferAttribute, BufferGeometry } from 'three'
-import { MeshBVH, type MeshBVHOptions } from 'three-mesh-bvh'
+import { MeshBVH, type BVHOptions } from 'three-mesh-bvh'
 
 type TypedIndex = Uint16Array | Uint32Array
 interface Job {
   index: TypedIndex | null
   position: Float32Array
-  options: MeshBVHOptions & {
+  normalized?: boolean
+  options: BVHOptions & {
     includedProgressCallback?: boolean
     groups?: { start: number; count: number; materialIndex?: number }[]
   }
@@ -22,11 +23,12 @@ interface Job {
 const post = (message: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(message, transfer)
 
 self.onmessage = ({ data }: MessageEvent<Job>) => {
-  const { index, position, options } = data
-  let prevTime = -1
+  const { index, position, normalized = false, options } = data
+  // a new worker's clock starts near 0: -Infinity posts the first update
+  let prevTime = -Infinity
   try {
     const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new BufferAttribute(position, 3, false))
+    geometry.setAttribute('position', new BufferAttribute(position, 3, normalized))
     if (index) geometry.setIndex(new BufferAttribute(index, 1, false))
     if (options.includedProgressCallback) {
       options.onProgress = (p: number) => {
@@ -41,15 +43,16 @@ self.onmessage = ({ data }: MessageEvent<Job>) => {
     for (const g of options.groups ?? []) geometry.addGroup(g.start, g.count, g.materialIndex)
 
     const bvh = new MeshBVH(geometry, options)
-    const serialized = MeshBVH.serialize(bvh)
+    const serialized = MeshBVH.serialize(bvh, { cloneBuffers: false })
     const shared = (b: ArrayBufferLike) => typeof SharedArrayBuffer !== 'undefined' && b instanceof SharedArrayBuffer
-    let transfer: ArrayBufferLike[] = [position.buffer, ...serialized.roots]
+    const transfer: ArrayBufferLike[] = [position.buffer, ...serialized.roots]
     if (serialized.index) transfer.push(serialized.index.buffer)
-    transfer = transfer.filter((b) => !shared(b))
-    const indirect = (serialized as { indirectBuffer?: ArrayBufferView }).indirectBuffer
-    if ((bvh as unknown as { _indirectBuffer?: unknown })._indirectBuffer && indirect) transfer.push(indirect.buffer)
-    post({ error: null, serialized, position, progress: 1 }, transfer as Transferable[])
+    if (serialized.indirectBuffer) transfer.push(serialized.indirectBuffer.buffer)
+    post({ error: null, serialized, position, progress: 1 }, transfer.filter((b) => !shared(b)) as Transferable[])
   } catch (error) {
     post({ error, serialized: null, position: null, progress: 1 })
   }
 }
+
+// three-mesh-bvh 0.10's WorkerBase sends no job until the script says it has loaded.
+post({ type: 'ready' })

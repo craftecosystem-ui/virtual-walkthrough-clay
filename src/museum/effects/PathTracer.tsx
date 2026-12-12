@@ -21,6 +21,8 @@
  *  • Not offered on Intel GPUs under Chrome's Direct3D 11 backend, which mis-runs the shader.
  *  • Everything is feature-detected and try/catch guarded — failure marks the tracer unsupported
  *    and the museum carries on rasterised.
+ *  • three-gpu-pathtracer stays on 0.0.28, the last release with WebGLPathTracer: 0.0.29 keeps
+ *    only the WebGPUPathTracer, which needs a WebGPURenderer (the museum renders with WebGL).
  */
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
@@ -95,6 +97,26 @@ interface Engine {
 let engine: Engine | null = null
 let enginePromise: Promise<Engine> | null = null
 
+/**
+ * three r187 replaced the CubeUV PMREM atlas with mip-mapped cube targets and dropped its
+ * `cube_uv_reflection_fragment` chunk. three-gpu-pathtracer 0.0.28 still #includes that chunk in
+ * the shader that turns a cube-map environment (our captured sky) into an equirect map, though the
+ * shader never calls it; without the chunk the program fails to compile. An empty one lets it.
+ */
+function provideRemovedChunks() {
+  const chunks = THREE.ShaderChunk as unknown as Record<string, string | undefined>
+  chunks.cube_uv_reflection_fragment ??= ''
+}
+
+/**
+ * The tracer builds its BVH with one triangle per leaf through `maxLeafTris: 1`, an option
+ * three-mesh-bvh 0.10 removed (it builds 10-triangle leaves instead). `targetLeafSize` restores it.
+ */
+function keepOneTrianglePerLeaf(pt: WebGLPathTracer) {
+  const generator = (pt as unknown as { _generator?: { bvhOptions?: Record<string, unknown> } })._generator
+  if (generator) generator.bvhOptions = { ...generator.bvhOptions, targetLeafSize: 1 }
+}
+
 function disposeEngine() {
   const e = engine
   engine = null
@@ -115,7 +137,9 @@ async function getEngine(gl: THREE.WebGLRenderer, tier: QualityTier, useWorker =
   if (enginePromise) return enginePromise
   enginePromise = (async () => {
     const lib = await import('three-gpu-pathtracer')
+    provideRemovedChunks()
     const pt = new lib.WebGLPathTracer(gl)
+    keepOneTrianglePerLeaf(pt)
     let worker: Engine['worker'] = null
     if (useWorker) {
       try {

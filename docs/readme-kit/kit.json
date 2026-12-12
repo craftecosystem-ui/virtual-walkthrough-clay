@@ -4,7 +4,7 @@
     "name": "Clay Traditions Virtual Pavilion",
     "titleWrap": 17,
     "tagline": "Walk India's clay traditions under a 32 m terracotta dome in the browser, from the Earth Room to the Sphere Well, curated live from one admin.",
-    "chips": ["Next.js 16", "Three.js r186", "WebXR", "Postgres + S3", "Vercel"],
+    "chips": ["Next.js 16", "Three.js r187", "WebXR", "Postgres + S3", "Vercel"],
     "motifCaption": "earth · water · hand · fire",
     "label": "Clay Traditions Virtual Pavilion: walk India's clay traditions under a 32 metre terracotta dome in the browser, curated live from one admin"
   },
