@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Data-Postgres_17_+_S3-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Data: Postgres 17 and S3">
   <img src="https://img.shields.io/badge/Host-Vercel_bom1-1E1B2E?style=for-the-badge&labelColor=762CB1" alt="Host: Vercel, Mumbai">
   <a href="https://clay-traditions.vercel.app"><img src="https://img.shields.io/badge/Visit-clay--traditions-1E1B2E?style=for-the-badge&labelColor=CD9200" alt="Visit the pavilion"></a>
-  <a href="https://github.com/cxacraftecosystem-ui/virtual-walkthrough-clay/actions/workflows/deploy.yml"><img src="https://github.com/cxacraftecosystem-ui/virtual-walkthrough-clay/actions/workflows/deploy.yml/badge.svg?branch=main" alt="deploy workflow status"></a>
+  <a href="https://github.com/craftecosystem-ui/virtual-walkthrough-clay/actions/workflows/deploy.yml"><img src="https://github.com/craftecosystem-ui/virtual-walkthrough-clay/actions/workflows/deploy.yml/badge.svg?branch=main" alt="deploy workflow status"></a>
 </p>
 
 A real-time 3D pavilion of India's clay traditions that runs in any modern browser, with no install and no
@@ -234,7 +234,7 @@ floor to walk there, click a piece for its details, **E** for the nearest item, 
 
 ## <img src="docs/readme-kit/assets/icons/building-2.svg" width="32" align="top" alt="">&nbsp; Two museums, one database
 
-This app and [`virtual-walkthrough`](https://github.com/cxacraftecosystem-ui/virtual-walkthrough), the hand block
+This app and [`virtual-walkthrough`](https://github.com/craftecosystem-ui/virtual-walkthrough), the hand block
 printing museum, are two Vercel projects on one Supabase database and one S3 bucket. `src/site.ts` is the only
 file that differs between the repositories by design.
 
