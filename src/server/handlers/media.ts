@@ -11,7 +11,7 @@ import { type Db, nowIso, type Param, parseJson } from '../db'
 import { route } from '../http'
 import { getStorage } from '../services'
 import { siteId } from '../site'
-import { LocalDiskStorage, type StorageDriver } from '../storage'
+import { LocalDiskStorage, PRIVATE_PRINT_PREFIX, type StorageDriver } from '../storage'
 import { fail, HttpError, isRecord } from '../util'
 import { DEEPZOOM_FOLDER, DZI_MIME, isDeepZoomKey, removeDeepZoomSet } from './deepzoom'
 
@@ -349,9 +349,21 @@ function notFound() {
   return new Response(JSON.stringify({ error: 'Not found' }), { status: 404, headers: { 'content-type': 'application/json' } })
 }
 
+const PRIVATE_FOLDER = PRIVATE_PRINT_PREFIX.replace(/\/$/, '')
+
+function isPrivateKey(key: string): boolean {
+  return path.posix.normalize(key).replace(/^\/+/, '').split('/')[0].toLowerCase() === PRIVATE_FOLDER
+}
+
 export async function serveMediaFile(req: Request, segments: string[]): Promise<Response> {
   const storage = getStorage()
-  const key = segments.map((s) => decodeURIComponent(s)).join('/')
+  let key: string
+  try {
+    key = segments.map((s) => decodeURIComponent(s)).join('/')
+  } catch {
+    return notFound()
+  }
+  if (isPrivateKey(key)) return notFound()
   // (kind check, not instanceof: the singleton may predate a dev hot reload of the class)
   if (storage.kind !== 'local') {
     // S3 mode: old relative /media/ URLs keep working by redirecting to the bucket/CDN.
@@ -359,7 +371,9 @@ export async function serveMediaFile(req: Request, segments: string[]): Promise<
   }
   let file: string
   try {
-    file = (storage as LocalDiskStorage).filePath(key)
+    const local = storage as LocalDiskStorage
+    file = local.filePath(key)
+    if (isPrivateKey(path.relative(local.root, file).split(path.sep).join('/'))) return notFound()
   } catch {
     return notFound()
   }

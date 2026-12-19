@@ -3,7 +3,10 @@
 # billable AWS resources.  Requires AWS CLI v2 with credentials allowed to manage S3 (+ IAM).
 # Idempotent: re-running updates policy/CORS and skips resources that already exist.
 #
-#   BUCKET=hbp-museum-media REGION=ap-south-1 APP_ORIGINS=https://your-app.vercel.app ./infra/setup-s3.sh
+#   BUCKET=hbp-museum-media REGION=ap-south-1 S3_PREFIX= APP_ORIGINS=https://your-app.vercel.app ./infra/setup-s3.sh
+#
+#   S3_PREFIX    the app's S3_PREFIX (e.g. museum/, empty when the app has none); public read is granted only on
+#                its media folders, never on prints-pending/
 #
 #   APP_ORIGINS  comma-separated origins allowed to PUT (presigned admin uploads); one "*" wildcard
 #                per origin is allowed, e.g. https://your-app-*.vercel.app for preview deployments.
@@ -27,6 +30,9 @@ BUCKET="${BUCKET:?set BUCKET (globally unique name)}"
 REGION="${REGION:-ap-south-1}"
 APP_ORIGINS="${APP_ORIGINS:-${APP_ORIGIN:?set APP_ORIGINS, e.g. https://your-app.vercel.app}}"
 IAM_USER="${IAM_USER:-${BUCKET}-app}"
+S3_PREFIX="${S3_PREFIX:-}"   # the app's S3_PREFIX, e.g. museum/
+S3_PREFIX="${S3_PREFIX#/}"
+if [ -n "$S3_PREFIX" ]; then S3_PREFIX="${S3_PREFIX%/}/"; fi
 PUBLIC_READ="${PUBLIC_READ:-1}"   # 0 = private bucket (use CloudFront OAC instead)
 CREATE_KEY="${CREATE_KEY:-1}"
 KEYS_FILE="${KEYS_FILE:-}"
@@ -63,10 +69,19 @@ if [ "$PUBLIC_READ" = "1" ]; then
     "Effect": "Allow",
     "Principal": "*",
     "Action": "s3:GetObject",
-    "Resource": "arn:aws:s3:::$BUCKET/*"
+    "Resource": [
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}artworks/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}models/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}videos/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}audio/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}textures/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}deepzoom/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}prints/*"
+    ]
   }]
 }
 EOF
+  echo "    public read on: $BUCKET/${S3_PREFIX}{artworks,models,videos,audio,textures,deepzoom,prints}/*"
   aws s3api put-bucket-policy --bucket "$BUCKET" --policy "file://$(native "$TMP/policy.json")"
 else
   echo "==> Keeping the bucket fully private (configure CloudFront OAC, see note below)"
@@ -128,7 +143,7 @@ Done. Set these on Vercel (Project → Settings → Environment Variables) and i
   secret: $KEY_SECRET
 
 Note (CloudFront, recommended for production traffic):
-  run  BUCKET=$BUCKET REGION=$REGION ./infra/setup-cloudfront.sh  (OAC + CachingOptimized + CORS
+  run  BUCKET=$BUCKET REGION=$REGION S3_PREFIX=${S3_PREFIX:-} ./infra/setup-cloudfront.sh  (OAC + CachingOptimized + CORS
   response-headers policy + bucket-policy statement), then set S3_PUBLIC_BASE_URL to the
   distribution URL. See infra/cloudfront.md. Range requests (video seeking) work through CloudFront.
 EOF

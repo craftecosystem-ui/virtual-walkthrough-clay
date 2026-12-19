@@ -18,6 +18,15 @@ export const fail = (status: number, message: string): never => {
   throw new HttpError(status, message)
 }
 
+/** decodeURIComponent for a path parameter: a malformed escape is a 400, not an unhandled error. */
+export function decodeParam(v: string): string {
+  try {
+    return decodeURIComponent(v)
+  } catch {
+    return fail(400, 'Invalid path')
+  }
+}
+
 export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }

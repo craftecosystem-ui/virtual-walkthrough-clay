@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
@@ -33,6 +33,8 @@ export interface StorageDriver {
   /** Stream `data` into `key`. Rejects (and leaves nothing behind) on stream error. */
   save(key: string, data: Readable, contentType: string): Promise<StoredObject>
   remove(key: string): Promise<void>
+  /** Whole object, or null when it does not exist (small private files only). */
+  read(key: string): Promise<Buffer | null>
   /** Size of a stored object, or null when it does not exist. */
   stat(key: string): Promise<{ size: number } | null>
   /** Public URL the browser uses (relative for local disk, absolute for S3/CDN). */
@@ -40,6 +42,9 @@ export interface StorageDriver {
   /** Direct-to-storage upload URL (S3 only). */
   presignPut?(key: string, contentType: string): Promise<PresignedUpload>
 }
+
+/** Keys under this folder hold unreviewed visitor prints: never served publicly. */
+export const PRIVATE_PRINT_PREFIX = 'prints-pending/'
 
 const encodeKey = (key: string) => key.split('/').map(encodeURIComponent).join('/')
 
@@ -77,6 +82,14 @@ export class LocalDiskStorage implements StorageDriver {
 
   async remove(key: string) {
     await fs.promises.rm(this.filePath(key), { force: true })
+  }
+
+  async read(key: string) {
+    try {
+      return await fs.promises.readFile(this.filePath(key))
+    } catch {
+      return null
+    }
   }
 
   async stat(key: string) {
@@ -150,6 +163,17 @@ export class S3Storage implements StorageDriver {
 
   async remove(key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }))
+  }
+
+  async read(key: string) {
+    try {
+      const r = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }))
+      return r.Body ? Buffer.from(await r.Body.transformToByteArray()) : null
+    } catch (err) {
+      const status = (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode
+      if (status === 404 || status === 403) return null
+      throw err
+    }
   }
 
   async stat(key: string) {

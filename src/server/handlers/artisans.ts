@@ -11,7 +11,7 @@ import { type ArtisanRow, bumpVersion, listArtisansPublic, toArtisan } from '../
 import { parseJson, type Queryable } from '../db'
 import { route } from '../http'
 import { siteId } from '../site'
-import { fail, ID_RE, isRecord } from '../util'
+import { decodeParam, fail, ID_RE, isRecord } from '../util'
 
 const TEXT_FIELDS = [
   ['name', 'name', 120],
@@ -35,7 +35,7 @@ export const publicArtisans = route(async ({ db }) => listArtisansPublic(db))
 
 /** GET /api/artisans/:id */
 export const publicArtisan = route<{ id: string }>(async (c) => {
-  const r = await findArtisan(c.db, decodeURIComponent(c.params.id))
+  const r = await findArtisan(c.db, decodeParam(c.params.id))
   return r ? toArtisan(r) : fail(404, 'Maker not found')
 })
 
@@ -48,7 +48,7 @@ export const adminListArtisans = route(async (c) => {
 /** PUT /api/admin/artisans/:id — curator; full profile → saved profile (create or replace). */
 export const adminPutArtisan = route<{ id: string }>(async (c) => {
   const user = await c.requireCurator()
-  const id = decodeURIComponent(c.params.id)
+  const id = decodeParam(c.params.id)
   if (!ID_RE.test(id)) return fail(400, 'Invalid id (letters, digits, "_", "-", "." — max 100)')
   const b = await c.json({ maxBytes: 64 * 1024 })
   if (!isRecord(b)) return fail(400, 'Body must be a JSON object')
@@ -91,7 +91,7 @@ export const adminPutArtisan = route<{ id: string }>(async (c) => {
 /** DELETE /api/admin/artisans/:id — curator. Items keep their (now dangling) artisanId; the museum ignores it. */
 export const adminDeleteArtisan = route<{ id: string }>(async (c) => {
   const user = await c.requireCurator()
-  const id = decodeURIComponent(c.params.id)
+  const id = decodeParam(c.params.id)
   const row = await findArtisan(c.db, id)
   if (!row) return fail(404, 'Maker not found')
   await c.db.tx(async (q) => {
@@ -121,7 +121,7 @@ export async function artisanUsage(db: Queryable, id: string) {
 /** GET /api/admin/artisans/:id/usage — curator → `{ usage: [{ exhibitionId, collection, id, title }] }` */
 export const adminArtisanUsage = route<{ id: string }>(async (c) => {
   await c.requireCurator()
-  const id = decodeURIComponent(c.params.id)
+  const id = decodeParam(c.params.id)
   if (!(await findArtisan(c.db, id))) return fail(404, 'Maker not found')
   return { usage: await artisanUsage(c.db, id) }
 })

@@ -24,7 +24,7 @@ The `AllowCloudFrontOAC` statement is merged into the existing policy:
 ```json
 { "Sid": "AllowCloudFrontOAC", "Effect": "Allow",
   "Principal": { "Service": "cloudfront.amazonaws.com" },
-  "Action": "s3:GetObject", "Resource": "arn:aws:s3:::hand-block-museum-media-626159998512/*",
+  "Action": "s3:GetObject", "Resource": ["arn:aws:s3:::hand-block-museum-media-626159998512/<S3_PREFIX>artworks/*", "...models/*", "...videos/*", "...audio/*", "...textures/*", "...deepzoom/*", "...prints/*"],
   "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::626159998512:distribution/EBRZGDB556TTY" } } }
 ```
 

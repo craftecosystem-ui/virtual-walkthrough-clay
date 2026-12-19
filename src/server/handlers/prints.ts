@@ -8,7 +8,11 @@
  *   DELETE /api/admin/prints/:id      curator+; removes the file and the row
  *   POST   /api/admin/prints/bulk     curator+; { ids, action: 'approve' | 'reject' | 'pending' | 'delete' }
  *
- * Images are stored through the storage driver under `prints/<uuid>.png` (local disk or S3). Prints belong
+ *   GET    /api/admin/prints/:id/image curator+; the file of a print that is not on the wall
+ *
+ * Images are stored through the storage driver (local disk or S3). A print waiting for review or rejected sits
+ * under `prints-pending/<uuid>.png`, which is never served publicly; approving copies it to `prints/<new uuid>.png`
+ * and moving it off the wall moves it back. Prints belong
  * to the site they were made in (visitor_prints.site): each museum's wall and queue show only its own.
  */
 import 'server-only'
@@ -18,6 +22,7 @@ import { audit } from '../audit'
 import { nowIso, type Param, parseJson } from '../db'
 import { route } from '../http'
 import { siteId } from '../site'
+import { PRIVATE_PRINT_PREFIX, type StorageDriver } from '../storage'
 import { createRateLimiter, fail, inList, isRecord, readBulkIds } from '../util'
 
 export const PRINT_MAX_BYTES = 2 * 1024 * 1024
@@ -86,6 +91,7 @@ const toPublic = (r: Row): PublicPrint => ({
 
 const toAdmin = (r: Row) => ({
   ...toPublic(r),
+  url: r.status === 'approved' ? r.url : `/api/admin/prints/${encodeURIComponent(r.id)}/image`,
   status: r.status,
   size: Number(r.size),
   sessionId: r.session_id,
@@ -155,9 +161,9 @@ export const submitPrint = route(async (c) => {
   const meta = cleanMeta(b.meta)
 
   const id = randomUUID()
-  const key = `prints/${id}.png`
+  const key = `${PRIVATE_PRINT_PREFIX}${randomUUID()}.png`
   const stored = await c.storage.save(key, Readable.from(buf), 'image/png')
-  const url = c.storage.urlFor(key)
+  const url = ''
   const createdAt = nowIso()
   try {
     await c.db.run(
@@ -198,6 +204,29 @@ export const adminListPrints = route(async (c) => {
   return rows.map(toAdmin)
 })
 
+interface Placement {
+  key: string
+  url: string
+  previous: string
+}
+
+/**
+ * Puts a print's file where its new status belongs (public folder when approved, private otherwise) by
+ * copying it first. Returns null when it is already there; the caller removes `previous` once the row is saved.
+ */
+async function relocate(storage: StorageDriver, row: Pick<Row, 'storage_key'>, status: Status): Promise<Placement | null> {
+  const wantPublic = status === 'approved'
+  if (wantPublic !== row.storage_key.startsWith(PRIVATE_PRINT_PREFIX)) return null
+  const data = await storage.read(row.storage_key)
+  if (!data) return fail(409, 'The print file is missing; delete this print')
+  const key = wantPublic ? `prints/${randomUUID()}.png` : `${PRIVATE_PRINT_PREFIX}${randomUUID()}.png`
+  await storage.save(key, Readable.from(data), 'image/png')
+  return { key, url: wantPublic ? storage.urlFor(key) : '', previous: row.storage_key }
+}
+
+const dropFile = (storage: StorageDriver, key: string) =>
+  storage.remove(key).catch((err: unknown) => console.warn('[museum] print file removal failed:', (err as Error).message))
+
 const STATUS_LABEL: Record<Status, string> = { approved: 'Approved', rejected: 'Rejected', pending: 'Moved back to review' }
 const printName = (r: Pick<Row, 'display_name' | 'motif'>) => (r.display_name ? `the print by ${r.display_name}` : r.motif ? `a “${r.motif}” print` : 'an anonymous print')
 
@@ -208,19 +237,32 @@ export const adminPatchPrint = route<{ id: string }>(async (c) => {
   if (!isRecord(b) || !isStatus(b.status)) return fail(400, "Body must be { status: 'pending' | 'approved' | 'rejected' }")
   const status = b.status
   const reviewed = status === 'pending' ? null : nowIso()
-  const row = await c.db.tx(async (q) => {
-    const n = await q.run('UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE id = $4 AND site = $5', [
-      status,
-      reviewed,
-      reviewed ? user.email : null,
-      c.params.id,
-      siteId(),
-    ])
-    if (n === 0) return fail(404, 'Print not found')
-    const r = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1', [c.params.id])
-    await audit(q, user, { action: 'prints.status', targetKind: 'print', targetId: c.params.id, summary: `${STATUS_LABEL[status]} ${r ? printName(r) : 'a print'}`, detail: { status } })
-    return r
-  })
+  const current = await c.db.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
+  if (!current) return fail(404, 'Print not found')
+  const moved = await relocate(c.storage, current, status)
+  let row: Row | undefined
+  try {
+    row = await c.db.tx(async (q) => {
+      const n = await q.run('UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3, storage_key = $6, url = $7 WHERE id = $4 AND site = $5 AND storage_key = $8', [
+        status,
+        reviewed,
+        reviewed ? user.email : null,
+        c.params.id,
+        siteId(),
+        moved?.key ?? current.storage_key,
+        moved ? moved.url : current.url,
+        current.storage_key,
+      ])
+      if (n === 0) return fail(409, 'This print changed while you were working; reload and try again')
+      const r = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1', [c.params.id])
+      await audit(q, user, { action: 'prints.status', targetKind: 'print', targetId: c.params.id, summary: `${STATUS_LABEL[status]} ${r ? printName(r) : 'a print'}`, detail: { status } })
+      return r
+    })
+  } catch (err) {
+    if (moved) await dropFile(c.storage, moved.key)
+    throw err
+  }
+  if (moved) await dropFile(c.storage, moved.previous)
   return row ? toAdmin(row) : { ok: true }
 })
 
@@ -229,7 +271,7 @@ export const adminDeletePrint = route<{ id: string }>(async (c) => {
   const user = await c.requireCurator()
   const row = await c.db.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
   if (!row) return fail(404, 'Print not found')
-  await c.storage.remove(row.storage_key).catch((err: unknown) => console.warn('[museum] print file removal failed:', (err as Error).message))
+  await dropFile(c.storage, row.storage_key)
   await c.db.tx(async (q) => {
     await q.run('DELETE FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
     await audit(q, user, { action: 'prints.delete', targetKind: 'print', targetId: c.params.id, summary: `Deleted ${printName(row)}` })
@@ -253,26 +295,61 @@ export const adminBulkPrints = route(async (c) => {
   if (!rows.length) return { updated: 0 }
   const found = rows.map((r) => r.id)
   if (action === 'delete') {
-    for (const r of rows) await c.storage.remove(r.storage_key).catch((err: unknown) => console.warn('[museum] print file removal failed:', (err as Error).message))
+    for (const r of rows) await dropFile(c.storage, r.storage_key)
   }
-  const updated = await c.db.tx(async (q) => {
-    let n: number
-    if (action === 'delete') {
-      n = await q.run(`DELETE FROM visitor_prints WHERE site = $1 AND id IN (${inList(found, 1)})`, [site, ...found])
-    } else {
-      const status = BULK_STATUS[action]
-      const reviewed = status === 'pending' ? null : nowIso()
-      const params: Param[] = [status, reviewed, reviewed ? user.email : null, site, ...found]
-      n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})`, params)
+  const moves = new Map<string, Placement>()
+  if (action !== 'delete') {
+    try {
+      for (const r of rows) {
+        const moved = await relocate(c.storage, r, BULK_STATUS[action])
+        if (moved) moves.set(r.id, moved)
+      }
+    } catch (err) {
+      for (const m of moves.values()) await dropFile(c.storage, m.key)
+      throw err
     }
-    await audit(q, user, {
-      action: 'prints.bulk',
-      targetKind: 'print',
-      targetId: found.length === 1 ? found[0] : '',
-      summary: `${BULK_VERB[action]} ${n} visitor print${n === 1 ? '' : 's'}`,
-      detail: { action, ids: found },
+  }
+  let updated: number
+  try {
+    updated = await c.db.tx(async (q) => {
+      let n: number
+      if (action === 'delete') {
+        n = await q.run(`DELETE FROM visitor_prints WHERE site = $1 AND id IN (${inList(found, 1)})`, [site, ...found])
+      } else {
+        const status = BULK_STATUS[action]
+        const reviewed = status === 'pending' ? null : nowIso()
+        const params: Param[] = [status, reviewed, reviewed ? user.email : null, site, ...found]
+        n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})`, params)
+        for (const [id, m] of moves) {
+          const done = await q.run('UPDATE visitor_prints SET storage_key = $1, url = $2 WHERE id = $3 AND site = $4 AND storage_key = $5', [m.key, m.url, id, site, m.previous])
+          if (done === 0) return fail(409, 'A print changed while you were working; reload and try again')
+        }
+      }
+      await audit(q, user, {
+        action: 'prints.bulk',
+        targetKind: 'print',
+        targetId: found.length === 1 ? found[0] : '',
+        summary: `${BULK_VERB[action]} ${n} visitor print${n === 1 ? '' : 's'}`,
+        detail: { action, ids: found },
     })
     return n
-  })
+    })
+  } catch (err) {
+    for (const m of moves.values()) await dropFile(c.storage, m.key)
+    throw err
+  }
+  for (const m of moves.values()) await dropFile(c.storage, m.previous)
   return { updated }
+})
+
+/** GET /api/admin/prints/:id/image — curator; the picture of a print that is not on the wall. */
+export const adminPrintImage = route<{ id: string }>(async (c) => {
+  await c.requireCurator()
+  const row = await c.db.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
+  if (!row) return fail(404, 'Print not found')
+  const data = await c.storage.read(row.storage_key)
+  if (!data) return fail(404, 'Print file not found')
+  return new Response(new Uint8Array(data), {
+    headers: { 'content-type': 'image/png', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' },
+  })
 })

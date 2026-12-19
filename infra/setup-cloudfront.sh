@@ -4,7 +4,8 @@
 # Idempotent: an existing OAC / response-headers policy / distribution (matched by name / Comment)
 # is reused; the bucket policy statement is merged (the public-read statement is kept).
 #
-#   BUCKET=hand-block-museum-media-626159998512 REGION=ap-south-1 ./infra/setup-cloudfront.sh
+#   BUCKET=hand-block-museum-media-626159998512 REGION=ap-south-1 S3_PREFIX= ./infra/setup-cloudfront.sh
+#   (S3_PREFIX is the app's S3_PREFIX, e.g. museum/; empty when the app has none)
 #
 # What it does (see infra/cloudfront.md):
 #   1. Origin Access Control (sigv4, always sign) for the bucket
@@ -19,6 +20,9 @@
 set -euo pipefail
 
 BUCKET="${BUCKET:?set BUCKET}"
+S3_PREFIX="${S3_PREFIX:-}"   # the app's S3_PREFIX, e.g. museum/
+S3_PREFIX="${S3_PREFIX#/}"
+if [ -n "$S3_PREFIX" ]; then S3_PREFIX="${S3_PREFIX%/}/"; fi
 REGION="${REGION:-ap-south-1}"
 COMMENT="${COMMENT:-$BUCKET media CDN}"
 OAC_NAME="${OAC_NAME:-$BUCKET-oac}"
@@ -106,17 +110,19 @@ echo "==> Bucket policy: merge AllowCloudFrontOAC"
 aws s3api get-bucket-policy --bucket "$BUCKET" --query Policy --output text > "$TMP/policy-old.json" 2>/dev/null || echo '{"Version":"2012-10-17","Statement":[]}' > "$TMP/policy-old.json"
 node -e '
   const fs = require("fs")
-  const [file, out, bucket, arn] = process.argv.slice(1)
+  const [file, out, bucket, arn, prefix] = process.argv.slice(1)
   const p = JSON.parse(fs.readFileSync(file, "utf8"))
   p.Statement = (p.Statement || []).filter((s) => s.Sid !== "AllowCloudFrontOAC")
   p.Statement.push({
     Sid: "AllowCloudFrontOAC", Effect: "Allow",
     Principal: { Service: "cloudfront.amazonaws.com" },
-    Action: "s3:GetObject", Resource: `arn:aws:s3:::${bucket}/*`,
+    Action: "s3:GetObject",
+    Resource: ["artworks", "models", "videos", "audio", "textures", "deepzoom", "prints"].map((f) => `arn:aws:s3:::${bucket}/${prefix}${f}/*`),
     Condition: { StringEquals: { "AWS:SourceArn": arn } },
   })
   fs.writeFileSync(out, JSON.stringify(p))
-' "$(native "$TMP/policy-old.json")" "$(native "$TMP/policy.json")" "$BUCKET" "$DIST_ARN"
+' "$(native "$TMP/policy-old.json")" "$(native "$TMP/policy.json")" "$BUCKET" "$DIST_ARN" "$S3_PREFIX"
+echo "    CloudFront read on: $BUCKET/${S3_PREFIX}{artworks,models,videos,audio,textures,deepzoom,prints}/*"
 aws s3api put-bucket-policy --bucket "$BUCKET" --policy "file://$(native "$TMP/policy.json")"
 
 if [ "$WAIT" = "1" ]; then

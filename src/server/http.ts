@@ -95,8 +95,9 @@ export function route<P = Record<string, never>>(
           const ct = req.headers.get('content-type') ?? ''
           const isJson = ct.includes('application/json') || ct.includes('+json')
           if (!isJson && !(allowText && ct.startsWith('text/plain'))) fail(415, 'Expected application/json')
-          const text = await req.text()
-          if (text.length > maxBytes) fail(413, 'Body too large')
+          const declared = Number(req.headers.get('content-length'))
+          if (Number.isFinite(declared) && declared > maxBytes) fail(413, 'Body too large')
+          const text = await readTextLimited(req, maxBytes)
           if (!text) return undefined
           try {
             return JSON.parse(text)
@@ -114,4 +115,23 @@ export function route<P = Record<string, never>>(
       return jsonResponse({ error: 'Something went wrong. Please try again.' }, 500, headers)
     }
   }
+}
+
+/** Reads the body as UTF-8 text, aborting as soon as more than `maxBytes` bytes have arrived. */
+async function readTextLimited(req: Request, maxBytes: number): Promise<string> {
+  if (!req.body) return ''
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined)
+      fail(413, 'Body too large')
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks).toString('utf8')
 }
