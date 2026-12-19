@@ -124,7 +124,7 @@ To have the project name its repository in the Vercel dashboard as well, connect
   `NEXT_PUBLIC_SITE_URL`, and the Google OAuth origins (add the clay origin to the same OAuth client).
 - **S3 CORS:** `infra/s3-cors.json` lists the clay origins (`https://clay-traditions.vercel.app`, its previews
   `https://clay-traditions-*.vercel.app` and `http://localhost:3001`) beside the hand-block ones, and is applied to
-  the bucket. Re-apply it after adding a custom domain (`APP_ORIGINS=<all origins> ./infra/setup-s3.sh`, see below);
+  the bucket. Re-apply it after adding a custom domain (`APP_ORIGINS=<all origins> S3_PREFIX=<the app prefix> ./infra/setup-s3.sh`, see below);
   an origin missing there can upload only through the API (small files), not direct to S3.
 - **Deploy order** for a schema change: merge the identical migration into both repos; let one app's CI apply it
   (the other's records nothing new); deploy hand-block, then clay. Both apps' migration runners check every applied
@@ -154,7 +154,7 @@ There is no custom domain yet; the app is served from `*.vercel.app`. To add one
 3. **S3 CORS for admin uploads.** Presigned `PUT`s go straight from the browser to S3, so the new origin must be in
    the bucket CORS rules:
    ```bash
-   BUCKET=hand-block-museum-media-626159998512 REGION=ap-south-1 CREATE_KEY=0 \
+   BUCKET=hand-block-museum-media-626159998512 REGION=ap-south-1 CREATE_KEY=0 S3_PREFIX= \
      APP_ORIGINS=https://museum.example.org,https://hand-block-museum.vercel.app,https://hand-block-museum-*.vercel.app \
      ./infra/setup-s3.sh
    ```
@@ -169,3 +169,13 @@ There is no custom domain yet; the app is served from `*.vercel.app`. To add one
    CNAME. Then set `S3_PUBLIC_BASE_URL=https://media.example.org`.
 7. **Redeploy.** Env changes apply only to new deployments. Push to `main`, or run `vercel deploy --prod`. Then check
    `https://museum.example.org/api/health`, Google sign-in on `/admin`, and an admin upload.
+
+## Release step: private visitor prints
+
+Pending and rejected visitor prints are stored under `prints-pending/` with a random name. Before the release that introduces
+this folder goes live, re-apply both bucket policies with the app's prefix so that nothing but the media folders is public:
+
+```bash
+BUCKET=<bucket> REGION=<region> CREATE_KEY=0 S3_PREFIX=<prefix or empty> APP_ORIGINS=<all origins> ./infra/setup-s3.sh
+BUCKET=<bucket> REGION=<region> S3_PREFIX=<prefix or empty> ./infra/setup-cloudfront.sh
+```

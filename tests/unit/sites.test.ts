@@ -398,6 +398,77 @@ describe('prints are per site', () => {
   })
 })
 
+describe('visitor prints stay private until approved', () => {
+  const mediaDir = path.join(dir, 'media')
+  const submit = (sessionId: string) => call(HB, prints.submitPrint, 'POST', '/api/prints', { body: { image: png(), sessionId } })
+  const keyOf = async (id: string) => (await db.one<{ storage_key: string; url: string }>('SELECT storage_key, url FROM visitor_prints WHERE id = $1', [id]))!
+  const serve = (key: string) => media.serveMediaFile(new Request('http://museum.test/media/x'), key.split('/'))
+  const patch = (id: string, status: string) => call(HB, prints.adminPatchPrint, 'PATCH', '/', { cookie: cur, params: { id }, body: { status } })
+
+  it('stores a submission privately with no public address', async () => {
+    const r = await submit('session-priv-0001')
+    assert.equal(r.status, 201)
+    const row = await keyOf(r.body.id)
+    assert.ok(row.storage_key.startsWith('prints-pending/'))
+    assert.ok(!row.storage_key.includes(r.body.id))
+    assert.equal(row.url, '')
+    assert.ok(fs.existsSync(path.join(mediaDir, row.storage_key)))
+    assert.equal((await serve(row.storage_key)).status, 404)
+    assert.equal((await serve('artworks/../' + row.storage_key)).status, 404)
+    assert.equal((await serve('./' + row.storage_key)).status, 404)
+    assert.equal((await serve(row.storage_key.replace('prints-pending', 'Prints-Pending'))).status, 404)
+    assert.equal((await serve('artworks/..%2F' + row.storage_key.replace('/', '%2F'))).status, 404)
+  })
+
+  it('hands the picture to curators only', async () => {
+    const r = await submit('session-priv-0002')
+    const none = await call(HB, prints.adminPrintImage, 'GET', '/', { params: { id: r.body.id } })
+    assert.equal(none.status, 401)
+    const res = await runAsSite(HB, () => prints.adminPrintImage(new Request('http://museum.test/', { headers: { cookie: cur } }), { params: Promise.resolve({ id: r.body.id }) }))
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('content-type'), 'image/png')
+  })
+
+  it('copies to the public folder on approval and back on rejection', async () => {
+    const r = await submit('session-priv-0003')
+    const before = await keyOf(r.body.id)
+    assert.equal((await patch(r.body.id, 'approved')).status, 200)
+    const live = await keyOf(r.body.id)
+    assert.ok(live.storage_key.startsWith('prints/'))
+    assert.ok(live.url.startsWith('/media/prints/'))
+    assert.ok(fs.existsSync(path.join(mediaDir, live.storage_key)))
+    assert.ok(!fs.existsSync(path.join(mediaDir, before.storage_key)))
+    assert.equal((await serve(live.storage_key)).status, 200)
+    const wall = await call(HB, prints.listPrints, 'GET', '/api/prints?status=approved')
+    assert.ok(wall.body.some((x: { id: string; url: string }) => x.id === r.body.id && x.url === live.url))
+
+    assert.equal((await patch(r.body.id, 'rejected')).status, 200)
+    const back = await keyOf(r.body.id)
+    assert.ok(back.storage_key.startsWith('prints-pending/'))
+    assert.equal(back.url, '')
+    assert.ok(!fs.existsSync(path.join(mediaDir, live.storage_key)))
+    assert.ok(fs.existsSync(path.join(mediaDir, back.storage_key)))
+  })
+
+  it('refuses to approve a print whose file is missing', async () => {
+    const r = await submit('session-priv-0004')
+    const row = await keyOf(r.body.id)
+    fs.rmSync(path.join(mediaDir, row.storage_key))
+    assert.equal((await patch(r.body.id, 'approved')).status, 409)
+    const after = await keyOf(r.body.id)
+    assert.equal(after.storage_key, row.storage_key)
+    const bulk = await call(HB, prints.adminBulkPrints, 'POST', '/', { cookie: cur, body: { ids: [r.body.id], action: 'approve' } })
+    assert.equal(bulk.status, 409)
+    assert.equal((await db.one<{ status: string }>('SELECT status FROM visitor_prints WHERE id = $1', [r.body.id]))!.status, 'pending')
+  })
+
+  it('stops reading a body past its limit', async () => {
+    const big = JSON.stringify({ kind: 'error', message: 'x'.repeat(17 * 1024) })
+    const res = await runAsSite(HB, () => errors.postError(new Request('http://museum.test/api/errors', { method: 'POST', headers: { 'content-type': 'application/json' }, body: big })))
+    assert.equal(res.status, 413)
+  })
+})
+
 describe('comments are per site', () => {
   it('lists and moderates only its own', async () => {
     const post = (site: SiteInfo, body: string) => call(site, comments.postComment, 'POST', '/api/comments', { cookie: cur, body: { body } })

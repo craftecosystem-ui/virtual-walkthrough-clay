@@ -161,7 +161,7 @@ export const submitPrint = route(async (c) => {
   const meta = cleanMeta(b.meta)
 
   const id = randomUUID()
-  const key = `${PRIVATE_PRINT_PREFIX}${id}.png`
+  const key = `${PRIVATE_PRINT_PREFIX}${randomUUID()}.png`
   const stored = await c.storage.save(key, Readable.from(buf), 'image/png')
   const url = ''
   const createdAt = nowIso()
@@ -214,12 +214,12 @@ interface Placement {
  * Puts a print's file where its new status belongs (public folder when approved, private otherwise) by
  * copying it first. Returns null when it is already there; the caller removes `previous` once the row is saved.
  */
-async function relocate(storage: StorageDriver, row: Pick<Row, 'id' | 'storage_key'>, status: Status): Promise<Placement | null> {
+async function relocate(storage: StorageDriver, row: Pick<Row, 'storage_key'>, status: Status): Promise<Placement | null> {
   const wantPublic = status === 'approved'
   if (wantPublic !== row.storage_key.startsWith(PRIVATE_PRINT_PREFIX)) return null
   const data = await storage.read(row.storage_key)
-  if (!data) return null
-  const key = wantPublic ? `prints/${randomUUID()}.png` : `${PRIVATE_PRINT_PREFIX}${row.id}.png`
+  if (!data) return fail(409, 'The print file is missing; delete this print')
+  const key = wantPublic ? `prints/${randomUUID()}.png` : `${PRIVATE_PRINT_PREFIX}${randomUUID()}.png`
   await storage.save(key, Readable.from(data), 'image/png')
   return { key, url: wantPublic ? storage.urlFor(key) : '', previous: row.storage_key }
 }
@@ -240,10 +240,10 @@ export const adminPatchPrint = route<{ id: string }>(async (c) => {
   const current = await c.db.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
   if (!current) return fail(404, 'Print not found')
   const moved = await relocate(c.storage, current, status)
-  let row: Row | null
+  let row: Row | undefined
   try {
     row = await c.db.tx(async (q) => {
-      const n = await q.run('UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3, storage_key = $6, url = $7 WHERE id = $4 AND site = $5', [
+      const n = await q.run('UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3, storage_key = $6, url = $7 WHERE id = $4 AND site = $5 AND storage_key = $8', [
         status,
         reviewed,
         reviewed ? user.email : null,
@@ -251,8 +251,9 @@ export const adminPatchPrint = route<{ id: string }>(async (c) => {
         siteId(),
         moved?.key ?? current.storage_key,
         moved ? moved.url : current.url,
+        current.storage_key,
       ])
-      if (n === 0) return fail(404, 'Print not found')
+      if (n === 0) return fail(409, 'This print changed while you were working; reload and try again')
       const r = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1', [c.params.id])
       await audit(q, user, { action: 'prints.status', targetKind: 'print', targetId: c.params.id, summary: `${STATUS_LABEL[status]} ${r ? printName(r) : 'a print'}`, detail: { status } })
       return r
@@ -298,9 +299,14 @@ export const adminBulkPrints = route(async (c) => {
   }
   const moves = new Map<string, Placement>()
   if (action !== 'delete') {
-    for (const r of rows) {
-      const moved = await relocate(c.storage, r, BULK_STATUS[action])
-      if (moved) moves.set(r.id, moved)
+    try {
+      for (const r of rows) {
+        const moved = await relocate(c.storage, r, BULK_STATUS[action])
+        if (moved) moves.set(r.id, moved)
+      }
+    } catch (err) {
+      for (const m of moves.values()) await dropFile(c.storage, m.key)
+      throw err
     }
   }
   let updated: number
@@ -314,7 +320,10 @@ export const adminBulkPrints = route(async (c) => {
         const reviewed = status === 'pending' ? null : nowIso()
         const params: Param[] = [status, reviewed, reviewed ? user.email : null, site, ...found]
         n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})`, params)
-        for (const [id, m] of moves) await q.run('UPDATE visitor_prints SET storage_key = $1, url = $2 WHERE id = $3 AND site = $4', [m.key, m.url, id, site])
+        for (const [id, m] of moves) {
+          const done = await q.run('UPDATE visitor_prints SET storage_key = $1, url = $2 WHERE id = $3 AND site = $4 AND storage_key = $5', [m.key, m.url, id, site, m.previous])
+          if (done === 0) return fail(409, 'A print changed while you were working; reload and try again')
+        }
       }
       await audit(q, user, {
         action: 'prints.bulk',
