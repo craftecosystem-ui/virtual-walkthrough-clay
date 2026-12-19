@@ -11,7 +11,7 @@ import { type Db, nowIso, type Param, parseJson } from '../db'
 import { route } from '../http'
 import { getStorage } from '../services'
 import { siteId } from '../site'
-import { LocalDiskStorage, type StorageDriver } from '../storage'
+import { LocalDiskStorage, PRIVATE_PRINT_PREFIX, type StorageDriver } from '../storage'
 import { fail, HttpError, isRecord } from '../util'
 import { DEEPZOOM_FOLDER, DZI_MIME, isDeepZoomKey, removeDeepZoomSet } from './deepzoom'
 
@@ -351,7 +351,13 @@ function notFound() {
 
 export async function serveMediaFile(req: Request, segments: string[]): Promise<Response> {
   const storage = getStorage()
-  const key = segments.map((s) => decodeURIComponent(s)).join('/')
+  let key: string
+  try {
+    key = segments.map((s) => decodeURIComponent(s)).join('/')
+  } catch {
+    return notFound()
+  }
+  if (key.startsWith(PRIVATE_PRINT_PREFIX)) return notFound()
   // (kind check, not instanceof: the singleton may predate a dev hot reload of the class)
   if (storage.kind !== 'local') {
     // S3 mode: old relative /media/ URLs keep working by redirecting to the bucket/CDN.

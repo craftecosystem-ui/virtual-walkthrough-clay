@@ -19,6 +19,7 @@
 set -euo pipefail
 
 BUCKET="${BUCKET:?set BUCKET}"
+S3_PREFIX="${S3_PREFIX:-}"   # the app's S3_PREFIX, e.g. museum/
 REGION="${REGION:-ap-south-1}"
 COMMENT="${COMMENT:-$BUCKET media CDN}"
 OAC_NAME="${OAC_NAME:-$BUCKET-oac}"
@@ -106,17 +107,18 @@ echo "==> Bucket policy: merge AllowCloudFrontOAC"
 aws s3api get-bucket-policy --bucket "$BUCKET" --query Policy --output text > "$TMP/policy-old.json" 2>/dev/null || echo '{"Version":"2012-10-17","Statement":[]}' > "$TMP/policy-old.json"
 node -e '
   const fs = require("fs")
-  const [file, out, bucket, arn] = process.argv.slice(1)
+  const [file, out, bucket, arn, prefix] = process.argv.slice(1)
   const p = JSON.parse(fs.readFileSync(file, "utf8"))
   p.Statement = (p.Statement || []).filter((s) => s.Sid !== "AllowCloudFrontOAC")
   p.Statement.push({
     Sid: "AllowCloudFrontOAC", Effect: "Allow",
     Principal: { Service: "cloudfront.amazonaws.com" },
-    Action: "s3:GetObject", Resource: `arn:aws:s3:::${bucket}/*`,
+    Action: "s3:GetObject",
+    Resource: ["artworks", "models", "videos", "audio", "textures", "deepzoom", "prints"].map((f) => `arn:aws:s3:::${bucket}/${prefix}${f}/*`),
     Condition: { StringEquals: { "AWS:SourceArn": arn } },
   })
   fs.writeFileSync(out, JSON.stringify(p))
-' "$(native "$TMP/policy-old.json")" "$(native "$TMP/policy.json")" "$BUCKET" "$DIST_ARN"
+' "$(native "$TMP/policy-old.json")" "$(native "$TMP/policy.json")" "$BUCKET" "$DIST_ARN" "$S3_PREFIX"
 aws s3api put-bucket-policy --bucket "$BUCKET" --policy "file://$(native "$TMP/policy.json")"
 
 if [ "$WAIT" = "1" ]; then

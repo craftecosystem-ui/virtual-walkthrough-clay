@@ -27,6 +27,7 @@ BUCKET="${BUCKET:?set BUCKET (globally unique name)}"
 REGION="${REGION:-ap-south-1}"
 APP_ORIGINS="${APP_ORIGINS:-${APP_ORIGIN:?set APP_ORIGINS, e.g. https://your-app.vercel.app}}"
 IAM_USER="${IAM_USER:-${BUCKET}-app}"
+S3_PREFIX="${S3_PREFIX:-}"   # the app's S3_PREFIX, e.g. museum/
 PUBLIC_READ="${PUBLIC_READ:-1}"   # 0 = private bucket (use CloudFront OAC instead)
 CREATE_KEY="${CREATE_KEY:-1}"
 KEYS_FILE="${KEYS_FILE:-}"
@@ -63,7 +64,15 @@ if [ "$PUBLIC_READ" = "1" ]; then
     "Effect": "Allow",
     "Principal": "*",
     "Action": "s3:GetObject",
-    "Resource": "arn:aws:s3:::$BUCKET/*"
+    "Resource": [
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}artworks/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}models/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}videos/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}audio/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}textures/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}deepzoom/*",
+      "arn:aws:s3:::$BUCKET/${S3_PREFIX}prints/*"
+    ]
   }]
 }
 EOF
