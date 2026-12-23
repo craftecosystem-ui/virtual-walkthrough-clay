@@ -146,6 +146,9 @@ function mergeScene(url: string, scene: THREE.Object3D): MergedModel {
   return res
 }
 
+/** Drop a file's merged parts: it is about to be read again (models/teamPiece.tsx). */
+export const forgetMerged = (url: string) => merged.delete(resolveModelUrl(url))
+
 export interface GLTFModelProps {
   url: string
   /** Explicit uniform scale (wins over `height`). */

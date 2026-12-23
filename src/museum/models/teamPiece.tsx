@@ -25,6 +25,9 @@ import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
+import { visitor } from '../state/visitor'
+import { forgetMerged } from './GLTFModel'
+import { startModelDownload } from './modelDownload'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { fp, geoKey, type ModelProps } from './types'
@@ -128,6 +131,9 @@ if (typeof window !== 'undefined') (window as unknown as { __teamModels?: () => 
 /** …and as a hook. */
 export const useTeamModels = () => useSyncExternalStore(subscribe, teamModels, teamModels)
 
+/** The visitor would rather go in now: the door is not held any longer, the pieces appear as they arrive. */
+export const skipTeamWait = () => set({ settled: true })
+
 function teamUrls(): string[] {
   return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel))]
 }
@@ -222,7 +228,8 @@ function texturesOf(scene: THREE.Object3D): THREE.Texture[] {
   return [...out]
 }
 
-const capped = new Set<string>()
+/** Files looked at for the Low tier, and whether any texture of theirs was cut down. */
+const capped = new Map<string, boolean>()
 
 /**
  * Low tier only, once per file (decided by the tier it first loads on, so a desktop is never touched): each
@@ -231,7 +238,7 @@ const capped = new Set<string>()
  */
 function capForLowTier(url: string, scene: THREE.Object3D) {
   if (capped.has(url)) return
-  capped.add(url)
+  capped.set(url, false)
   if (useMuseum.getState().tier !== 'low' || typeof document === 'undefined') return
   const max = lowTierMax()
   for (const t of texturesOf(scene)) {
@@ -257,6 +264,7 @@ function capForLowTier(url: string, scene: THREE.Object3D) {
       h = c.height
     }
     img.close?.()
+    capped.set(url, true)
     t.image = src
     t.needsUpdate = true
   }
@@ -282,10 +290,25 @@ function Warm({ url }: { url: string }) {
 /**
  * Mount once in the scene (MuseumScene, before the scene objects, so its loads carry the byte progress): it
  * loads every team GLB the content names into the shared GLTF cache — the pieces then render from it at once.
+ * On any level but Low, a texture that was cut down for Low earlier in the visit is let go first, so the piece is
+ * read again (from the browser's cache) with its own full-size textures, in the room and in the 3D viewer.
  */
 export function TeamModelPreload() {
+  const tier = useMuseum((s) => s.tier)
   const urls = useMemo(teamUrls, [])
-  useEffect(() => begin(urls), [urls])
+  useMemo(() => {
+    if (tier === 'low') return
+    for (const url of capped.keys()) {
+      if (!capped.get(url)) continue
+      capped.delete(url)
+      useLoader.clear(GLTFLoader, url)
+      forgetMerged(url)
+    }
+  }, [tier])
+  useEffect(() => {
+    begin(urls)
+    startModelDownload(useMuseum.getState().tier, visitor)
+  }, [urls])
   return (
     <>
       {urls.map((url) => (

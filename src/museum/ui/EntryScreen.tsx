@@ -12,7 +12,8 @@ import type { DictKey } from '../i18n/en'
 import { LanguageSwitch } from './LanguageMenu'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
-import { teamModels, useTeamModels } from '../models/teamPiece'
+import { skipTeamWait, teamModels, useTeamModels } from '../models/teamPiece'
+import { useModelDownload } from '../models/modelDownload'
 import './entry.css'
 
 /** Delay before the tour starts walking, so the entry fade has cleared. */
@@ -31,6 +32,12 @@ const SLOW_MS = 9000
 const SLOWER_MS = 22000
 /** Share of the bar given to asset downloads; the rest is shader compilation ("Preparing light"). */
 const ASSET_SHARE = 82
+
+/** Go in without waiting for the downloads: they carry on, and each piece appears when it is here. */
+function skipDownloads() {
+  skipTeamWait()
+  useModelDownload.setState({ settled: true })
+}
 
 const isCoarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 
@@ -76,6 +83,8 @@ export function EntryScreen() {
   const { progress, loaded, total } = useProgress()
   // the workshop team's pieces load in full before the door opens (models/teamPiece.tsx)
   const team = useTeamModels()
+  // …and the scans of every other room are downloaded (models/modelDownload.ts), to be decoded as one walks
+  const rest = useModelDownload()
   const [gone, setGone] = useState(phase === 'entered')
   const [shown, setShown] = useState(0)
   const [assetsDone, setAssetsDone] = useState(false)
@@ -101,12 +110,13 @@ export function EntryScreen() {
       const elapsed = performance.now() - mountedAt.current
       // …and every piece of the workshop's on the GPU (or given up on: its preload gives up on a stall)
       const tm = teamModels()
-      const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)) && tm.settled
+      const rest = useModelDownload.getState()
+      const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)) && tm.settled && rest.settled
       setAssetsDone(done)
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = done && useMuseum.getState().sceneCompiled
       // the safety timeout never cuts the workshop's pieces short while they are still arriving
-      if (finished || (elapsed > SAFETY_TIMEOUT_MS && (tm.settled || tm.total === 0))) {
+      if (finished || (elapsed > SAFETY_TIMEOUT_MS && (tm.settled || tm.total === 0) && (rest.settled || rest.total === 0))) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
       setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
@@ -128,7 +138,12 @@ export function EntryScreen() {
   // the share of the downloads done: the slower of the loaders' file count and the team's bytes (its
   // 4096 px textures are most of the bytes, so the bar keeps moving while they arrive)
   const teamFrac = team.settled ? 1 : team.bytesTotal > 0 ? Math.min(1, team.bytes / team.bytesTotal) : team.total > 0 ? team.done / team.total : 1
-  const assetPct = Math.min(progress, teamFrac * 100)
+  const restFrac = rest.settled ? 1 : rest.bytesTotal > 0 ? Math.min(1, rest.bytes / rest.bytesTotal) : rest.total > 0 ? rest.done / rest.total : 1
+  const mb = (team.bytes + rest.bytes) / 1048576
+  const mbTotal = team.bytesTotal > 0 && rest.bytesTotal > 0 ? (team.bytesTotal + rest.bytesTotal) / 1048576 : 0
+  // both together by their bytes once every size is known, else the slower of the two
+  const modelFrac = mbTotal > 0 && !(team.settled && rest.settled) ? Math.min(1, mb / mbTotal) : Math.min(teamFrac, restFrac)
+  const assetPct = Math.min(progress, modelFrac * 100)
   const targetRef = useRef({ phase, progress: assetPct, total, assetsDone, compiled })
   useEffect(() => {
     targetRef.current = { phase, progress: assetPct, total, assetsDone, compiled }
@@ -284,8 +299,8 @@ export function EntryScreen() {
                   <div className="ui-progress__meta" aria-hidden="true">
                     <span className="ui-progress__label">{label}</span>
                     <span className="ui-progress__pct">
-                      {!assetsDone && !team.settled && team.bytes > 0
-                        ? `${(team.bytes / 1048576).toFixed(0)}${team.bytesTotal > 0 ? ` / ${(team.bytesTotal / 1048576).toFixed(0)}` : ''} MB`
+                      {!assetsDone && !(team.settled && rest.settled) && mb > 0
+                        ? `${mb.toFixed(0)}${mbTotal > 0 ? ` / ${mbTotal.toFixed(0)}` : ''} MB`
                         : total > 0 && !assetsDone
                           ? `${loaded} / ${total}`
                           : `${pct}%`}
@@ -309,6 +324,11 @@ export function EntryScreen() {
                   </span>
                 </p>
                 {slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
+                {slow > 0 && !(team.settled && rest.settled) && (
+                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={skipDownloads}>
+                    {t('entry.skipDownload')}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="ui-entry__actions">

@@ -31,6 +31,7 @@ export const en = {
   'entry.phaseReady': 'Ready',
   'entry.slow': 'A first visit takes a little longer — the galleries are kept for next time.',
   'entry.slower': 'Almost there — large images can take a moment on slower connections.',
+  'entry.skipDownload': 'Enter without waiting',
   'entry.tipLabel': 'Tip',
   'entry.tip1': 'Select any piece or panel to read about it.',
   'entry.tip2': 'Press T to change the light, from morning to night.',
