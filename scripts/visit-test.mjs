@@ -51,8 +51,8 @@ try {
   const at = () => page.evaluate(() => ({ x: window.__museum.visitor.x, z: window.__museum.visitor.z, t: window.__museum.visitor.walkTarget && { x: window.__museum.visitor.walkTarget.x, z: window.__museum.visitor.walkTarget.z, via: window.__museum.visitor.walkTarget.via?.length ?? 0 } }))
   let round = 0
   let straight = 0
-  for (const pose of [[11.4, 3.6, 105, -14], [0, 30.5, 0, -14], [8.4, -3, 100, -16]]) {
-    for (const [fx, fy] of [[0.3, 0.62], [0.5, 0.6], [0.7, 0.62], [0.42, 0.56], [0.6, 0.56]]) {
+  for (const pose of [[0, 30.5, 0, -14], [6, 7, 20, -14], [7, 5, -20, -14]]) {
+    for (const [fx, fy] of [[0.3, 0.62], [0.5, 0.6], [0.7, 0.62], [0.7, 0.55], [0.8, 0.6], [0.8, 0.7]]) {
       await page.evaluate((p) => {
         window.__museum.store.getState().select(null)
         window.__museum.teleport(...p)
@@ -64,7 +64,10 @@ try {
       await wait(260)
       const from = await at()
       const picked = await page.evaluate(() => window.__museum.store.getState().selection)
-      if (!from.t || picked) continue
+      if (!from.t || picked) {
+        console.log(`      ${pose} at ${fx}, ${fy}: ${picked ? `picked ${JSON.stringify(picked)}` : 'no walk'}`)
+        continue
+      }
       if (from.t.via && !round) await page.screenshot({ path: path.join(out, 'visit-ripple-round.png') })
       if (!from.t.via && !straight) await page.screenshot({ path: path.join(out, 'visit-ripple.png') })
       from.t.via ? round++ : straight++

@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        which: [before, after]
+        which: [before, after, after-one-sample]
     env:
       CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     steps:
@@ -52,7 +52,10 @@ jobs:
         if: matrix.which == 'before'
         run: |
           git fetch --depth 1 origin main
-          rm -rf src app public && git checkout FETCH_HEAD -- src app public
+          rm -rf src app public tests && git checkout FETCH_HEAD -- src app public tests
+      - name: without the four samples, to see what they do and cost
+        if: matrix.which == 'after-one-sample'
+        run: sed -i '' 's/multisampling: 4/multisampling: 0/' src/museum/config/quality.ts
       - run: |
           npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
           (npx next start -p 3199 > start.log 2>&1 &)

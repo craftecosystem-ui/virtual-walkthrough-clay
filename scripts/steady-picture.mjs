@@ -28,10 +28,12 @@ const POSES = [
   ['court', 0, 9.5, 0, 2],
 ]
 const PIECES = ['object:team-harvest-guardian', 'object:team-black-ganesha-statue', 'object:elsewhere-wc-kaen-doki-jomon-flame-pot']
+const say = (r) => `still ${r.still[0].toFixed(3)} % jump, ${r.still[1].toFixed(2)} % change at all; slow turn ${r.turn[0].toFixed(3)} %, ${r.turn[1].toFixed(2)} %`
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 try {
   const page = await browser.newPage()
   page.on('pageerror', (e) => console.log('page error', e.message))
+  page.on('console', (m) => /context|GL_|out of memory/i.test(m.text()) && console.log('  console:', m.text().slice(0, 200)))
   // three.js announces every renderer to its devtools hook: that is how the viewer's own canvas is reached
   await page.evaluateOnNewDocument(() => {
     const hook = new EventTarget()
@@ -54,11 +56,16 @@ try {
       g.readPixels(Math.floor(w / 8), Math.floor(h / 8), w, h, g.RGBA, g.UNSIGNED_BYTE, a)
       return a
     }
-    /** Share of pixels (%) that jump clearly between two frames. */
+    /** Shares of pixels (%) that jump clearly between two frames, and that change at all. */
     window.__jump = (a, b) => {
       let n = 0
-      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++
-      return (n / (a.length / 4)) * 100
+      let any = 0
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])
+        if (d > 60) n++
+        if (d > 0) any++
+      }
+      return [n, any].map((v) => (v / (a.length / 4)) * 100)
     }
   })
   const t0 = Date.now()
@@ -83,6 +90,7 @@ try {
     const r = await page.evaluate(async () => {
       const m = window.__museum
       const canvas = m.gl.domElement
+      if (m.gl.getContext().isContextLost()) return null
       const next = () => new Promise((r) => requestAnimationFrame(r))
       const gaps = []
       await next()
@@ -94,17 +102,17 @@ try {
         last = n
       }
       const run = async (step) => {
-        let sum = 0
+        const sum = [0, 0]
         let was = null
         for (let k = 0; k < 9; k++) {
           m.visitor.yaw += step
           await next()
           await next()
           const now = window.__pixels(canvas)
-          if (was) sum += window.__jump(was, now)
+          if (was) window.__jump(was, now).forEach((v, i) => (sum[i] += v / 8))
           was = now
         }
-        return sum / 8
+        return sum
       }
       const still = await run(0)
       const turn = await run(0.0003)
@@ -113,7 +121,12 @@ try {
       return { still, turn, w: canvas.width, h: canvas.height, gap: gaps[20], tris: m.gl.info.render.triangles }
     })
     await page.screenshot({ path: path.join(out, `${name}-${tier}-${id}.png`) })
-    console.log(`${name} ${tier} ${id}: still ${r.still.toFixed(3)} %, slow turn ${r.turn.toFixed(3)} %; drawn ${r.w} x ${r.h}; ${r.gap.toFixed(0)} ms a frame`)
+    if (!r) {
+      console.log(`${name} ${tier} ${id}: LOST, the graphics chip gave up on the picture`)
+      process.exitCode = 1
+      break
+    }
+    console.log(`${name} ${tier} ${id}: ${say(r)}; drawn ${r.w} x ${r.h}; ${r.gap.toFixed(0)} ms a frame`)
   }
   console.log(`${name} ${tier}: ${late} model files (${(bytesLate / 1e6).toFixed(1)} MB or more) came over the network after entry`)
   for (const id of PIECES) {
@@ -140,7 +153,7 @@ try {
       })
       const c = d.camera
       const run = (step) => {
-        let sum = 0
+        const sum = [0, 0]
         let was = null
         for (let k = 0; k < 9; k++) {
           const [x, z] = [c.position.x, c.position.z]
@@ -150,16 +163,16 @@ try {
           c.updateMatrixWorld()
           d.render(d.scene, c)
           const now = window.__pixels(canvas)
-          if (was) sum += window.__jump(was, now)
+          if (was) window.__jump(was, now).forEach((v, i) => (sum[i] += v / 8))
           was = now
         }
-        return sum / 8
+        return sum
       }
       gaps.sort((a, b) => a - b)
       return { still: run(0), turn: run(0.0006), w: canvas.width, h: canvas.height, css: canvas.clientWidth, gap: gaps[20], triangles, texture }
     })
     await page.screenshot({ path: path.join(out, `${name}-${tier}-${id.replace('object:', 'viewer-')}.png`) })
-    console.log(`${name} ${tier} ${id}: still ${r.still.toFixed(3)} %, slow turn ${r.turn.toFixed(3)} %; drawn ${r.w} x ${r.h} on ${r.css}; ${Math.round(r.triangles)} triangles, ${r.texture} px texture; ${r.gap.toFixed(0)} ms a frame`)
+    console.log(`${name} ${tier} ${id}: ${say(r)}; drawn ${r.w} x ${r.h} on ${r.css}; ${Math.round(r.triangles)} triangles, ${r.texture} px texture; ${r.gap.toFixed(0)} ms a frame`)
     await page.evaluate(() => window.__museum.store.getState().inspect(null))
     await wait(700)
   }
