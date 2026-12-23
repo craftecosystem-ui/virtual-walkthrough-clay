@@ -23,6 +23,10 @@ export interface QualityPreset {
   aoQuality: 'performance' | 'low' | 'medium' | 'high' | 'ultra'
   bloom: boolean
   smaa: boolean
+  /** Samples per pixel of the post-processing buffer (with `antialias` off, the only thing that keeps thin edges still while turning). */
+  multisampling: number
+  /** Ambient occlusion at half resolution. */
+  aoHalfRes: boolean
   /** Rendered planar reflections on the oak floor (drei MeshReflectorMaterial). */
   floorReflections: boolean
   /** Accent spotlights on exhibit display tables. */
@@ -110,6 +114,8 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: false,
+    multisampling: 0,
+    aoHalfRes: true,
     floorReflections: false,
     tableSpots: false,
     spotPool: 6,
@@ -169,6 +175,8 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: true,
+    multisampling: 0,
+    aoHalfRes: true,
     floorReflections: false,
     tableSpots: true,
     // integrated GPUs (Medium is their tier): every lit shader carries each real light, and ANGLE on D3D11
@@ -232,6 +240,8 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: true,
     smaa: true,
+    multisampling: 4,
+    aoHalfRes: true,
     floorReflections: false,
     tableSpots: true,
     spotPool: 12,
@@ -291,6 +301,8 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'high',
     bloom: true,
     smaa: true,
+    multisampling: 4,
+    aoHalfRes: false,
     floorReflections: true,
     tableSpots: true,
     spotPool: 14,
@@ -338,6 +350,23 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
       perchMotes: 1600,
     },
   },
+}
+
+/**
+ * How far down "Auto" may scale the picture on a device that cannot hold its frame rate: to a page pixel per picture
+ * pixel from Medium up (below that the picture is visibly soft), a little under it on Low only.
+ */
+export const dprFloor = (tier: QualityTier, deviceMax: number) => Math.min(tier === 'low' ? 0.75 : 1, deviceMax)
+
+/** LOD0 radius per tier (GRAND §10); Low draws LOD1 only. Medium 5 m: the Wine Hall's sixty scans at 8 m drew 2.4 M triangles. */
+const LOD0_RADIUS: Record<QualityTier, number> = { low: 0, medium: 5, high: 14, ultra: 20 }
+/**
+ * From how far a sourced model of `height` metres shows its full file. One larger than a jar fills the same part of the
+ * view from farther off, so its full file comes in that much earlier and the change is never seen.
+ */
+export function lod0Radius(tier: QualityTier, height: number): number {
+  const r = LOD0_RADIUS[tier]
+  return r === 0 ? 0 : Math.max(r, Math.min(20, (r * height) / 0.5))
 }
 
 export const QUALITY_ORDER: QualityTier[] = ['low', 'medium', 'high', 'ultra']
@@ -446,6 +475,8 @@ export function withDevOverrides(p: QualityPreset): QualityPreset {
   if (flag('area') !== undefined) out.areaLights = flag('area')!
   if (flag('ao') !== undefined) out.ambientOcclusion = flag('ao')!
   if (flag('bloom') !== undefined) out.bloom = flag('bloom')!
+  if (q.has('msaa')) out.multisampling = Number(q.get('msaa'))
+  if (flag('aohalf') !== undefined) out.aoHalfRes = flag('aohalf')!
   if (q.has('dpr')) out.dpr = [Number(q.get('dpr')), Number(q.get('dpr'))]
   return out
 }

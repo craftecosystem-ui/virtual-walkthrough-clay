@@ -2,7 +2,7 @@
  * CLAY GRADE (SPECTACLE F27, H/U) — the room's colour, applied to the image before tone mapping:
  * a gentle white balance toward the room's colour temperature, a split-tone (oxblood shadows,
  * warm highlights in A; blue-grey shadows in C …), a little contrast where the room asks for it,
- * a 0.15 vignette, and on Ultra a fine grain at night. All of it follows the colour choreography
+ * a 0.15 vignette, and on Ultra a fine grain at night (it lies still: grain sown anew each frame made the whole picture shimmer). All of it follows the colour choreography
  * (lighting/atmosphere/choreography.ts `grade`), eased, so no change is ever noticed by itself.
  *
  * L/M have no grade pass: there the room's colour rides on the fill and the accent lights.
@@ -78,7 +78,7 @@ export class ClayGradeEffect extends Effect {
   }
 
   /** Follow the choreography; `strength` is the curator's gradeStrength, `grain` whether this tier adds it. */
-  sync(strength: number, grain: boolean, time: number) {
+  sync(strength: number, grain: boolean) {
     const u = this.uniforms
     // white balance: a quarter of the way toward the room's temperature
     this.wb.set(1 + (grade.tint.r - 1) * 0.25, 1 + (grade.tint.g - 1) * 0.25, 1 + (grade.tint.b - 1) * 0.25)
@@ -97,6 +97,5 @@ export class ClayGradeEffect extends Effect {
     u.get('uContrast')!.value = grade.contrast
     u.get('uStrength')!.value = strength
     u.get('uGrain')!.value = grain ? 0.04 * ambience.night : 0
-    u.get('uSeed')!.value = (time * 60) % 997
   }
 }

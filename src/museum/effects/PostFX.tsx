@@ -34,17 +34,17 @@ export function PostFX() {
   const gradeFx = useMemo(() => (gradeOn ? new ClayGradeEffect() : null), [gradeOn])
   useEffect(() => () => gradeFx?.dispose(), [gradeFx])
   const bloom = useRef<BloomEffect>(null)
-  useFrame((state) => {
+  useFrame(() => {
     if (bloom.current) bloom.current.luminanceMaterial.threshold = BLOOM_DAY + (BLOOM_NIGHT - BLOOM_DAY) * ambience.night
     // golden hour: the grade falls to 0.2 so the sun's colour is the only warmth (no sepia frame)
     const low = sunState.curve.sunset * (1 - ambience.night)
-    gradeFx?.sync(strength * (1 - (1 - GOLDEN_GRADE) * low), st.caps.grain && !st.reducedMotion, state.clock.elapsedTime)
+    gradeFx?.sync(strength * (1 - (1 - GOLDEN_GRADE) * low), st.caps.grain && !st.reducedMotion)
   })
   // The postprocessing library is WebGL-only (experimental WebGPU renderer: native tone mapping only).
   if (!p.postprocessing || isWebGPU()) return null
   return (
-    <EffectComposer multisampling={0} enableNormalPass={false}>
-      {p.ambientOcclusion && <N8AO aoRadius={0.9} distanceFalloff={0.7} intensity={2.2} quality={p.aoQuality} halfRes={tier !== 'ultra'} color="#1c1510" />}
+    <EffectComposer multisampling={p.multisampling} enableNormalPass={false}>
+      {p.ambientOcclusion && <N8AO aoRadius={0.9} distanceFalloff={0.7} intensity={2.2} quality={p.aoQuality} halfRes={p.aoHalfRes} color="#1c1510" />}
       {p.bloom && <Bloom ref={bloom} mipmapBlur luminanceThreshold={BLOOM_DAY} luminanceSmoothing={0.2} intensity={0.35} radius={0.55} />}
       {gradeFx && <primitive object={gradeFx} />}
       {p.smaa && <SMAA />}
