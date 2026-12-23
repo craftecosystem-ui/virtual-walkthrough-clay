@@ -21,6 +21,7 @@ import { useLoader, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib'
+import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMuseum } from '../state/store'
@@ -108,7 +109,7 @@ let state: TeamModelsState = { total: 0, done: 0, failed: 0, bytes: 0, bytesTota
 let begun = false
 const listeners = new Set<() => void>()
 const progress = new Map<string, { loaded: number; total: number }>()
-/** Each file's size from a one-byte range request: a compressed download reports no length of its own. */
+/** Each file's size: from the built list, else from a one-byte range request (a compressed download reports no length of its own). */
 const expected = new Map<string, number>()
 const finished = new Set<string>()
 let lastActivity = 0
@@ -146,7 +147,9 @@ function begin(urls: string[]) {
   if (!urls.length) return
   // sizes for the progress bar: a gzip / br download streams without a length, so ask for one byte of each
   // file (a range response is never compressed) and read the size from Content-Range; best effort
-  for (const u of urls)
+  for (const u of urls) if (MODEL_SIZES[u]) expected.set(u, MODEL_SIZES[u])
+  recount()
+  for (const u of urls.filter((u) => !expected.has(u)))
     // no-store: past the HTTP cache, which would hold this behind the file's own download (and answer 200)
     void fetch(u, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' })
       .then((r) => {

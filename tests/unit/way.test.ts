@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
+import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
 import { modelFiles } from '../../src/museum/models/modelDownload'
@@ -93,6 +94,12 @@ describe('the picture and its models', () => {
   it('a large piece shows its full model from farther off, never from nearer', () => {
     assert.equal(lod0Radius('low', 3), 0)
     for (const tier of ['medium', 'high', 'ultra'] as const) assert.ok(lod0Radius(tier, 1.4) > lod0Radius(tier, 0.2) || tier === 'ultra')
+  })
+
+  it('knows the size of every model file (scripts/model-sizes.mjs)', () => {
+    const dir = path.join(import.meta.dirname, '../../public')
+    for (const f of modelFiles('medium', start)) assert.ok(MODEL_SIZES[f], f)
+    for (const [f, n] of Object.entries(MODEL_SIZES)) assert.equal(fs.statSync(path.join(dir, f)).size, n, f)
   })
 
   it('downloads every scan ahead, nearest first, and none on Low', () => {

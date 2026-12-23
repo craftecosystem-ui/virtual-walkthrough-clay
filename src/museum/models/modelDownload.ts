@@ -11,6 +11,7 @@
  */
 import { create } from 'zustand'
 import { SCENE_OBJECTS } from '../config/objects'
+import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
 
@@ -51,17 +52,6 @@ export function modelFiles(tier: QualityTier, start: { x: number; z: number }, o
 
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
 
-/** Size from a one-byte range request: a compressed download reports no length of its own. */
-async function sizeOf(url: string): Promise<number> {
-  try {
-    const r = await fetch(url, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' })
-    void r.body?.cancel()
-    return Number(/\/(\d+)\s*$/.exec(r.headers.get('content-range') ?? '')?.[1] ?? 0)
-  } catch {
-    return 0
-  }
-}
-
 let begun = false
 
 /** Starts once; later calls (a change of level, a remount) do nothing. */
@@ -75,7 +65,7 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   set({ total: files.length, settled: false })
 
   let last = performance.now()
-  const sizes = new Map<string, number>()
+  const sizes = new Map(files.flatMap((f) => (MODEL_SIZES[f] ? [[f, MODEL_SIZES[f]] as const] : [])))
   const got = new Map<string, number>()
   const count = () => {
     let bytes = 0
@@ -115,18 +105,12 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
     }
     if (get().done + get().failed >= files.length) set({ settled: true })
   }
-  const lane = async (list: string[], work: (u: string) => Promise<unknown>) => {
-    for (let u = list.shift(); u; u = list.shift()) await work(u)
-  }
   const queue = [...files]
-  const ask = [...files]
-  for (let i = 0; i < AT_ONCE; i++) {
-    void lane(queue, fetchOne)
-    void lane(ask, async (u) => {
-      const n = await sizeOf(u)
-      if (n && !sizes.has(u)) sizes.set(u, n)
-    })
+  const lane = async () => {
+    for (let u = queue.shift(); u; u = queue.shift()) await fetchOne(u)
   }
+  for (let i = 0; i < AT_ONCE; i++) void lane()
+  count()
 
   const began = performance.now()
   let tick = began
