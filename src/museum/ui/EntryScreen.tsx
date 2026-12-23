@@ -14,6 +14,7 @@ import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
 import { skipTeamWait, teamModels, useTeamModels } from '../models/teamPiece'
 import { useModelDownload } from '../models/modelDownload'
+import { useFit } from './useFit'
 import './entry.css'
 
 /** Delay before the tour starts walking, so the entry fade has cleared. */
@@ -96,6 +97,8 @@ export function EntryScreen() {
   const L = useLoc()
   const lang = useLang()
   const rootRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  useFit(rootRef, innerRef)
   // Modal while shown: Tab stays within the entry screen.
   useFocusTrap(rootRef, phase !== 'entered' && !gone, { autoFocus: false, restore: false })
   const autostart = useRef(
@@ -269,7 +272,7 @@ export function EntryScreen() {
         />
       </header>
 
-      <div className="ui-entry__inner">
+      <div ref={innerRef} className="ui-entry__inner">
         <ThrowMotif />
         <div className="ui-kicker">{L(EXHIBITION_TITLE, 'kicker')}</div>
         <h1 id="ui-entry-title" className="ui-entry__title">
