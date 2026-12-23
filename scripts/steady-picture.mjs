@@ -84,6 +84,8 @@ try {
   entered = true
   console.log(`${name} ${tier}: entered after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
   await page.evaluate(() => window.__museum.store.getState().setA11y({ reducedMotion: true }))
+  // the museum follows the clock of Kharagpur: two runs are only comparable at one fixed hour
+  await page.evaluate(() => window.__museum.store.getState().setTimeOfDay('midday'))
   await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas,.inspect-canvas,.inspect-canvas *{visibility:visible!important}' })
   await wait(4000)
   for (const [id, ...pose] of POSES) {

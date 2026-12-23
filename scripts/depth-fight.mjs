@@ -39,6 +39,7 @@ try {
   })
   await page.goto(`${base}/gallery?autostart&noarrival&static&noanalytics&quality=medium`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.store.getState().sceneCompiled, { timeout: 240000, polling: 500 })
+  await page.evaluate(() => window.__museum.store.getState().setTimeOfDay('midday'))
   await wait(4000)
   const rooms = ZONES.filter((z) => !z.level).map((z) => [z.id, z.spawn.x, z.spawn.z])
   rooms.push(['herd', 7, 5], ['forecourt', 0, 44])
