@@ -23,10 +23,6 @@ export interface QualityPreset {
   aoQuality: 'performance' | 'low' | 'medium' | 'high' | 'ultra'
   bloom: boolean
   smaa: boolean
-  /** Samples per pixel of the post-processing buffer (with `antialias` off, the only thing that keeps thin edges still while turning). */
-  multisampling: number
-  /** Ambient occlusion at half resolution. */
-  aoHalfRes: boolean
   /** Rendered planar reflections on the oak floor (drei MeshReflectorMaterial). */
   floorReflections: boolean
   /** Accent spotlights on exhibit display tables. */
@@ -114,8 +110,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: false,
-    multisampling: 0,
-    aoHalfRes: true,
     floorReflections: false,
     tableSpots: false,
     spotPool: 6,
@@ -175,8 +169,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: true,
-    multisampling: 0,
-    aoHalfRes: true,
     floorReflections: false,
     tableSpots: true,
     // integrated GPUs (Medium is their tier): every lit shader carries each real light, and ANGLE on D3D11
@@ -240,8 +232,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: true,
     smaa: true,
-    multisampling: 4,
-    aoHalfRes: true,
     floorReflections: false,
     tableSpots: true,
     spotPool: 12,
@@ -301,8 +291,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'high',
     bloom: true,
     smaa: true,
-    multisampling: 4,
-    aoHalfRes: false,
     floorReflections: true,
     tableSpots: true,
     spotPool: 14,
@@ -475,8 +463,6 @@ export function withDevOverrides(p: QualityPreset): QualityPreset {
   if (flag('area') !== undefined) out.areaLights = flag('area')!
   if (flag('ao') !== undefined) out.ambientOcclusion = flag('ao')!
   if (flag('bloom') !== undefined) out.bloom = flag('bloom')!
-  if (q.has('msaa')) out.multisampling = Number(q.get('msaa'))
-  if (flag('aohalf') !== undefined) out.aoHalfRes = flag('aohalf')!
   if (q.has('dpr')) out.dpr = [Number(q.get('dpr')), Number(q.get('dpr'))]
   return out
 }

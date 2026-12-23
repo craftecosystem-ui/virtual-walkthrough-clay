@@ -43,8 +43,8 @@ export function PostFX() {
   // The postprocessing library is WebGL-only (experimental WebGPU renderer: native tone mapping only).
   if (!p.postprocessing || isWebGPU()) return null
   return (
-    <EffectComposer multisampling={p.multisampling} enableNormalPass={false}>
-      {p.ambientOcclusion && <N8AO aoRadius={0.9} distanceFalloff={0.7} intensity={2.2} quality={p.aoQuality} halfRes={p.aoHalfRes} color="#1c1510" />}
+    <EffectComposer multisampling={0} enableNormalPass={false}>
+      {p.ambientOcclusion && <N8AO aoRadius={0.9} distanceFalloff={0.7} intensity={2.2} quality={p.aoQuality} halfRes={tier !== 'ultra'} color="#1c1510" />}
       {p.bloom && <Bloom ref={bloom} mipmapBlur luminanceThreshold={BLOOM_DAY} luminanceSmoothing={0.2} intensity={0.35} radius={0.55} />}
       {gradeFx && <primitive object={gradeFx} />}
       {p.smaa && <SMAA />}
