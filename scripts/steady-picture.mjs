@@ -32,8 +32,10 @@ const say = (r) => `still ${r.still[0].toFixed(3)} % jump, ${r.still[1].toFixed(
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 try {
   const page = await browser.newPage()
+  // without the service worker, which answers every request itself and would hide what comes over the network
+  await page.setBypassServiceWorker(true)
   page.on('pageerror', (e) => console.log('page error', e.message))
-  page.on('console', (m) => /context|GL_|out of memory/i.test(m.text()) && console.log('  console:', m.text().slice(0, 200)))
+  page.on('console', (m) => /command buffer|out of memory/i.test(m.text()) && console.log('  console:', m.text().slice(0, 200)))
   // three.js announces every renderer to its devtools hook: that is how the viewer's own canvas is reached
   await page.evaluateOnNewDocument(() => {
     const hook = new EventTarget()
@@ -73,7 +75,7 @@ try {
   let bytesLate = 0
   let entered = false
   page.on('response', (r) => {
-    if (!entered || !/\.glb/.test(r.url()) || r.fromCache() || r.fromServiceWorker()) return
+    if (!entered || !/\.glb/.test(r.url()) || r.fromCache()) return
     late++
     bytesLate += Number(r.headers()['content-length'] ?? 0)
   })
@@ -129,7 +131,7 @@ try {
     console.log(`${name} ${tier} ${id}: ${say(r)}; drawn ${r.w} x ${r.h}; ${r.gap.toFixed(0)} ms a frame`)
   }
   console.log(`${name} ${tier}: ${late} model files (${(bytesLate / 1e6).toFixed(1)} MB or more) came over the network after entry`)
-  for (const id of PIECES) {
+  for (const id of process.exitCode ? [] : PIECES) {
     await page.evaluate((id) => window.__museum.store.getState().inspect(id), id)
     await wait(6000)
     const r = await page.evaluate(async () => {
@@ -159,7 +161,7 @@ try {
           const [x, z] = [c.position.x, c.position.z]
           c.position.x = x * Math.cos(step) + z * Math.sin(step)
           c.position.z = z * Math.cos(step) - x * Math.sin(step)
-          c.rotation.set(0, step, 0).setFromQuaternion(c.quaternion.premultiply(new c.quaternion.constructor().setFromAxisAngle({ x: 0, y: 1, z: 0 }, step)))
+          c.quaternion.premultiply(new c.quaternion.constructor().setFromAxisAngle({ x: 0, y: 1, z: 0 }, step))
           c.updateMatrixWorld()
           d.render(d.scene, c)
           const now = window.__pixels(canvas)

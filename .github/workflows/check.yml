@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        which: [before, after, after-one-sample]
+        which: [before, after]
     env:
       CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     steps:
@@ -53,10 +53,6 @@ jobs:
         run: |
           git fetch --depth 1 origin main
           rm -rf src app public tests && git checkout FETCH_HEAD -- src app public tests
-      - name: without the four samples, to see what they do and cost
-        if: matrix.which == 'after-one-sample'
-        run: |
-          sed -i '' 's/multisampling: 4/multisampling: 0/' src/museum/config/quality.ts
       - run: |
           npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
           (npx next start -p 3199 > start.log 2>&1 &)
@@ -65,8 +61,9 @@ jobs:
         run: node scripts/steady-picture.mjs http://localhost:3199 out medium ${{ matrix.which }}
       - if: '!cancelled()'
         run: node scripts/steady-picture.mjs http://localhost:3199 out high ${{ matrix.which }}
+      # not Ultra: the runner's virtual graphics chip gives up on it, on main as well
       - if: '!cancelled()'
-        run: node scripts/steady-picture.mjs http://localhost:3199 out ultra ${{ matrix.which }}
+        run: node scripts/depth-fight.mjs http://localhost:3199 out ${{ matrix.which }}
       - if: '!cancelled() && matrix.which == ''after'''
         run: node scripts/visit-test.mjs http://localhost:3199 out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

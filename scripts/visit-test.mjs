@@ -24,7 +24,12 @@ const say = (ok, text) => {
   console.log(ok ? 'ok   ' : 'WRONG', text)
   if (!ok) wrong++
 }
-const entered = (page) => page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.store.getState().sceneCompiled, { timeout: 400000, polling: 500 })
+const entered = (page) =>
+  page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.store.getState().sceneCompiled, { timeout: 240000, polling: 500 }).catch(async (e) => {
+    const state = await page.evaluate(() => ({ phase: window.__museum?.store.getState().phase, compiled: window.__museum?.store.getState().sceneCompiled, tier: window.__museum?.store.getState().tier, team: window.__teamModels?.(), text: document.body.innerText.slice(0, 300) }))
+    console.log('WRONG never opened:', JSON.stringify(state))
+    throw e
+  })
 try {
   // 1. a slow line: the figures, and the way out
   {
