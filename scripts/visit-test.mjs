@@ -11,13 +11,14 @@ import puppeteer from 'puppeteer-core'
 const [base = 'http://localhost:3199', out = 'scripts/out'] = process.argv.slice(2)
 fs.mkdirSync(out, { recursive: true })
 const win = process.platform === 'win32'
-const browser = await puppeteer.launch({
+const launch = () => puppeteer.launch({
   executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'),
   headless: true,
   protocolTimeout: 600000,
   args: [...(win ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'],
   defaultViewport: { width: 1536, height: 730, deviceScaleFactor: 1.25 },
 })
+let browser = await launch()
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 let wrong = 0
 const say = (ok, text) => {
@@ -97,7 +98,11 @@ try {
   await wait(1500)
   const pinned = await width()
   say(pinned === (tier === 'low' ? 1536 : 1920), `the same level picked by hand draws ${pinned}`)
-  // 4. Low cuts the pieces' textures down for a phone; Medium must have them whole
+  const lost = await page.evaluate(() => window.__museum.gl.getContext().isContextLost())
+  say(!lost, `after Auto and the change of level the graphics chip ${lost ? 'has given up on' : 'still draws'} the picture`)
+  // 4. (a browser of its own: one whose graphics chip gave up once may refuse 3D from then on) Low cuts the pieces' textures down for a phone; Medium must have them whole
+  await browser.close()
+  browser = await launch()
   const low = await browser.newPage()
   await low.evaluateOnNewDocument(() => {
     window.__scenes = new Set()
@@ -115,7 +120,6 @@ try {
       }
     })
   })
-  await page.close()
   await low.goto(`${base}/gallery?static&autostart&noarrival&noanalytics&quality=low`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await entered(low)
   const read = (p) =>
