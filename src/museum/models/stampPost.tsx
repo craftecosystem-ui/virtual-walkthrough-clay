@@ -17,6 +17,7 @@ import * as THREE from 'three'
 import { MUSEUM } from '../config/museum'
 import { spectacleSettings } from '../spectacle/settings'
 import { useMuseum } from '../state/store'
+import { setOff } from '../navigation/focus'
 import { visitor, yawToRad } from '../state/visitor'
 import { pressStamp, usePassport, isStampId } from '../trail/passport'
 import { drawStampMotif } from '../trail/stampMotifs'
@@ -229,7 +230,7 @@ export function StampPost({ config }: ModelProps) {
     }
     // walk up to it first (facing the post), then press
     const yaw = yawToRad(((Math.atan2(px - sx, -(pz - sz)) * 180) / Math.PI + 360) % 360)
-    visitor.walkTarget = { x: sx, z: sz, yaw, pitch: (-12 * Math.PI) / 180, onArrive: () => pressStamp(stamp, config.id, requires) }
+    setOff({ x: sx, z: sz, yaw, pitch: (-12 * Math.PI) / 180, onArrive: () => pressStamp(stamp, config.id, requires) })
   }
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
