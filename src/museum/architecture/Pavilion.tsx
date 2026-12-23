@@ -106,7 +106,7 @@ function PodiumRow() {
       body: createMeterBoxGeometry(s, PODIUM.height - gap, s),
       base: createMeterBoxGeometry(s - 0.03, gap, s - 0.03),
       // a brass collar round the top edge: the column's head catches the spot (in C a bright line
-      // that keeps the charcoal columns from reading as dark sticks)
+      // that keeps the charcoal columns from reading as dark sticks); it lies 2 mm under the top itself, or the two flicker
       collar: createMeterBoxGeometry(s + 0.01, 0.018, s + 0.01),
       rail,
     }
@@ -123,7 +123,7 @@ function PodiumRow() {
             <group position={[p.x, 0, p.z]} rotation={[0, p.rotationY, 0]}>
               <mesh geometry={geo.base} material={m.shadowGap} position={[0, 0.015, 0]} receiveShadow />
               <mesh geometry={geo.body} material={bodies[i]} position={[0, 0.03 + (PODIUM.height - 0.03) / 2, 0]} castShadow receiveShadow />
-              <mesh geometry={geo.collar} material={m.brass} position={[0, PODIUM.height - 0.009, 0]} />
+              <mesh geometry={geo.collar} material={m.brass} position={[0, PODIUM.height - 0.011, 0]} />
             </group>
             <mesh geometry={geo.rail} material={m.brass} position={[p.x - Math.cos(a) * off, LABEL_RAIL.top - LABEL_RAIL.thick, p.z - Math.sin(a) * off]} rotation={[0, -a - Math.PI / 2, 0]} castShadow />
           </group>
