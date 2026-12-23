@@ -1,8 +1,26 @@
 import { MUSEUM } from '../config/museum'
 import { getItem } from '../interaction/registry'
-import { visitor } from '../state/visitor'
+import { visitor, type WalkTarget } from '../state/visitor'
 import { useMuseum, type SelectionKind } from '../state/store'
 import { resolveCircle } from './collision'
+import { usePerch } from './perch'
+import { markGoal } from './goalMark'
+import { findWay } from './way'
+
+/** Sets off for a target, round whatever stands in between; without a way it goes straight and slides, as far as it gets. */
+export function setOff(target: WalkTarget) {
+  const way = findWay(visitor, target)
+  const path = way?.path ?? []
+  const t: WalkTarget = { ...target }
+  if (way && path.length > 1) {
+    t.via = path.slice(0, -1)
+    t.lead = !useMuseum.getState().reducedMotion
+  }
+  // no foot gets all the way there: as near as it can
+  if (way && !way.whole && path.length) Object.assign(t, path[path.length - 1])
+  visitor.walkTarget = t
+  return t
+}
 
 /** Walk the visitor to a comfortable viewing position in front of an item and turn to face it. */
 export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) {
@@ -24,12 +42,15 @@ export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) 
     if (onArrive) window.setTimeout(onArrive, 0)
     return true
   }
-  visitor.walkTarget = { x: p.x, z: p.z, yaw, pitch, onArrive }
+  setOff({ x: p.x, z: p.z, yaw, pitch, onArrive })
   return true
 }
 
-/** Walk to a floor point (click-to-walk). */
-export function walkTo(x: number, z: number) {
+/** Walk to a floor point (click-to-walk); `y` is the floor's height there, for the mark the click leaves. */
+export function walkTo(x: number, z: number, y = 0) {
   const p = resolveCircle(x, z, MUSEUM.visitor.collisionRadius + 0.02)
-  visitor.walkTarget = { x: p.x, z: p.z }
+  // on a perch or a ride a click on the floor goes nowhere (VisitorController): no mark either
+  const { perch, ride } = usePerch.getState()
+  if (perch || ride) return
+  markGoal(setOff({ x: p.x, z: p.z }), y)
 }

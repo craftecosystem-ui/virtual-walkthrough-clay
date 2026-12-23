@@ -20,12 +20,12 @@
  * instanced mesh per part (`SourcedBatches`); their own objects then draw nothing.
  */
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { ZONE_VISIBILITY, zoneAt, type ZoneId } from '../config/layout'
 import { SCENE_OBJECTS, type SceneObjectConfig } from '../config/objects'
 import { SOURCED_REGISTRY, type SourcedEntry } from '../config/sourcedRegistry.generated'
-import type { QualityTier } from '../config/quality'
+import { lod0Radius, type QualityTier } from '../config/quality'
 import { sourcedFinishMaterial } from '../materials/sourcedFinish'
 import { injectAtmosphereTree } from '../lighting/atmosphere/inject'
 import { ZoneGroup } from '../navigation/zoneCulling'
@@ -53,9 +53,6 @@ export function sourcedFootprint(e: SourcedEntry, height = sourcedHeight(e)): [n
   const s = height / sourcedHeight(e)
   return [(e.bbox[3] - e.bbox[0]) * s, (e.bbox[5] - e.bbox[2]) * s]
 }
-
-/** LOD0 radius per tier (GRAND §10); Low draws LOD1 only. Medium 5 m: the Wine Hall's sixty scans at 8 m drew 2.4 M triangles. */
-const LOD0_RADIUS: Record<QualityTier, number> = { low: 0, medium: 5, high: 14, ultra: 20 }
 
 /* ------------------------------------------------------------------ */
 /* Zone streaming                                                      */
@@ -197,10 +194,11 @@ function useLoadTicket(key: string, position: [number, number, number], active: 
 /**
  * Shows its children only once their programs are compiled (KHR_parallel_shader_compile, off the main thread), the
  * shared light engine patched in first (lighting/atmosphere/inject.ts): a streamed model never compiles on its first
- * draw. Then it hands its load ticket back.
+ * draw. Then it hands its load ticket back and says so (`onReady`). `show: false` keeps it ready but undrawn.
  */
-function Shown({ ticket, children }: { ticket: string; children: ReactNode }) {
+function Shown({ ticket, show = true, onReady, children }: { ticket: string; show?: boolean; onReady?: () => void; children: ReactNode }) {
   const ref = useRef<THREE.Group>(null)
+  const [ready, setReady] = useState(false)
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
@@ -210,12 +208,14 @@ function Shown({ ticket, children }: { ticket: string; children: ReactNode }) {
     let live = true
     const done = () => {
       if (!live) return
-      g.visible = true
+      setReady(true)
+      onReady?.()
       giveBack(ticket)
     }
     try {
       injectAtmosphereTree(g, gl)
       // compileAsync walks visible objects, synchronously, before its promise: hidden again right after
+      g.visible = true
       const p = gl.compileAsync(g, camera, scene)
       g.visible = false
       p.then(done, done)
@@ -225,7 +225,11 @@ function Shown({ ticket, children }: { ticket: string; children: ReactNode }) {
     return () => {
       live = false
     }
-  }, [gl, scene, camera, ticket])
+  }, [gl, scene, camera, ticket, onReady])
+  // after the compile above, in the same commit or a later one
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.visible = ready && show
+  }, [ready, show])
   return <group ref={ref}>{children}</group>
 }
 
@@ -311,7 +315,7 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   const height = config.height ?? sourcedHeight(entry)
   const lodOn = config.props?.lod !== false
   const streamed = useStreamed(config.zone as ZoneId, inScene)
-  const near = useNear(config.position, inScene && lodOn ? LOD0_RADIUS[tier] : Infinity)
+  const near = useNear(config.position, inScene && lodOn ? lod0Radius(tier, height) : Infinity)
   // in the museum each file waits its turn (the load queue above); the inspection viewer loads at once
   const k1 = `${entry.lod1}|${config.id}`
   const k0 = `${entry.url}|${config.id}`
@@ -320,22 +324,28 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   // the pieces on show (labelled) each get a key light of their own; scenery (heads, tools, trees) does not
   const keyed = inScene && !!config.interactive
   const fallback = <Silhouette entry={entry} height={height} />
+  // both levels stay mounted once loaded, and the finer one takes over only when it is ready to be drawn: the piece
+  // is never missing for a frame, and coming back to it loads and compiles nothing
+  const [fineReady, setFineReady] = useState(false)
+  const onFine = useCallback(() => setFineReady(true), [])
+  const [fineAsked, setFineAsked] = useState(false)
+  if (near && go0 && !fineAsked) setFineAsked(true)
   if (!streamed || !go1) return fallback
-  const far = (
-    <Shown ticket={k1}>
-      <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} />
-    </Shown>
-  )
-  if (!near || !go0) return <Loaded key="lod1" fallback={fallback} ticket={k1}>{far}</Loaded>
-  // LOD0 loads behind LOD1 (which is small), so a swap never flashes the silhouette
   return (
-    <Loaded key="lod0" fallback={fallback} ticket={k0}>
-      <Suspense fallback={far}>
-        <Shown ticket={k0}>
-          <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
+    <>
+      <Loaded fallback={near && fineReady ? null : fallback} ticket={k1}>
+        <Shown ticket={k1} show={!(near && fineReady)}>
+          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} />
         </Shown>
-      </Suspense>
-    </Loaded>
+      </Loaded>
+      {fineAsked && (
+        <Loaded fallback={null} ticket={k0}>
+          <Shown ticket={k0} show={near} onReady={onFine}>
+            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
+          </Shown>
+        </Loaded>
+      )}
+    </>
   )
 }
 

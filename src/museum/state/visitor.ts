@@ -13,6 +13,10 @@ export interface WalkTarget {
   yaw?: number
   pitch?: number
   onArrive?: () => void
+  /** Corners to pass on the way (navigation/way.ts); the controller takes them off as it goes. */
+  via?: { x: number; z: number }[]
+  /** Turn the head gently to see the way round a corner, until the visitor looks round for themselves. */
+  lead?: boolean
 }
 
 export const visitor = {

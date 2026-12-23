@@ -340,6 +340,23 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
   },
 }
 
+/**
+ * How far down "Auto" may scale the picture on a device that cannot hold its frame rate: to a page pixel per picture
+ * pixel from Medium up (below that the picture is visibly soft), a little under it on Low only.
+ */
+export const dprFloor = (tier: QualityTier, deviceMax: number) => Math.min(tier === 'low' ? 0.75 : 1, deviceMax)
+
+/** LOD0 radius per tier (GRAND §10); Low draws LOD1 only. Medium 5 m: the Wine Hall's sixty scans at 8 m drew 2.4 M triangles. */
+const LOD0_RADIUS: Record<QualityTier, number> = { low: 0, medium: 5, high: 14, ultra: 20 }
+/**
+ * From how far a sourced model of `height` metres shows its full file. One larger than a jar fills the same part of the
+ * view from farther off, so its full file comes in that much earlier and the change is never seen.
+ */
+export function lod0Radius(tier: QualityTier, height: number): number {
+  const r = LOD0_RADIUS[tier]
+  return r === 0 ? 0 : Math.max(r, Math.min(20, (r * height) / 0.5))
+}
+
 export const QUALITY_ORDER: QualityTier[] = ['low', 'medium', 'high', 'ultra']
 
 /** Pick a starting tier for "auto" from coarse device signals. */

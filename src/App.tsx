@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { LIGHTING } from './museum/config/lighting'
 import { MUSEUM } from './museum/config/museum'
-import { QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
+import { dprFloor, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
@@ -30,22 +30,23 @@ declare global {
 window.__museum = { teleport, visitor, store: useMuseum }
 
 /**
- * Adaptive quality ("auto"):
- *  • continuous resolution scaling (no reload, every ~1 s) inside the tier's DPR range, and down to
- *    DPR_FLOOR on a device that cannot hold ~32 fps;
+ * Adaptive quality, for "Auto" only: a level the visitor picked is pinned, whatever the frame rate.
+ *  • continuous resolution scaling (no reload, every ~1 s) between the screen's own resolution (up to the tier's cap)
+ *    and `dprFloor` (config/quality.ts): never below one picture pixel per page pixel from Medium up;
  *  • never a tier change during the visit: a tier change remounts the canvas and recompiles its
  *    programs ("Applying graphics settings…"), which on a laptop GPU kept the visitor waiting for
  *    minutes. A device that keeps falling short drops the spectacle's costly extras (shaft, motes,
  *    halos, mirror, smoke, grade; every geometry stays) at once, and its next visit starts a tier
  *    lower (config/quality.ts rememberAutoTier).
+ *  • nothing gives way while a piece is in the 3D viewer: its frames are no measure of the museum's.
  */
 const adaptive = { declined: false }
-const DPR_FLOOR = 0.75
 
 function AdaptiveQuality() {
   const quality = useMuseum((s) => s.quality)
   const phase = useMuseum((s) => s.phase)
   const tier = useMuseum((s) => s.tier)
+  const inspecting = useMuseum((s) => s.inspecting !== null)
   const setDpr = useThree((s) => s.setDpr)
   const flying = useArrival((s) => s.active)
   const [armed, setArmed] = useState(false)
@@ -55,17 +56,31 @@ function AdaptiveQuality() {
     const t = setTimeout(() => setArmed(true), 5000)
     return () => clearTimeout(t)
   }, [phase, tier, flying])
-  if (quality !== 'auto' || !armed) return null
+  // a level picked by hand takes back whatever Auto had given up (the canvas does not remount when the tier is the same)
+  useEffect(() => {
+    if (quality === 'auto') return
+    setDpr(withDevOverrides(QUALITY_PRESETS[tier]).dpr)
+    if (adaptive.declined) {
+      adaptive.declined = false
+      setSpectacleOff(false)
+    }
+  }, [quality, tier, setDpr])
+  // each time Auto starts judging (after entry, after the 3D viewer closes) it starts from the full picture
+  const judging = quality === 'auto' && armed && !inspecting
+  useEffect(() => {
+    if (judging) setDpr(withDevOverrides(QUALITY_PRESETS[tier]).dpr)
+  }, [judging, tier, setDpr])
+  if (!judging) return null
   const [, hi] = QUALITY_PRESETS[tier].dpr
   const deviceMax = Math.min(hi, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
-  const lo = Math.min(DPR_FLOOR, deviceMax)
+  const lo = dprFloor(tier, deviceMax)
   return (
     <PerformanceMonitor
       ms={400}
       iterations={6}
       bounds={(refresh) => [Math.min(34, refresh * 0.55), Math.max(55, refresh * 0.95)]}
       flipflops={4}
-      // starts at the top of the range: factor 1 → the device's DPR (≤ the tier's), factor 0 → DPR_FLOOR
+      // starts at the top of the range: factor 1 → the device's DPR (≤ the tier's), factor 0 → the floor
       factor={1}
       onChange={({ factor }) => setDpr(Math.round((lo + (deviceMax - lo) * factor) * 20) / 20)}
       onDecline={() => {

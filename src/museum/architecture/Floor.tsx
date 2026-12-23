@@ -32,6 +32,7 @@ import { JALI_SLOTS, PARIKRAMA, RED_ROOM, SAT_WALL, SATELLITES, SPHERE_WELL, typ
 import { tinted } from '../models/modelMaterials'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMaterials } from '../materials/materials'
+import { FloorMark } from '../navigation/FloorMark'
 import { walkTo } from '../navigation/focus'
 import { useMuseum } from '../state/store'
 import { polarBand } from './Satellites'
@@ -219,7 +220,7 @@ export function Floor() {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || !isFirstHit(e)) return
     if (useMuseum.getState().phase !== 'entered') return
-    walkTo(e.point.x, e.point.z)
+    walkTo(e.point.x, e.point.z, e.point.y)
   }
   const handlers = { onPointerMove: onMove, onPointerOut: onOut, onClick }
 
@@ -271,6 +272,7 @@ export function Floor() {
         <meshBasicMaterial color="#fffaf0" transparent opacity={0} depthWrite={false} toneMapped={false} />
       </mesh>
       <FloorCursor cursor={cursor} />
+      <FloorMark />
     </group>
   )
 }

@@ -14,7 +14,7 @@ import { MUSEUM } from '../config/museum'
 import { SCENE_OBJECTS } from '../config/objects'
 import { interactiveItems } from '../interaction/registry'
 import { useMuseum, type SelectionKind } from '../state/store'
-import { visitor } from '../state/visitor'
+import { visitor, type WalkTarget } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
 import { advance, pathPoint, pathY, projectOnPath, ridePose, usePerch } from './perch'
 import { finishRide, leavePerch } from './perchActions'
@@ -29,6 +29,11 @@ const clampPitch = (p: number) => THREE.MathUtils.clamp(p, -pitchDown(), PITCH_L
 const TURN_SPEED = 1.6 // rad/s for arrow-key turning
 const MOVE_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift']
 const tmp = { x: 0, z: 0 }
+/** A corner of a way counts as passed this near to it. */
+const CORNER_M = 0.25
+/** How gently the head follows the way round corners (1/s). */
+const LEAD_RATE = 1.8
+const angleTo = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 function isTypingTarget(t: EventTarget | null) {
   const el = t as HTMLElement | null
@@ -45,7 +50,7 @@ export function VisitorController() {
   const size = useThree((s) => s.size)
   const keys = useRef(new Set<string>())
   const look = useRef({ yaw: visitor.yaw, pitch: visitor.pitch, lastYaw: visitor.yaw, lastPitch: visitor.pitch })
-  const stuck = useRef({ t: 0, d: Infinity })
+  const stuck = useRef<{ t: number; d: number; of: WalkTarget | null }>({ t: 0, d: Infinity, of: null })
   const proximityTimer = useRef(0)
   /** Speed along the perch rail (m/s, signed). */
   const perchVel = useRef(0)
@@ -110,7 +115,7 @@ export function VisitorController() {
       look.current.pitch = clampPitch(look.current.pitch + dy * s)
       // Manual look overrides any automatic turn of an ongoing walk.
       const t = visitor.walkTarget
-      if (t && t.yaw !== undefined) visitor.walkTarget = { ...t, yaw: undefined, pitch: undefined }
+      if (t) Object.assign(t, { yaw: undefined, pitch: undefined, lead: false })
     }
     const onUp = (e: PointerEvent) => {
       if (e.pointerId === active) active = null
@@ -149,7 +154,7 @@ export function VisitorController() {
       look.current.yaw -= e.movementX * s
       look.current.pitch = clampPitch(look.current.pitch - e.movementY * s)
       const t = visitor.walkTarget
-      if (t && t.yaw !== undefined) visitor.walkTarget = { ...t, yaw: undefined, pitch: undefined }
+      if (t) Object.assign(t, { yaw: undefined, pitch: undefined, lead: false })
     }
     const onLockChange = () => {
       if (document.pointerLockElement !== el && useMuseum.getState().mouseLook) useMuseum.getState().setMouseLook(false)
@@ -304,31 +309,41 @@ export function VisitorController() {
       tvz = (-cosY * f - sinY * s) * speed
     } else if (visitor.walkTarget && !frozen) {
       const t = visitor.walkTarget
-      if (t.yaw !== undefined) {
-        const d = Math.atan2(Math.sin(t.yaw - L.yaw), Math.cos(t.yaw - L.yaw))
-        L.yaw += d * (1 - Math.exp(-4 * dt))
+      // corners on the way are passed, not stopped at
+      while (t.via?.length && Math.hypot(t.via[0].x - visitor.x, t.via[0].z - visitor.z) < CORNER_M) t.via.shift()
+      const corner = t.via?.length ? t.via[0] : null
+      const dx = (corner ?? t).x - visitor.x
+      const dz = (corner ?? t).z - visitor.z
+      const dist = Math.hypot(dx, dz)
+      if (corner) {
+        if (t.lead) L.yaw += angleTo(Math.atan2(-dx, -dz), L.yaw) * (1 - Math.exp(-LEAD_RATE * dt))
+      } else if (t.yaw !== undefined) {
+        L.yaw += angleTo(t.yaw, L.yaw) * (1 - Math.exp(-4 * dt))
         if (t.pitch !== undefined) L.pitch += (t.pitch - L.pitch) * (1 - Math.exp(-4 * dt))
       }
-      const dx = t.x - visitor.x
-      const dz = t.z - visitor.z
-      const dist = Math.hypot(dx, dz)
-      if (dist < 0.06) {
-        const yawDone =
-          t.yaw === undefined || Math.abs(Math.atan2(Math.sin(t.yaw - L.yaw), Math.cos(t.yaw - L.yaw))) < 0.03
+      if (!corner && dist < 0.06) {
+        const yawDone = t.yaw === undefined || Math.abs(angleTo(t.yaw, L.yaw)) < 0.03
         if (yawDone) {
           visitor.walkTarget = null
           t.onArrive?.()
         }
       } else {
-        const sp = V.walkSpeed * 1.1 * Math.min(1, dist / 0.7)
+        // metres still to go, along the corners
+        let left = dist
+        for (let i = 0; t.via && i < t.via.length; i++) {
+          const n = t.via[i + 1] ?? t
+          left += Math.hypot(n.x - t.via[i].x, n.z - t.via[i].z)
+        }
+        const sp = V.walkSpeed * 1.1 * Math.min(1, left / 0.7)
         tvx = (dx / dist) * sp
         tvz = (dz / dist) * sp
         // Stuck detection: no progress for ~0.8 s → give up gracefully.
+        if (stuck.current.of !== t) stuck.current = { t: 0, d: Infinity, of: t }
         stuck.current.t += dt
         if (stuck.current.t > 0.8) {
-          if (stuck.current.d - dist < 0.05) visitor.walkTarget = null
+          if (stuck.current.d - left < 0.05) visitor.walkTarget = null
           stuck.current.t = 0
-          stuck.current.d = dist
+          stuck.current.d = left
         }
       }
     } else {

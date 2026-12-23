@@ -1,0 +1,114 @@
+/**
+ * A click on the floor finds its way (navigation/way.ts), leaves a mark (navigation/goalMark.ts), and every other
+ * room's models are downloaded ahead (models/modelDownload.ts); "Auto" never blurs the picture (config/quality.ts).
+ */
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, it } from 'node:test'
+import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
+import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
+import { MUSEUM } from '../../src/museum/config/museum'
+import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
+import { modelFiles } from '../../src/museum/models/modelDownload'
+import { COLLIDERS, pointDistance } from '../../src/museum/navigation/collision'
+import { ripple, RING, RIPPLE_S } from '../../src/museum/navigation/goalMark'
+import { findWay } from '../../src/museum/navigation/way'
+import type { P2 } from '../../src/museum/tour/pathing'
+
+const R = MUSEUM.visitor.collisionRadius
+const start = MUSEUM.visitor.start
+
+/** Walks a way in 5 cm steps and returns the least room left to anything on it. */
+function room(from: P2, way: P2[]) {
+  let least = Infinity
+  let a = from
+  for (const b of way) {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.05)
+    for (let i = 1; i <= n; i++) for (const c of COLLIDERS) least = Math.min(least, pointDistance(c, a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n))
+    a = b
+  }
+  return least
+}
+
+describe('finding the way', () => {
+  it('goes straight where nothing stands between', () => {
+    const w = findWay(start, { x: start.x + 1, z: start.z - 2 })!
+    assert.ok(w.whole)
+    assert.equal(w.path.length, 1)
+  })
+
+  it('goes round a podium instead of into it', () => {
+    let tried = 0
+    for (const p of PODIUM_SLOTS) {
+      const n = [Math.cos(p.rotationY), -Math.sin(p.rotationY)] // from one side of it to the other
+      const a = { x: p.x + n[0] * 1.2, z: p.z + n[1] * 1.2 }
+      const b = { x: p.x - n[0] * 1.2, z: p.z - n[1] * 1.2 }
+      if (COLLIDERS.some((c) => pointDistance(c, a.x, a.z) < R || pointDistance(c, b.x, b.z) < R)) continue
+      tried++
+      const w = findWay(a, b)!
+      assert.ok(w.whole, p.id)
+      assert.ok(w.path.length > 1, p.id)
+      assert.ok(room(a, w.path) > R - 0.05, p.id)
+    }
+    assert.ok(tried > 5, `${tried}`)
+  })
+
+  it('leads from the entrance to every space on the ground, through its doors', () => {
+    for (const z of ZONES) {
+      if (z.level) continue
+      const w = findWay(start, z.spawn)!
+      assert.ok(w.whole, z.id)
+      assert.ok(room(start, w.path) > R - 0.05, z.id)
+    }
+  })
+
+  it('ends as near as it can when the place itself cannot be reached', () => {
+    const slot = PODIUM_SLOTS[0]
+    const w = findWay(start, slot)!
+    const end = w.path[w.path.length - 1]
+    assert.ok(Math.hypot(end.x - slot.x, end.z - slot.z) < 1)
+  })
+})
+
+describe('the mark of a click', () => {
+  it('runs outward, fades, and is gone', () => {
+    for (const second of [false, true]) {
+      let radius = 0
+      for (let t = 0; t < RIPPLE_S; t += 0.05) {
+        const [r] = ripple(t, second)
+        assert.ok(r >= radius)
+        radius = r
+      }
+      assert.deepEqual(ripple(RIPPLE_S, second), [RING.outer, 0])
+    }
+  })
+})
+
+describe('the picture and its models', () => {
+  it('Auto keeps a picture pixel for every page pixel from Medium up', () => {
+    for (const tier of ['medium', 'high', 'ultra'] as const) for (const dpr of [1, 1.25, 1.5, 2]) assert.ok(dprFloor(tier, dpr) >= 1)
+    assert.ok(dprFloor('low', 1) < 1)
+  })
+
+  it('a large piece shows its full model from farther off, never from nearer', () => {
+    assert.equal(lod0Radius('low', 3), 0)
+    for (const tier of ['medium', 'high', 'ultra'] as const) assert.ok(lod0Radius(tier, 1.4) > lod0Radius(tier, 0.2) || tier === 'ultra')
+  })
+
+  it('knows the size of every model file (scripts/model-sizes.mjs)', () => {
+    const dir = path.join(import.meta.dirname, '../../public')
+    for (const f of modelFiles('medium', start)) assert.ok(MODEL_SIZES[f], f)
+    for (const [f, n] of Object.entries(MODEL_SIZES)) assert.equal(fs.statSync(path.join(dir, f)).size, n, f)
+  })
+
+  it('downloads every scan ahead, nearest first, and none on Low', () => {
+    assert.deepEqual(modelFiles('low', start), [])
+    const files = modelFiles('medium', start)
+    assert.equal(new Set(files).size, files.length)
+    let bytes = 0
+    for (const f of files) bytes += fs.statSync(path.join(import.meta.dirname, '../../public', f)).size
+    // with the workshop's own pieces (55 MB) this must stay a wait one can ask of a visitor: under 150 MB in all
+    assert.ok(bytes < 95e6, `${bytes}`)
+  })
+})

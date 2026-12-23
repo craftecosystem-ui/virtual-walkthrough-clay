@@ -1027,8 +1027,9 @@ export function Podium({ config }: ModelProps) {
     b.add('gap', rbox(fx - 0.02, 0.025, fz - 0.02, 0.002), { p: [0, 0.0125, 0] })
     b.add('body', rbox(fx, H - 0.025, fz, 0.004), { p: [0, 0.025 + (H - 0.025) / 2, 0] })
     if (vitrine) b.add('glass', rbox(fx - 0.01, fx * 1.1, fz - 0.01, 0.002), { p: [0, H + (fx * 1.1) / 2, 0] })
-    // `edge`: a polished brass lip round the top, so a lacquered plinth's edge catches the light
-    if (config.props?.edge === true) b.add('brass', rbox(fx + 0.012, 0.014, fz + 0.012, 0.003), { p: [0, H - 0.007, 0] })
+    // `edge`: a polished brass lip round the top, so a lacquered plinth's edge catches the light;
+    // 2 mm under the top itself: at the same height the two flickered through each other
+    if (config.props?.edge === true) b.add('brass', rbox(fx + 0.012, 0.014, fz + 0.012, 0.003), { p: [0, H - 0.009, 0] })
     // `label`: a brass label strip on the visitor's face (+z), under the top
     if (config.props?.label === true) b.add('brass', rbox(Math.min(fx * 0.62, 0.42), 0.045, 0.006, 0.002), { p: [0, H - 0.11, fz / 2 + 0.003] })
     return b

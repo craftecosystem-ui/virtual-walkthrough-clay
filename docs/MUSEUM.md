@@ -28,7 +28,7 @@ guide is for the code and the bundled defaults in `src/museum/config`.
 
 | Input | Action |
 |---|---|
-| Drag, or **L** for mouse-look with a crosshair | look around |
+| Drag, or **L** for mouse-look, without a mark in the middle | look around |
 | **W A S D**, **↑ ↓** | walk; **← →** turn; **Shift** walks briskly |
 | Click the floor | walk there |
 | Click a piece, panel or work | open its details |
@@ -320,7 +320,10 @@ breaking the scene. Frame styles in `config/frames.ts`: `frameless`, `textile-pa
 | Ray-traced photos | photo mode, `effects/PathTracer.tsx` | hold still and the view is progressively path-traced with three-gpu-pathtracer; the BVH builds in a worker from the zones shown; any failure falls back to raster. Photo mode also offers framed views (the dome's eye, the herd, the Red Room). |
 | Arrival flight | `navigation/ArrivalFlight.tsx` | *The wheel turns*: high over the oculus, round the crescent roofs, down to the annex door; 13 s on Medium and up, 8 s on Low, three held views for reduced motion; first entry of a session only, skippable |
 | WebGPU | `?renderer=webgpu`, `utils/renderer.ts` | experimental; the composer, probes and path tracer are WebGL-only and skipped |
-| Adaptive quality | `config/quality.ts`, `src/App.tsx` | `detectInitialTier()` picks the start; the tier never changes during a visit (a change rebuilds the canvas and recompiles every shader): below about 32 fps the resolution drops (to 0.75) and the spectacle's costly extras switch off, and the next visit starts a tier lower |
+| Adaptive quality | `config/quality.ts`, `src/App.tsx` | `detectInitialTier()` picks the start; the tier never changes during a visit (a change rebuilds the canvas and recompiles every shader): below about 32 fps the resolution drops, on Auto only and never below one picture pixel per page pixel (0.75 on Low), and the spectacle's costly extras switch off, and the next visit starts a tier lower |
+| Models before entry | `src/museum/models/modelDownload.ts`, `teamPiece.tsx` | The loading screen downloads every scan (both levels of detail, 56 MB) beside the workshop's pieces (55 MB) and shows the megabytes; not on Low or with Save-Data. A stall of 30 s, 4 minutes or *Enter without waiting* opens the door, and the rest carries on behind |
+| Clicks on the floor | `src/museum/navigation/way.ts`, `goalMark.ts`, `FloorMark.tsx` | A* over a 0.3 m grid of the colliders, pulled tight, for clicks on the floor, a work or a stamp post; a ring stays at the goal and two ripples run out from it |
+| Steady picture | `scripts/steady-picture.mjs`, `scripts/depth-fight.mjs` (surfaces in the same place), `scripts/visit-test.mjs`, `.github/workflows/check.yml` | Pixels that jump while standing still and in a very slow turn, before and after; push a branch `check/…` to run it on a Mac runner (no deploy) |
 | Start-up | `effects/Precompile.tsx` | the door opens once the shaders seen from the forecourt are compiled and first-drawn; the rest of the museum is prepared afterwards, a zone at a time between frames; anything mounted later is held off the frame until its shader is compiled (`LateCompile`), and scans stream in two at a time, nearest first (`models/sourcedModel.tsx`) |
 | Lights and shaders | `navigation/zoneCulling.tsx` `Unculled` | every lit shader is built for the scene's light count: lights are never culled with a zone (a light that came into view recompiled every material) |
 | A light for every piece | `models/GLTFModel.tsx` `keyLight`, `architecture/Pavilion.tsx`, `lighting/atmosphere/inject.ts` (`USE_ATMOS_KEY`) | every podium and every exhibited piece carries its own key light, aimed from in front and above and computed in its own shader (a material clone per piece), so a piece is never dark when the shared cones are elsewhere and no light count changes. `config/accents.ts` `PIECE_GAIN` sets the pooled cones' strength on the pieces |

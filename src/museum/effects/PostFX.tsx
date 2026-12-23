@@ -34,11 +34,11 @@ export function PostFX() {
   const gradeFx = useMemo(() => (gradeOn ? new ClayGradeEffect() : null), [gradeOn])
   useEffect(() => () => gradeFx?.dispose(), [gradeFx])
   const bloom = useRef<BloomEffect>(null)
-  useFrame((state) => {
+  useFrame(() => {
     if (bloom.current) bloom.current.luminanceMaterial.threshold = BLOOM_DAY + (BLOOM_NIGHT - BLOOM_DAY) * ambience.night
     // golden hour: the grade falls to 0.2 so the sun's colour is the only warmth (no sepia frame)
     const low = sunState.curve.sunset * (1 - ambience.night)
-    gradeFx?.sync(strength * (1 - (1 - GOLDEN_GRADE) * low), st.caps.grain && !st.reducedMotion, state.clock.elapsedTime)
+    gradeFx?.sync(strength * (1 - (1 - GOLDEN_GRADE) * low), st.caps.grain && !st.reducedMotion)
   })
   // The postprocessing library is WebGL-only (experimental WebGPU renderer: native tone mapping only).
   if (!p.postprocessing || isWebGPU()) return null
