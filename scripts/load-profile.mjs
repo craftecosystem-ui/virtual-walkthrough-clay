@@ -95,6 +95,8 @@ try {
   for (const tier of TIERS) {
     const budget = BUDGET[tier] ?? BUDGET.high
     const page = await browser.newPage()
+    // the sun follows the zone of the clock: the same one on every machine
+    await page.emulateTimezone('Asia/Kolkata')
     await page.setCacheEnabled(false)
     // the museum's service worker answers repeat visits from its own cache (encodedDataLength 0):
     // bypass it, so every tier is measured as a first visit

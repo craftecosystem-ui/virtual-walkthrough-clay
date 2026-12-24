@@ -32,6 +32,8 @@ const say = (r) => `still ${r.still[0].toFixed(3)} % jump, ${r.still[1].toFixed(
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 try {
   const page = await browser.newPage()
+  // the sun follows the zone of the clock: the same one on every machine
+  await page.emulateTimezone('Asia/Kolkata')
   // without the service worker, which answers every request itself and would hide what comes over the network
   await page.setBypassServiceWorker(true)
   page.on('pageerror', (e) => console.log('page error', e.message))
@@ -84,7 +86,7 @@ try {
   entered = true
   console.log(`${name} ${tier}: entered after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
   await page.evaluate(() => window.__museum.store.getState().setA11y({ reducedMotion: true }))
-  // the museum follows the clock of Kharagpur: two runs are only comparable at one fixed hour
+  // the museum follows the visitor's clock: two runs are only comparable at one fixed hour
   await page.evaluate(() => window.__museum.store.getState().setTimeOfDay('midday'))
   await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas,.inspect-canvas,.inspect-canvas *{visibility:visible!important}' })
   await wait(4000)

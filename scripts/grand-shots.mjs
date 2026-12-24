@@ -58,6 +58,8 @@ try {
     const dir = join(OUT, tier)
     mkdirSync(dir, { recursive: true })
     const page = await browser.newPage()
+    // the sun follows the zone of the clock: the same one on every machine
+    await page.emulateTimezone('Asia/Kolkata')
     const logs = []
     page.on('console', (m) => {
       if (m.type() === 'error') logs.push(`[error] ${m.text()}`)

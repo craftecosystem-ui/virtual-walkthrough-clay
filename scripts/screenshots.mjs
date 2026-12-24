@@ -61,6 +61,8 @@ const browser = await puppeteer.launch({
   defaultViewport: { width, height, deviceScaleFactor: 1 },
 })
 const page = await browser.newPage()
+// the sun follows the zone of the clock: the same one on every machine
+await page.emulateTimezone('Asia/Kolkata')
 const logs = []
 page.on('console', (m) => {
   if (['error', 'warning', 'warn'].includes(m.type())) logs.push(`[${m.type()}] ${m.text()}`)
