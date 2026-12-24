@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { loadWords } from '../../src/museum/i18n/core'
 import { zoneAt } from '../../src/museum/config/layout'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { SCENE_OBJECTS } from '../../src/museum/config/objects'
@@ -223,7 +224,8 @@ describe('Frames of Clay', () => {
 })
 
 describe('experience copy and moments', () => {
-  it('translates every experience string into Hindi and Bengali', () => {
+  it('translates every experience string into Hindi and Bengali', async () => {
+    await Promise.all([loadWords('hi'), loadWords('bn')])
     assert.deepEqual(untranslated('hi'), [])
     assert.deepEqual(untranslated('bn'), [])
     assert.equal(xtIn('en', 'xp.passportCount', { n: 3, total: 13 }), '3 of 13 stamps')
