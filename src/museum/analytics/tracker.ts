@@ -190,6 +190,10 @@ export function startAnalytics() {
     const closeZone = startZoneTracking()
     const closeItem = startItemTracking()
     startVideoTracking()
+    void import('../sutradhar/pace').then((m) => m.startPace(() => {
+      const s = useMuseum.getState(), room = s.phase === 'entered' && !s.inspecting ? visitorZone() : undefined
+      return room ? { room, tier: s.tier } : null
+    })).catch(() => {})
     startCuratorTracking(track) // 'pos' every 2 s + 'tour_step' (curator heatmap / funnel)
     // already entered (e.g. hot reload)
     const st = useMuseum.getState()
