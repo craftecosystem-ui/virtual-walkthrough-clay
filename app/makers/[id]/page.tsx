@@ -6,6 +6,7 @@ import { inWords } from '../../../src/museum/i18n/core'
 import { rich } from '../../../src/museum/i18n/rich'
 import { pages } from '../../../src/museum/i18n/more/pages'
 import { spoken, type Search } from '../../../src/museum/i18n/page'
+import { PageLang } from '../../PageLang'
 import '../../../src/museum/ui/standalone.css'
 
 /**
@@ -65,6 +66,7 @@ export default async function MakerPage({ params, searchParams }: Props) {
 
   return (
     <main className="sp-root" lang={s.tag} dir={s.dir}>
+      <PageLang tag={s.tag} dir={s.dir} />
       <article className="sp-wrap" aria-labelledby="maker-name">
         <nav className="sp-nav" aria-label={p('page.pavilion')}>
           <a href={s.to('/gallery')}><span className="ui-onward" aria-hidden="true">←</span> {p('page.back')}</a>

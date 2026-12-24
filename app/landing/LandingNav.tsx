@@ -1,8 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Lang } from '../../src/museum/i18n/core'
 import { LangMenu } from './LangMenu'
+
+/** How the menu gives way where its words are longer than its room: closer together, then behind the button. */
+const FITS = ['', 'is-tight', 'is-folded'] as const
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 export interface NavLink {
   href: string
@@ -28,8 +32,8 @@ export interface NavWords {
 
 /**
  * The landing page's top bar. Transparent over the hero, it solidifies once the page scrolls,
- * tucks away while reading downwards and returns on the way back up. Below 1080 px the links
- * move into a full-height menu sheet. Also drives the page's scroll-reveal motion (skipped
+ * tucks away while reading downwards and returns on the way back up. Below 1080 px, and
+ * wherever they do not fit, the links move into a full-height menu sheet. Also drives the page's scroll-reveal motion (skipped
  * entirely under prefers-reduced-motion).
  *
  * The landing page scrolls inside `.lp` (the museum's global stylesheet locks <body>), so
@@ -43,6 +47,36 @@ export function LandingNav({ lang, links, to, words }: { lang: Lang; links: NavL
   const [tucked, setTucked] = useState(false)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState<string | null>(null)
+  const [fit, setFit] = useState<(typeof FITS)[number]>('')
+
+  // The logos keep their size; the menu is measured in its own language and letters.
+  useBeforePaint(() => {
+    const nav = barRef.current
+    const bar = nav?.firstElementChild
+    if (!nav || !bar) return
+    const measure = () => {
+      const was = FITS.filter((f) => f && nav.classList.contains(f))
+      nav.classList.remove('is-tight', 'is-folded')
+      const fits = () => {
+        const s = getComputedStyle(bar)
+        const room = bar.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+        const gaps = parseFloat(s.columnGap) * 2
+        return [...bar.children].reduce((n, c) => n + (c instanceof HTMLElement ? Math.max(c.offsetWidth, c.scrollWidth) : 0), gaps) <= room + 1
+      }
+      let now: (typeof FITS)[number] = ''
+      if (window.innerWidth > 1080 && !fits()) {
+        nav.classList.add('is-tight')
+        now = fits() ? 'is-tight' : 'is-folded'
+      }
+      nav.classList.remove('is-tight')
+      nav.classList.add(...was)
+      setFit(now)
+    }
+    measure()
+    void document.fonts?.ready.then(measure)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [links])
 
   // Scroll state (solid / tucked).
   useEffect(() => {
@@ -141,7 +175,7 @@ export function LandingNav({ lang, links, to, words }: { lang: Lang; links: NavL
       e.preventDefault()
       items[next]?.focus()
     }
-    const onResize = () => window.innerWidth > 1080 && close(false)
+    const onResize = () => window.innerWidth > 1080 && fit !== 'is-folded' && close(false)
     window.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)
     return () => {
@@ -149,9 +183,9 @@ export function LandingNav({ lang, links, to, words }: { lang: Lang; links: NavL
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', onResize)
     }
-  }, [open, close])
+  }, [open, close, fit])
 
-  const cls = ['lp-nav', solid || open ? 'is-solid' : '', tucked && !open ? 'is-tucked' : '', open ? 'is-open' : ''].filter(Boolean).join(' ')
+  const cls = ['lp-nav', solid || open ? 'is-solid' : '', tucked && !open ? 'is-tucked' : '', open ? 'is-open' : '', fit].filter(Boolean).join(' ')
 
   return (
     <header ref={barRef} className={cls}>

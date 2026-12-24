@@ -11,6 +11,7 @@ import { ExhibitionList } from './landing/ExhibitionList'
 import { Shot } from './landing/Shot'
 import { HeroMedia } from './landing/HeroMedia'
 import { LandingNav } from './landing/LandingNav'
+import { PageLang } from './PageLang'
 import './landing/landing.css'
 import { searchWords } from '../src/server/sutradhar'
 import { linkCard, wordsIn } from './linkCard'
@@ -124,6 +125,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="lp" id="top" lang={speech.tag} dir={speech.dir}>
+      <PageLang tag={speech.tag} dir={speech.dir} />
       <a className="lp-skip" href="#main">
         {p('home.skip')}
       </a>

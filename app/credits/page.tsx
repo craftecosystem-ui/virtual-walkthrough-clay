@@ -6,6 +6,7 @@ import { isLang } from '../../src/museum/i18n/core'
 import { rich } from '../../src/museum/i18n/rich'
 import { TYPEFACES } from '../../src/museum/i18n/typefaces'
 import { alternates, spoken, titled, type Search, type Spoken } from '../../src/museum/i18n/page'
+import { PageLang } from '../PageLang'
 import './credits.css'
 
 /**
@@ -89,6 +90,7 @@ export default async function CreditsPage({ searchParams }: Props) {
   }))
   return (
     <main className="credits-root" lang={s.tag} dir={s.dir}>
+      <PageLang tag={s.tag} dir={s.dir} />
       <div className="credits-page">
         <header className="credits-head">
           <p className="credits-kicker">{s.t('site.name')}</p>

@@ -11,6 +11,7 @@ import { deepLinkUrl, isLinkKind, type LinkKind } from '../../../../src/museum/s
 import { encodeQR, qrSvgPath } from '../../../../src/museum/share/qr'
 import { loadGuideContent } from '../../../guide/guideData'
 import { PrintButton } from '../../../guide/PrintButton'
+import { PageLang } from '../../../PageLang'
 import '../../qr.css'
 
 /**
@@ -77,6 +78,7 @@ export default async function QrLabelPage({ params, searchParams }: Props) {
   const n = qr.size + 8
   return (
     <main className={`qr-page qr-page--${size}`} lang={s.tag} dir={s.dir}>
+      <PageLang tag={s.tag} dir={s.dir} />
       <div className="qr-tools">
         <PrintButton label={p('label.print')} />
         <a className="qr-tool" href={s.to(`/qr/${it.kind}/${encodeURIComponent(it.id)}?size=${size === 'large' ? 'small' : 'large'}`)}>

@@ -9,6 +9,7 @@ import type { VideoConfig } from '../../src/museum/config/videos'
 import { bcp47, isLang, languageOf, LANGS, loadWords, loc, translate, type DictKey, type Lang } from '../../src/museum/i18n/core'
 import { groupByRoom, loadGuideContent, roomCount, type GuideContent, type RoomItems } from './guideData'
 import { PrintButton } from './PrintButton'
+import { PageLang } from '../PageLang'
 import './guide.css'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -289,6 +290,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Search
 
   return (
     <div className="guide-root" lang={bcp47(lang)} dir={languageOf(lang).dir}>
+      <PageLang tag={bcp47(lang)} dir={languageOf(lang).dir} />
       <a className="guide-skip" href="#main">
         {translate(lang, 'guide.skip')}
       </a>

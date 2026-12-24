@@ -6,6 +6,7 @@ import { spoken, type Search } from '../../../src/museum/i18n/page'
 import { searchWords } from '../../../src/server/sutradhar'
 import { linkCard, wordsIn } from '../../linkCard'
 import { MuseumClient } from '../../MuseumClient'
+import { PageLang } from '../../PageLang'
 import '../../../src/museum/ui/standalone.css'
 
 /**
@@ -40,6 +41,7 @@ export default async function ExhibitionPage({ params, searchParams }: Props) {
     const p = s.part(pages)
     return (
       <main className="sp-root" lang={s.tag} dir={s.dir}>
+        <PageLang tag={s.tag} dir={s.dir} />
         <div className="sp-wrap">
           <nav className="sp-nav" aria-label={p('page.pavilion')}>
             <a href={s.to('/gallery')}><span className="ui-onward" aria-hidden="true">←</span> {p('page.back')}</a>
