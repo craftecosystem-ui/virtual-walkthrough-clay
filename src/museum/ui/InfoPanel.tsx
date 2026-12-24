@@ -9,6 +9,7 @@ import { toggleFavorite } from '../api/social'
 import { CommentThread } from './Comments'
 import { IconClose, IconCube, IconHeart, IconPause, IconPlay } from './icons'
 import { loc, useLang, useT, type Lang, type T } from '../i18n'
+import { linkIn } from '../i18n/link'
 import { openExamine } from './deepzoom/deepZoomStore'
 import { MakerCard } from './MakerCard'
 import { ItemLinks } from './ItemLinks'
@@ -161,7 +162,7 @@ function resolve(sel: Selection, t: T = (k) => k, lang: Lang = 'en'): ViewModel 
     title: L(g, 'title') ?? g.title,
     facts: [],
     paragraphs: L(g, 'body') ? [{ text: L(g, 'body')! }] : [],
-    steps: (lang !== 'en' && g.i18n?.[lang]?.steps?.length ? g.i18n[lang]!.steps : undefined) ?? g.steps,
+    steps: loc(g, 'steps', lang),
   }
 }
 
@@ -377,6 +378,7 @@ const LICENSE_URL: Record<SceneCredit['license'], string> = {
  */
 function CreditLine({ credit, tabIndex }: { credit: SceneCredit; tabIndex: number }) {
   const t = useT()
+  const lang = useLang()
   const src = /^https?:\/\//.test(credit.source)
   const by = credit.license === 'CC-BY-4.0'
   return (
@@ -397,7 +399,7 @@ function CreditLine({ credit, tabIndex }: { credit: SceneCredit; tabIndex: numbe
       </a>
       {credit.license === 'PD' && <> · {t('info.pd')}</>}
       {' · '}
-      <a href="/credits" tabIndex={tabIndex}>
+      <a href={linkIn(lang)('/credits')} tabIndex={tabIndex}>
         {t('info.creditsAll')}
       </a>
     </p>

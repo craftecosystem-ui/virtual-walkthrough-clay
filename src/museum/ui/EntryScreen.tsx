@@ -7,7 +7,7 @@ import { ExhibitionPicker } from './ExhibitionPicker'
 import { requestAmbientStart } from './audio'
 import { tour } from '../tour/engine'
 import { suppressArrival } from '../navigation/ArrivalFlight'
-import { useLang, useLoc, useT } from '../i18n'
+import { numberIn, useLang, useLoc, useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { LanguageSwitch } from './LanguageMenu'
 import { useFocusTrap } from '../a11y/focus'
@@ -304,10 +304,12 @@ export function EntryScreen() {
                     <span className="ui-progress__label">{label}</span>
                     <span className="ui-progress__pct">
                       {!assetsDone && !(team.settled && rest.settled) && mb > 0
-                        ? `${mb.toFixed(0)}${mbTotal > 0 ? ` / ${mbTotal.toFixed(0)}` : ''} MB`
+                        ? mbTotal > 0
+                          ? t('unit.mbOf', { n: Math.round(mb), all: Math.round(mbTotal) })
+                          : t('unit.mb', { n: Math.round(mb) })
                         : total > 0 && !assetsDone
-                          ? `${loaded} / ${total}`
-                          : `${pct}%`}
+                          ? `${numberIn(lang, loaded)} / ${numberIn(lang, total)}`
+                          : `${numberIn(lang, pct)}%`}
                     </span>
                   </div>
                   <div className="ui-progress__track">

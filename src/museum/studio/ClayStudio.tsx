@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { SITE } from '../../site'
 import { SCENE_OBJECTS } from '../config/objects'
-import { translate, useT, type DictKey, type T } from '../i18n'
+import { getLang, numberIn, translate, useT, type DictKey, type T } from '../i18n'
 import { useFocusTrap } from '../a11y/focus'
 import { pauseAllVideos } from '../media/VideoScreen'
 import { useMuseum } from '../state/store'
@@ -178,13 +178,13 @@ function ProfileEditor({ pot, disabled }: { pot: PotState; disabled: boolean }) 
               <line x1={VB.x + 0.6} x2={VB.x + (y % 10 === 0 ? 2.2 : 1.4)} y1={-y} y2={-y} />
               {y % 10 === 0 && (
                 <text x={VB.x + 2.8} y={-y + 0.5}>
-                  {y}
+                  {numberIn(getLang(), y)}
                 </text>
               )}
             </g>
           ))}
           <text x={VB.x + 2.8} y={-MAX_H + 2.4} className="cs-ruler-unit">
-            cm
+            {t('studio.ruler')}
           </text>
         </g>
         <line className="cs-axis" x1={0} x2={0} y1={1} y2={-(VB.y + VB.h)} aria-hidden="true" />

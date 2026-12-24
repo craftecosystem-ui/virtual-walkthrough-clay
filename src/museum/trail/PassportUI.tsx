@@ -9,11 +9,10 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useFocusTrap } from '../a11y/focus'
-import { useLang } from '../i18n'
+import { dayIn, getLang, tr, useT, type DictKey } from '../i18n'
 import { useXT, xt, type XKey } from '../spectacle/experienceText'
 import { useClayStudio } from '../studio/clayStore'
 import { useMuseum } from '../state/store'
-import { SITE } from '../../site'
 import { STAMPS, STAMP_TOTAL, stampCount, stampDef, usePassport, type StampDef } from './passport'
 import { motif } from './stampMotifs'
 
@@ -157,7 +156,7 @@ function PassportDialog() {
   const completedAt = usePassport((s) => s.completedAt)
   const setOpen = usePassport((s) => s.setOpen)
   const reset = usePassport((s) => s.reset)
-  const lang = useLang()
+  const t = useT()
   const x = useXT()
   const card = useRef<HTMLDivElement>(null)
   const close = () => setOpen(false)
@@ -165,7 +164,8 @@ function PassportDialog() {
   const n = stampCount({ stamps })
   const fmt = (iso: string) => {
     try {
-      return new Date(iso).toLocaleDateString(lang === 'en' ? 'en-IN' : lang === 'hi' ? 'hi-IN' : 'bn-IN', { day: 'numeric', month: 'short' })
+      const d = new Date(iso)
+      return t('date.short', { day: d.getDate(), month: t(`month.${d.getMonth() + 1}` as DictKey) })
     } catch {
       return ''
     }
@@ -178,7 +178,7 @@ function PassportDialog() {
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <div className="ui-pass__kicker">{SITE.shortName}</div>
+        <div className="ui-pass__kicker">{t('site.short')}</div>
         <h2 id="ui-pass-title" className="ui-pass__title">
           {x('xp.certTitle')}
         </h2>
@@ -288,13 +288,13 @@ function printCertificate() {
   const lang = document.documentElement.lang || 'en'
   const date = (() => {
     try {
-      return new Date(completedAt ?? Date.now()).toLocaleDateString(lang || 'en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+      return dayIn(getLang(), new Date(completedAt ?? Date.now()))
     } catch {
       return ''
     }
   })()
   const roundels = STAMPS.map((d) => `<figure>${roundelSvg(d.id, 74)}<figcaption>${esc(stampName(d.id))}</figcaption></figure>`).join('')
-  const html = `<!doctype html><html lang="${esc(lang || 'en')}"><head><meta charset="utf-8"><title>${esc(xt('xp.certTitle'))} — ${esc(SITE.name)}</title>
+  const html = `<!doctype html><html lang="${esc(lang || 'en')}"><head><meta charset="utf-8"><title>${esc(xt('xp.certTitle'))} — ${esc(tr('site.title'))}</title>
 <style>
 @page { size: A4 landscape; margin: 12mm; }
 body { margin: 0; font-family: 'Cormorant Garamond', Garamond, 'Times New Roman', serif; color: #2b1d14; background: #f3e6d4; }
@@ -306,7 +306,7 @@ p { font-size: 19px; margin: 0 0 18px; font-style: italic; }
 figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
 figcaption { font: 500 10px/1.2 Inter, system-ui, sans-serif; text-align: center; }
 .pot { text-align: center; } .pot svg { width: 200px; height: 220px; } .pot div { font: 500 11px/1 Inter, system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #7e3d24; }
-</style></head><body><div class="sheet"><div><div class="k">${esc(SITE.name)}</div><h1>${esc(xt('xp.certTitle'))}</h1><p>${esc(xt('xp.certText', { date }))}</p><div class="grid">${roundels}</div></div>
+</style></head><body><div class="sheet"><div><div class="k">${esc(tr('site.title'))}</div><h1>${esc(xt('xp.certTitle'))}</h1><p>${esc(xt('xp.certText', { date }))}</p><div class="grid">${roundels}</div></div>
 <div class="pot"><svg viewBox="0 0 100 100"><ellipse cx="50" cy="90" rx="30" ry="4" fill="rgba(60,25,10,.18)"/><path d="${potPath()}" fill="#9a5537" stroke="#5a2a14" stroke-width="1.2"/></svg><div>${esc(xt('xp.certPot'))}</div></div></div>
 <script>window.onload = function () { setTimeout(function () { window.print() }, 300) }</script></body></html>`
   const w = window.open('', '_blank', 'width=1100,height=780')

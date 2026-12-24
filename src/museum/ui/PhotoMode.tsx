@@ -9,7 +9,7 @@
  * and field of view back. Depth of field and grain are asked for (`usePhoto.dof`) on High and up.
  */
 import { useEffect, useRef, useState } from 'react'
-import { loc, rich, useLang, useT } from '../i18n'
+import { getLang, inWords, loc, rich, tr, useLang, useT } from '../i18n'
 import { create } from 'zustand'
 import { useMuseum, type TimeOfDay } from '../state/store'
 import { tour, useTour } from '../tour/engine'
@@ -30,7 +30,6 @@ import { track } from '../analytics/tracker'
 import { travel } from './Minimap'
 import { setting } from '../sutradhar/settings'
 
-export const CAPTION = SITE.name
 
 export const usePhoto = create<{
   on: boolean
@@ -147,8 +146,9 @@ function releaseFrame() {
 function captionText() {
   const f = usePhoto.getState().frame
   const o = f ? photoFrames().find((x) => x.id === f) : undefined
-  const c = o ? strProp(o, 'caption') || o.title : ''
-  return c ? `${CAPTION} · ${c}` : CAPTION
+  const own = o ? strProp(o, 'caption') : ''
+  const c = own && own !== o?.title ? inWords(getLang(), own) : loc(o, 'title', getLang())
+  return c ? `${tr('photo.caption')} · ${c}` : tr('photo.caption')
 }
 
 /* ------------------------------------------------------------------ */

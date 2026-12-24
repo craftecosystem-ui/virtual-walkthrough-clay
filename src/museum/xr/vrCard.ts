@@ -6,6 +6,7 @@ import { INFOGRAPHICS } from '../config/infographics'
 import { SCENE_OBJECTS } from '../config/objects'
 import { VIDEOS } from '../config/videos'
 import type { SelectionKind } from '../state/store'
+import { getLang, loc, numberIn, tr } from '../i18n'
 
 export interface CardInfo {
   kicker: string
@@ -17,40 +18,42 @@ export interface CardInfo {
 const f = (label: string, v: string | undefined): [string, string][] => (v && v.trim() ? [[label, v]] : [])
 
 export function cardInfo(kind: SelectionKind, id: string): CardInfo | null {
+  const lang = getLang()
   switch (kind) {
     case 'artwork': {
       const a = ARTWORKS.find((x) => x.id === id)
       if (!a) return null
       return {
-        kicker: 'Work',
-        title: a.title,
-        facts: [...f('Tradition', a.tradition), ...f('Artisan', a.artisan), ...f('Region', a.region), ...f('Material', a.material), ...f('Technique', a.technique)],
-        text: [a.description, a.context].filter(Boolean).join('\n\n'),
+        kicker: tr('kind.artwork'),
+        title: loc(a, 'title', lang) ?? '',
+        facts: [...f(tr('info.tradition'), loc(a, 'tradition', lang)), ...f(tr('info.artisan'), loc(a, 'artisan', lang)), ...f(tr('info.region'), loc(a, 'region', lang)), ...f(tr('info.material'), loc(a, 'material', lang)), ...f(tr('info.technique'), loc(a, 'technique', lang))],
+        text: [loc(a, 'description', lang), loc(a, 'context', lang)].filter(Boolean).join('\n\n'),
       }
     }
     case 'exhibit': {
       const e = EXHIBITS.find((x) => x.id === id)
       if (!e) return null
       return {
-        kicker: 'Object',
-        title: e.title,
-        facts: [...f('Tradition', e.tradition), ...f('Artisan', e.artisan), ...f('Region', e.region), ...f('Material', e.material), ...f('Technique', e.technique)],
-        text: e.description ?? '',
+        kicker: tr('kind.exhibit'),
+        title: loc(e, 'title', lang) ?? '',
+        facts: [...f(tr('info.tradition'), loc(e, 'tradition', lang)), ...f(tr('info.artisan'), loc(e, 'artisan', lang)), ...f(tr('info.region'), loc(e, 'region', lang)), ...f(tr('info.material'), loc(e, 'material', lang)), ...f(tr('info.technique'), loc(e, 'technique', lang))],
+        text: loc(e, 'description', lang) ?? '',
       }
     }
     case 'object': {
       const o = SCENE_OBJECTS.find((x) => x.id === id)
-      return o ? { kicker: 'Installation', title: o.title, facts: [], text: o.description ?? '' } : null
+      return o ? { kicker: tr('kind.object'), title: loc(o, 'title', lang) ?? '', facts: [], text: loc(o, 'description', lang) ?? '' } : null
     }
     case 'video': {
       const v = VIDEOS.find((x) => x.id === id)
-      return v ? { kicker: 'Film', title: v.title, facts: [], text: v.description ?? '' } : null
+      return v ? { kicker: tr('kind.video'), title: loc(v, 'title', lang) ?? '', facts: [], text: loc(v, 'description', lang) ?? '' } : null
     }
     case 'infographic': {
       const g = INFOGRAPHICS.find((x) => x.id === id)
       if (!g) return null
-      const steps = g.steps?.length ? '\n\n' + g.steps.map((s, i) => `${i + 1}. ${s}`).join('\n') : ''
-      return { kicker: g.kicker ?? 'Craft panel', title: g.title, facts: [], text: (g.body ?? '') + steps }
+      const list = loc(g, 'steps', lang)
+      const steps = list?.length ? '\n\n' + list.map((s, i) => `${numberIn(lang, i + 1)}. ${s}`).join('\n') : ''
+      return { kicker: loc(g, 'kicker', lang) || tr('kind.infographic'), title: loc(g, 'title', lang) ?? '', facts: [], text: (loc(g, 'body', lang) ?? '') + steps }
     }
   }
 }
@@ -132,7 +135,7 @@ export function drawCard(info: CardInfo, tex?: THREE.CanvasTexture) {
   ctx.fillStyle = '#6f665c'
   ctx.font = '500 24px Inter, system-ui, sans-serif'
   ctx.textAlign = 'center'
-  ctx.fillText('Point here and pull the trigger to close  ·  B / Y also closes', PX_W / 2, PX_H - 34)
+  ctx.fillText(tr('vr.close'), PX_W / 2, PX_H - 34)
   ctx.textAlign = 'left'
 
   const t = tex ?? new THREE.CanvasTexture(canvas)
