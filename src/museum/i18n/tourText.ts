@@ -3,7 +3,7 @@
  * Faithful translations of the English captions — they add no claims of their own.
  * A stop's own `i18n` field (if present) takes precedence over this table.
  */
-import type { AltLang } from './core'
+import { inWords, type AltLang } from './core'
 
 type Caption = { place?: string; title?: string; text?: string }
 
@@ -262,16 +262,16 @@ export const TOUR_TEXT: Record<string, Partial<Record<AltLang, Caption>>> = {
   },
 }
 
-/** Localised tour caption field: stop.i18n → TOUR_TEXT → English. */
+/** Localised tour caption field: stop.i18n → TOUR_TEXT → the words of the language → English. */
 export function tourField(stop: { id: string; place: string; title: string; text: string; i18n?: Partial<Record<AltLang, Caption>> }, field: keyof Caption, lang: 'en' | AltLang): string {
   if (lang !== 'en') {
     const v = stop.i18n?.[lang]?.[field] ?? TOUR_TEXT[stop.id]?.[lang]?.[field]
     if (v && v.trim()) return v
   }
-  return stop[field]
+  return inWords(lang, stop[field])
 }
 
 /** True when a caption in `lang` exists (so narration can use a matching voice). */
-export function hasTourTranslation(stop: { id: string; i18n?: Partial<Record<AltLang, Caption>> }, lang: 'en' | AltLang) {
-  return lang === 'en' || !!(stop.i18n?.[lang]?.text ?? TOUR_TEXT[stop.id]?.[lang]?.text)
+export function hasTourTranslation(stop: { id: string; text: string; i18n?: Partial<Record<AltLang, Caption>> }, lang: 'en' | AltLang) {
+  return lang === 'en' || !!(stop.i18n?.[lang]?.text ?? TOUR_TEXT[stop.id]?.[lang]?.text) || inWords(lang, stop.text) !== stop.text
 }
