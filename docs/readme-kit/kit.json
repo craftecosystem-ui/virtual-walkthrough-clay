@@ -14,7 +14,7 @@
     "items": [
       { "icon": "map", "tag": "Walk", "title": "Fifteen spaces, one rotunda", "body": "Forecourt, Earth Room, the court under the dome, Galleries A to C, the Parikrama, Red Room and Sphere Well." },
       { "icon": "landmark", "tag": "Traditions", "title": "Twenty-one ways with clay", "body": "Bankura, Molela and Longpi in the galleries, and eighteen more in the Red Room's five regional bays." },
-      { "icon": "sparkles", "tag": "Light", "title": "Sun through the oculus", "body": "Five times of day, a sun dial on Kharagpur time, monsoon rain, diyas at dusk and four quality tiers." },
+      { "icon": "sparkles", "tag": "Light", "title": "Sun through the oculus", "body": "Five times of day, a sun dial on your own time, monsoon rain, diyas at dusk and four quality tiers." },
       { "icon": "compass", "tag": "Rides", "title": "To the dome, into the well", "body": "Rail rides to the balcony, to the Sky Rim 20 m above the lotus, and round the Sphere Well's spiral." },
       { "icon": "radio-tower", "tag": "Live", "title": "Tours, guided or live", "body": "A 21-stop guided tour, signed docent tours with chat and raised hands, a clay passport, and VR." },
       { "icon": "notebook-pen", "tag": "Curate", "title": "An admin for curators", "body": "Exhibitions, makers, media, deep zoom and scan import, history with restore, trash and an activity log." }
