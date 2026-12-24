@@ -27,8 +27,8 @@ const FIRST: Partial<Record<AltLang, Partial<Record<Part, Flat>>>> = {
   bn: { text: bn as Flat, works: Object.fromEntries(WORKS.flatMap((w) => (w.bn ? [[w.en, w.bn]] : []))) },
 }
 const file = (f: string) => (fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as Partial<Record<Part, Flat>>) : null)
-/** Hindi and Bengali stood here before the rest had keys: until those words are taken in, that part of the museum speaks English to them. */
-const early = (id: AltLang, words: Partial<Record<Part, Flat>>) => (id === 'hi' || id === 'bn') && !words.more
+/** Shown before all their words were here: until the rest is taken in, that part of the museum speaks English to them. A language that lacks nothing leaves this list. */
+const EARLY: readonly AltLang[] = ['bn', 'hi']
 
 test('every text a visitor sees has a key', () => assert.deepEqual(loose(process.cwd()), []))
 
@@ -64,12 +64,14 @@ for (const l of OTHERS as readonly (Language & { id: AltLang })[]) {
   test(`${l.name}: its words are whole, clean and made from the English of today`, () => {
     const wrong: string[] = []
     const changed: string[] = []
+    let lacks = 0
     for (const part of ['text', 'more', 'works'] as const) {
       const has: Flat = { ...FIRST[l.id]?.[part], ...words?.[part] }
       for (const [k, today] of Object.entries(TODAY[part])) {
         const name = `${part} ${k.slice(0, 60)}`
         if (has[k] === undefined) {
-          if (l.shown && !early(l.id, words!)) wrong.push(`${name}: missing`)
+          lacks++
+          if (l.shown && !EARLY.includes(l.id)) wrong.push(`${name}: missing`)
           continue
         }
         for (const f of faults(today, has[k], l)) wrong.push(`${name}: ${f}`)
@@ -78,6 +80,7 @@ for (const l of OTHERS as readonly (Language & { id: AltLang })[]) {
       for (const k of Object.keys(has)) if (!(k in TODAY[part])) wrong.push(`${part} ${k.slice(0, 60)}: no longer in the museum`)
     }
     assert.deepEqual(wrong, [], `${l.name}: ${wrong.length} texts`)
+    assert.ok(lacks || !EARLY.includes(l.id), `${l.name} lacks nothing: take it off EARLY`)
     assert.deepEqual(changed, [], `${l.name}: the English of these has changed since they were translated`)
   })
 }
