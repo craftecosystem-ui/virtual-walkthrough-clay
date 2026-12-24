@@ -7,8 +7,8 @@
   --c-muted: #5a5148;
   --c-accent: #7a4a2c;
   --c-line: rgba(31, 27, 23, 0.14);
-  --c-display: 'Cormorant Garamond', 'Cormorant', Garamond, 'Times New Roman', serif;
-  --c-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --c-display: var(--font-display);
+  --c-ui: var(--font-ui);
 
   position: fixed;
   inset: 0;

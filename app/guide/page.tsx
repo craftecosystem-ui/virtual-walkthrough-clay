@@ -295,7 +295,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Search
       <header className="guide-header">
         <div className="guide-bar">
           <a className="guide-back" href={museumHref}>
-            <span aria-hidden="true">← </span>
+            <span className="ui-onward" aria-hidden="true">←</span>{' '}
             {t('guide.back')}
           </a>
           <nav className="guide-langs" aria-label={t('lang.choose')}>

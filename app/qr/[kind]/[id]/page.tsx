@@ -83,7 +83,7 @@ export default async function QrLabelPage({ params, searchParams }: Props) {
           {size === 'large' ? p('label.small') : p('label.large')}
         </a>
         <a className="qr-tool" href={url}>
-          {p('label.open')} →
+          {p('label.open')} <span className="ui-onward" aria-hidden="true">→</span>
         </a>
       </div>
       <article className="qr-label" aria-label={p('label.of', { title: it.title })}>

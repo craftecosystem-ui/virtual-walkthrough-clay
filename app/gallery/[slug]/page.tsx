@@ -42,7 +42,7 @@ export default async function ExhibitionPage({ params, searchParams }: Props) {
       <main className="sp-root" lang={s.tag} dir={s.dir}>
         <div className="sp-wrap">
           <nav className="sp-nav" aria-label={p('page.pavilion')}>
-            <a href={s.to('/gallery')}>← {p('page.back')}</a>
+            <a href={s.to('/gallery')}><span className="ui-onward" aria-hidden="true">←</span> {p('page.back')}</a>
           </nav>
           <div className="sp-kicker">{p('expo.page')}</div>
           <h1 className="sp-title">{p('expo.closed')}</h1>

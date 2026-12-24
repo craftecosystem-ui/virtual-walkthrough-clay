@@ -66,7 +66,7 @@ export function MakerCard({ selection, tabIndex }: { selection: Selection | null
           </a>
         ))}
         <a className="ui-maker__more" href={linkIn(lang)(`/makers/${encodeURIComponent(maker.id)}`)} target="_blank" rel="noopener" tabIndex={tabIndex}>
-          {t('maker.profile')} →
+          {t('maker.profile')} <span className="ui-onward" aria-hidden="true">→</span>
         </a>
       </div>
     </section>

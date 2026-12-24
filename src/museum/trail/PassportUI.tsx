@@ -18,7 +18,7 @@ import { motif } from './stampMotifs'
 
 const CSS = `
 .ui-pass-btn { position: relative; }
-.ui-pass-btn__n { position: absolute; right: 2px; bottom: 3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+.ui-pass-btn__n { position: absolute; inset-inline-end: 2px; bottom: 3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
   background: var(--accent); color: var(--accent-ink); font: 600 9px/15px var(--font-ui); text-align: center; pointer-events: none; }
 .ui-pass { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 16px;
   background: rgba(20, 14, 10, .42); animation: ui-pass-in 260ms var(--ease) both; }
@@ -39,7 +39,7 @@ const CSS = `
 .ui-pass__hint { font: 400 10.5px/1.3 var(--font-ui); color: rgba(43,29,20,.7); }
 .ui-pass__foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 12px; }
 .ui-pass__done { font: 500 italic 18px/1.3 var(--font-display); }
-.ui-pass__close { position: absolute; top: 12px; right: 12px; color: #2b1d14; }
+.ui-pass__close { position: absolute; top: 12px; inset-inline-end: 12px; color: #2b1d14; }
 .ui-pass .ui-btn { min-height: 38px; padding: 0 16px; }
 .ui-pass .ui-btn--ghost { color: #2b1d14; border-color: rgba(70,35,15,.4); }
 .ui-pass__link { appearance: none; border: 0; background: none; padding: 0; font: 500 11px/1 var(--font-ui); color: rgba(70,35,15,.75);

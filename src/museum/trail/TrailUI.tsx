@@ -150,7 +150,7 @@ export function TrailEntryLink({ onStart, disabled }: { onStart: () => void; dis
         onStart()
       }}
     >
-      {t('trail.entry')} →
+      {t('trail.entry')} <span className="ui-onward" aria-hidden="true">→</span>
     </button>
   )
 }

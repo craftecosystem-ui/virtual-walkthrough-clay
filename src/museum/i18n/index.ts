@@ -12,7 +12,7 @@
  */
 import { useCallback } from 'react'
 import { create } from 'zustand'
-import { bcp47, isLang, loadWords, loc as locFor, translate, type Lang, type Vars } from './core'
+import { bcp47, isLang, languageOf, loadWords, loc as locFor, translate, type Lang, type Vars } from './core'
 import type { DictKey } from './en'
 
 import { stand } from '../sutradhar/settings'
@@ -45,6 +45,7 @@ interface LangState {
 function applyDocumentLang(l: Lang) {
   if (typeof document === 'undefined') return
   document.documentElement.lang = l === 'en' ? 'en' : bcp47(l)
+  document.documentElement.dir = languageOf(l).dir
 }
 
 async function speak(lang: Lang): Promise<boolean> {

@@ -28,7 +28,7 @@ export function ItemLinks({ selection, tabIndex }: { selection: Selection | null
           return (
             <li key={l.label} className="ui-links__item">
               <a className="ui-btn ui-btn--ghost ui-links__btn" href={linkIn(lang)(l.href)} target="_blank" rel={external ? 'noopener noreferrer' : 'noopener'} tabIndex={tabIndex}>
-                {inWords(lang, l.label)} {external ? '↗' : '→'}
+                {inWords(lang, l.label)} {external ? '↗' : <span className="ui-onward" aria-hidden="true">→</span>}
               </a>
               {l.note && <span className="ui-links__note">{inWords(lang, l.note)}</span>}
             </li>

@@ -184,7 +184,7 @@ export default function App() {
             borderRadius: 6,
             background: 'rgba(245, 241, 232, 0.92)',
             color: '#2b2621',
-            font: '500 13px/1.4 Inter, system-ui, sans-serif',
+            font: '500 13px/1.4 var(--font-ui)',
             letterSpacing: '0.04em',
             boxShadow: '0 12px 32px -12px rgba(43,38,33,.3)',
             pointerEvents: 'none',

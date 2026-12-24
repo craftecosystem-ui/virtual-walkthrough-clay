@@ -100,7 +100,7 @@ export function ShareButton({ selection, title, tabIndex }: { selection: Selecti
               {t('share.scan')}
               <br />
               <a href={linkIn(lang)(qrLabelPath(selection.kind, selection.id))} target="_blank" rel="noopener">
-                {t('share.label')} →
+                {t('share.label')} <span className="ui-onward" aria-hidden="true">→</span>
               </a>
             </p>
           </div>

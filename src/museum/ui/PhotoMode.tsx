@@ -378,7 +378,7 @@ function RayTraceToggle() {
         <span
           role="status"
           aria-live="polite"
-          style={{ font: '500 11px/1.2 Inter, system-ui, sans-serif', letterSpacing: '0.04em', color: 'var(--ink-soft, #6b6157)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', padding: '0 4px' }}
+          style={{ font: '500 11px/1.2 var(--font-ui)', letterSpacing: '0.04em', color: 'var(--ink-soft, #6b6157)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', padding: '0 4px' }}
         >
           {label}
         </span>
@@ -390,7 +390,7 @@ function RayTraceToggle() {
         aria-label={t('photo.raytraceHint')}
         title={t('photo.raytraceHint')}
         onClick={() => setEnabled(!on)}
-        style={{ width: 'auto', padding: '0 10px', font: '600 11px/1 Inter, system-ui, sans-serif', letterSpacing: '0.08em', textTransform: 'uppercase' }}
+        style={{ width: 'auto', padding: '0 10px', font: '600 11px/1 var(--font-ui)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
       >
         {t('photo.raytrace')}
       </button>

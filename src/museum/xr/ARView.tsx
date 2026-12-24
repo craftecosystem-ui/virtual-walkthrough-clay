@@ -112,7 +112,7 @@ function ARPlacement({ inspectId, title }: { inspectId: string; title: string })
         <ContactShadows scale={1.4} opacity={0.45} blur={2.4} far={0.8} resolution={256} color="#000000" />
       </group>
       <XRDomOverlay className="xr-ar-overlay">
-        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif' }}>
+        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'var(--font-ui)' }}>
           <div
             style={{
               position: 'absolute',
@@ -137,7 +137,7 @@ function ARPlacement({ inspectId, title }: { inspectId: string; title: string })
             style={{
               position: 'absolute',
               top: 18,
-              right: 18,
+              insetInlineEnd: 18,
               pointerEvents: 'auto',
               padding: '10px 16px',
               borderRadius: 6,

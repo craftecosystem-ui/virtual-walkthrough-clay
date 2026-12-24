@@ -8,7 +8,7 @@ import { VIDEOS } from '../config/videos'
 import { toggleFavorite } from '../api/social'
 import { CommentThread } from './Comments'
 import { IconClose, IconCube, IconHeart, IconPause, IconPlay } from './icons'
-import { loc, useLang, useT, type Lang, type T } from '../i18n'
+import { loc, useLang, useT, type Lang, type T, numberIn } from '../i18n'
 import { linkIn } from '../i18n/link'
 import { openExamine } from './deepzoom/deepZoomStore'
 import { MakerCard } from './MakerCard'
@@ -279,8 +279,8 @@ export function InfoPanel() {
               <>
                 <div className="ui-kicker ui-info__section">{t('info.stages')}</div>
                 <ol className="ui-info__steps">
-                  {vm.steps.map((s) => (
-                    <li key={s}>{s}</li>
+                  {vm.steps.map((s, i) => (
+                    <li key={s} data-n={numberIn(lang, i + 1)}>{s}</li>
                   ))}
                 </ol>
               </>
@@ -299,7 +299,7 @@ export function InfoPanel() {
 
             {vm.related && (
               <button type="button" className="ui-info__link" tabIndex={open ? 0 : -1} onClick={() => select(vm.related!.selection)}>
-                {vm.related.label} →
+                {vm.related.label} <span className="ui-onward" aria-hidden="true">→</span>
               </button>
             )}
 

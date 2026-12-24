@@ -205,7 +205,7 @@ export function HelpOverlay() {
             <p className="ui-help__foot">{t('help.foot')}</p>
             <p className="ui-help__foot">{t('help.perches')}</p>
             <p className="ui-help__foot">
-              <a href={linkIn(lang)('/credits')}>{t('help.credits')} →</a>
+              <a href={linkIn(lang)('/credits')}>{t('help.credits')} <span className="ui-onward" aria-hidden="true">→</span></a>
             </p>
             <TrailStartCard />
             <MomentsPanel />
