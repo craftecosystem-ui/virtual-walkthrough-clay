@@ -36,7 +36,7 @@
  * constants in museum.ts and satellites.ts (tests/unit/grand-literals.test.ts).
  */
 import { CRAFTS, REGIONS, type CraftRegion, type CraftSlug } from '../../content/crafts'
-import { traditionsVisible } from '../../content/review'
+import { CRAFTS_CONFIRMED, traditionsVisible } from '../../content/review'
 import { STUDY_NOTE, type TraditionKey } from '../artworks'
 import { SURFACES, surfacePoint, type SurfaceId, type ZoneId } from '../layout'
 import { DEG, KEY, MUSEUM, polar, type Vec3 } from '../museum'
@@ -112,10 +112,12 @@ const CRAFT = new Map(CRAFTS.map((c) => [c.slug, c]))
 function craftText(slug: CraftSlug, ring?: TraditionKey): { description: string; hi: string; bn: string } {
   const c = CRAFT.get(slug)!
   if (traditionsVisible()) {
+    // in curator review every name says that nobody has confirmed it yet
+    const [en, hi, bn] = CRAFTS_CONFIRMED ? ['', '', ''] : ['Unconfirmed: ', 'अपुष्ट: ', 'অনিশ্চিত: ']
     return {
-      description: `${c.name} · ${c.place}. ${c.caption}`,
-      hi: `${c.i18n.hi?.name ?? c.name} · ${c.i18n.hi?.place ?? c.place}। ${c.i18n.hi?.caption ?? c.caption}`,
-      bn: `${c.i18n.bn?.name ?? c.name} · ${c.i18n.bn?.place ?? c.place}। ${c.i18n.bn?.caption ?? c.caption}`,
+      description: `${en}${c.name} · ${c.place}. ${c.caption}`,
+      hi: `${hi}${c.i18n.hi?.name ?? c.name} · ${c.i18n.hi?.place ?? c.place}। ${c.i18n.hi?.caption ?? c.caption}`,
+      bn: `${bn}${c.i18n.bn?.name ?? c.name} · ${c.i18n.bn?.place ?? c.place}। ${c.i18n.bn?.caption ?? c.caption}`,
     }
   }
   // the drawing's three deep dives are already named in their galleries (artworks.ts)
