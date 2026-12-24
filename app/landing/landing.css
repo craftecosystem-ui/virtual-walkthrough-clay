@@ -1650,3 +1650,26 @@
 .lp[dir='rtl'] :is(.lp-btn__arrow, .lp-link svg) {
   scale: -1 1;
 }
+.lp[dir='rtl'] .lp-hero__scrim {
+  scale: -1 1;
+}
+.lp[dir='rtl'] .lp-nav__links a::after {
+  transform-origin: 0 50%;
+}
+.lp[dir='rtl'] .lp-nav__links a:is(:hover, [aria-current='true'])::after {
+  transform-origin: 100% 50%;
+}
+
+/* the narrowest phones: the way in keeps its button, however long the word is */
+@media (max-width: 420px) {
+  .lp-nav__end {
+    min-width: 0;
+    gap: 8px;
+  }
+  .lp-nav__cta {
+    min-width: 0;
+    padding: 0 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
