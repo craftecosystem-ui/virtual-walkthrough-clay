@@ -28,7 +28,7 @@ const FIRST: Partial<Record<AltLang, Partial<Record<Part, Flat>>>> = {
 }
 const file = (f: string) => (fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as Partial<Record<Part, Flat>>) : null)
 /** Shown before all their words were here: until the rest is taken in, that part of the museum speaks English to them. A language that lacks nothing leaves this list. */
-const EARLY: readonly AltLang[] = ['bn', 'hi']
+const EARLY: readonly AltLang[] = []
 
 test('every text a visitor sees has a key', () => assert.deepEqual(loose(process.cwd()), []))
 
