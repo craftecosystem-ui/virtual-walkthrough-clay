@@ -28,7 +28,8 @@ import { Kit, burst, clayBell, ghatamStroke, ksPluck, modal, noise, rand, safe }
 import { perchZone } from '../navigation/perch'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
-import { useTour } from '../tour/engine'
+import { getLang } from '../i18n'
+import { canNarrate, useTour } from '../tour/engine'
 import { caption } from './captions'
 import { onCue } from './cues'
 import { kindProps } from './settings'
@@ -276,7 +277,7 @@ function ensureGraph(ctx: AudioContext): ScoreGraph | null {
 function narrating(): boolean {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) return true
   const t = useTour.getState()
-  return t.active && t.narration && t.phase === 'viewing' && t.progress < 0.55
+  return t.active && t.narration && t.phase === 'viewing' && t.progress < 0.55 && canNarrate(getLang())
 }
 
 /** The chapter now: the tour stop's, else the zone's. */

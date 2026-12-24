@@ -48,5 +48,8 @@ export const pages = {
   'credits.materials': 'Materials',
   'credits.materials.text': 'The surfaces of walls, floors and the dome are built from these texture sets.',
   'credits.props': 'Props',
+  'credits.type': 'Typefaces',
+  'credits.type.latin': 'Latin letters are set in {cormorant} by Christian Thalmann and {inter} by Rasmus Andersson, both under the SIL Open Font License.',
+  'credits.type.india': 'The scripts of India are set in the typefaces named here, under the same licence, or in your device’s own letters.',
   'credits.cc0': 'CC0 1.0 (public domain dedication)',
 } as const

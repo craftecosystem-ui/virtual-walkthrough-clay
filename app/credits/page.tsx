@@ -2,6 +2,9 @@ import type { Metadata } from 'next'
 import { PBR_CREDITS, SOURCED_REGISTRY, type SourcedCredit } from '../../src/museum/config/sourcedRegistry.generated'
 import cc0Library from '../../public/models/cc0/CREDITS.json'
 import { pages } from '../../src/museum/i18n/more/pages'
+import { isLang } from '../../src/museum/i18n/core'
+import { rich } from '../../src/museum/i18n/rich'
+import { TYPEFACES } from '../../src/museum/i18n/typefaces'
 import { alternates, spoken, titled, type Search, type Spoken } from '../../src/museum/i18n/page'
 import './credits.css'
 
@@ -30,6 +33,9 @@ const hostOf = (url: string) => {
     return url
   }
 }
+
+/** The letters of the languages the museum speaks. */
+const FACES = TYPEFACES.filter((f) => f.for.some(isLang))
 
 interface Row {
   key: string
@@ -119,6 +125,32 @@ export default async function CreditsPage({ searchParams }: Props) {
             <CreditList s={s} rows={props} />
           </section>
         )}
+
+        <section aria-labelledby="type">
+          <h2 id="type">{p('credits.type')}</h2>
+          <p className="credits-note">
+            {rich(p('credits.type.latin'), {
+              cormorant: <a lang="en" href="https://fonts.google.com/specimen/Cormorant+Garamond">Cormorant Garamond</a>,
+              inter: <a lang="en" href="https://fonts.google.com/specimen/Inter">Inter</a>,
+            })}{' '}
+            {p('credits.type.india')}
+          </p>
+          <ul className="credits-list" lang="en" dir="ltr">
+            {FACES.map((f) => (
+              <li key={f.name} className="credits-item">
+                <p className="credits-title">{f.name}</p>
+                <p className="credits-meta">
+                  <span>{f.by}</span>
+                  {' · '}
+                  <a href={f.href} target="_blank" rel="noopener noreferrer">
+                    fonts.google.com
+                  </a>
+                  {' · SIL OFL 1.1'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </main>
   )

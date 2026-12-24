@@ -275,3 +275,9 @@ export function tourField(stop: { id: string; place: string; title: string; text
 export function hasTourTranslation(stop: { id: string; text: string; i18n?: Partial<Record<AltLang, Caption>> }, lang: 'en' | AltLang) {
   return lang === 'en' || !!(stop.i18n?.[lang]?.text ?? TOUR_TEXT[stop.id]?.[lang]?.text) || inWords(lang, stop.text) !== stop.text
 }
+
+const letters = (s: string) => s.replace(/\p{M}/gu, '').length
+/** How much longer than in English a stop's caption takes to read, by its letters: never less than the time the stop has. */
+export function readingTime(stop: Parameters<typeof tourField>[0], lang: 'en' | AltLang): number {
+  return Math.min(1.6, Math.max(1, letters(tourField(stop, 'text', lang)) / Math.max(1, letters(stop.text))))
+}

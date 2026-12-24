@@ -26,8 +26,9 @@ import { teleport, visitor, yawToRad, type WalkTarget } from '../state/visitor'
 import { travel } from '../ui/Minimap'
 import { track } from '../analytics/tracker'
 import { pathLength, planPath, type P2 } from './pathing'
-import { bcp47, getLang, useLangStore, type Lang } from '../i18n'
-import { hasTourTranslation, tourField } from '../i18n/tourText'
+import { getLang, useLangStore, type Lang } from '../i18n'
+import { hasTourTranslation, readingTime, tourField } from '../i18n/tourText'
+import { hasVoice, talk } from '../ui/voice'
 import { fireCue, onCue } from '../spectacle/cues'
 import { DEG as RAD_PER_DEG } from '../config/museum'
 import { RIDE_MAX_SECONDS, doorOf, doorOutYaw, perchEnabled, usePerch } from '../navigation/perch'
@@ -68,8 +69,7 @@ export const useTour = create<TourState>(() => ({
   chapter: null,
 }))
 
-export const narrationSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
-if (setting('sound', 'guide') && narrationSupported()) useTour.setState({ narration: true })
+if (setting('sound', 'guide')) useTour.setState({ narration: true })
 
 /* ------------------------------------------------------------------ */
 /* Internal run state                                                  */
@@ -122,37 +122,19 @@ const manualInput = () => performance.now() - run.manualAt < 400 || Math.abs(vis
 
 let narrationEl: HTMLAudioElement | null = null
 
-/** Best installed voice for a BCP-47 tag (exact region first, then language; local voices preferred). */
-function pickVoice(tag: string): SpeechSynthesisVoice | null {
-  try {
-    const voices = window.speechSynthesis.getVoices()
-    const lower = tag.toLowerCase()
-    const base = lower.split('-')[0]
-    const exact = voices.filter((v) => v.lang.toLowerCase().replace('_', '-') === lower)
-    const lang = voices.filter((v) => v.lang.toLowerCase().startsWith(base))
-    const pool = exact.length ? exact : lang
-    return pool.find((v) => v.localService) ?? pool[0] ?? null
-  } catch {
-    return null
-  }
-}
+/** The language a stop's caption is in: the visitor's where it is translated, else English. */
+const spokenIn = (stop: TourStop, lang: Lang): Lang => (hasTourTranslation(stop, lang) ? lang : 'en')
+/** Whether the captions can be read aloud: a voice of the visitor's language, or a recording. Without one they are captions only. */
+export const canNarrate = (lang: Lang) => TOUR_STOPS.some((s) => s.narrationAudio?.[lang] || hasVoice(spokenIn(s, lang)))
 
+let hush: (() => void) | null = null
 function speakSynth(stop: TourStop, lang: Lang) {
-  // Speak the caption in the visitor's language when a translation exists, else English.
-  const useLang: Lang = hasTourTranslation(stop, lang) ? lang : 'en'
-  const title = tourField(stop, 'title', useLang)
-  const text = tourField(stop, 'text', useLang)
-  const tag = bcp47(useLang)
-  const u = new SpeechSynthesisUtterance(`${title}. ${text}`)
-  u.rate = setting('sound', 'pace')
-  u.lang = tag
-  const voice = pickVoice(tag)
-  if (voice) u.voice = voice
-  u.onend = u.onerror = () => {
-    run.speaking = false
-  }
+  const own = spokenIn(stop, lang)
   run.speaking = true
-  window.speechSynthesis.speak(u)
+  hush = talk(`${tourField(stop, 'title', own)}. ${tourField(stop, 'text', own)}`, own, setting('sound', 'pace', { lang: own }), () => {
+    run.speaking = false
+  })
+  if (!hush) run.speaking = false
 }
 
 function speak(stop: TourStop) {
@@ -172,7 +154,7 @@ function speak(stop: TourStop) {
         if (narrationEl !== el) return
         narrationEl = null
         run.speaking = false
-        if (narrationSupported()) speakSynth(stop, lang)
+        speakSynth(stop, lang)
       }
       run.speaking = true
       void el.play().catch(() => el.onerror?.(new Event('error')))
@@ -181,7 +163,6 @@ function speak(stop: TourStop) {
       /* fall through to synthesis */
     }
   }
-  if (!narrationSupported()) return
   try {
     speakSynth(stop, lang)
   } catch {
@@ -190,32 +171,24 @@ function speak(stop: TourStop) {
 }
 
 /**
- * Reads something aloud outside the tour (ui/Listen.tsx): the recording at `url`, or else `texts` with the device's voice for
- * `lang`, one after another (some voices break off in a long text). `done` once, at the end. Returns what stops it.
+ * Reads something aloud outside the tour (ui/Listen.tsx): the recording at `url`, or else `texts`, one after another, each with
+ * the device's voice for its own language; one without a voice is left out. `done` once, at the end. Returns what stops it.
  */
-export function readAloud(texts: string[], lang: Lang, url: string | undefined, done: () => void): () => void {
+export function readAloud(texts: { text: string; as: Lang }[], url: string | undefined, done: () => void): () => void {
   let over = false
   let el: HTMLAudioElement | null = null
+  let quiet: (() => void) | null = null
   const finish = () => {
     if (over) return
     over = true
     done()
   }
-  const voice = () => {
+  const voice = (i: number) => {
     if (over) return
-    if (!narrationSupported()) return finish()
-    const tag = bcp47(lang)
-    window.speechSynthesis.cancel()
-    texts.forEach((text, i) => {
-      const u = new SpeechSynthesisUtterance(text)
-      u.rate = setting('sound', 'pace')
-      u.lang = tag
-      const v = pickVoice(tag)
-      if (v) u.voice = v
-      u.onerror = finish
-      if (i === texts.length - 1) u.onend = finish
-      window.speechSynthesis.speak(u)
-    })
+    if (i >= texts.length) return finish()
+    const { text, as } = texts[i]
+    quiet = talk(text, as, setting('sound', 'pace', { lang: as }), (whole) => (whole ? voice(i + 1) : finish()))
+    if (!quiet) voice(i + 1)
   }
   if (url) {
     el = new Audio(url)
@@ -224,11 +197,11 @@ export function readAloud(texts: string[], lang: Lang, url: string | undefined, 
     const failed = () => {
       if (!el) return
       el = null
-      voice()
+      voice(0)
     }
     el.onerror = failed
     void el.play().catch(failed)
-  } else voice()
+  } else voice(0)
   return () => {
     if (over) return
     over = true
@@ -236,7 +209,7 @@ export function readAloud(texts: string[], lang: Lang, url: string | undefined, 
       el.onerror = null
       el.pause()
       el = null
-    } else if (narrationSupported()) window.speechSynthesis.cancel()
+    } else quiet?.()
   }
 }
 
@@ -251,11 +224,8 @@ function stopSpeaking() {
     }
     narrationEl = null
   }
-  try {
-    if (narrationSupported()) window.speechSynthesis.cancel()
-  } catch {
-    /* ignore */
-  }
+  hush?.()
+  hush = null
 }
 
 /* ------------------------------------------------------------------ */
@@ -474,7 +444,7 @@ function arrive() {
   run.travelToken++
   run.target = null
   run.path = []
-  run.dwellMs = (stop.dwellSec ?? TOUR.dwellSec) * 1000
+  run.dwellMs = (stop.dwellSec ?? TOUR.dwellSec) * 1000 * readingTime(stop, getLang())
   run.elapsed = 0
   set({ phase: 'viewing', progress: 0 })
   speak(stop)
@@ -637,7 +607,7 @@ export const tour = {
     tour.start(0)
   },
   setNarration(on: boolean) {
-    set({ narration: on && narrationSupported() })
+    set({ narration: on && canNarrate(getLang()) })
     if (!on) stopSpeaking()
     else {
       const s = get()
@@ -656,6 +626,7 @@ if (typeof window !== 'undefined') {
   useLangStore.subscribe((st, prev) => {
     if (st.lang === prev.lang) return
     const s = get()
+    if (s.active && s.phase === 'viewing') run.dwellMs = (TOUR_STOPS[s.index].dwellSec ?? TOUR.dwellSec) * 1000 * readingTime(TOUR_STOPS[s.index], st.lang)
     if (s.active && s.narration && s.phase === 'viewing' && !s.paused) speak(TOUR_STOPS[s.index])
   })
 }

@@ -23,6 +23,10 @@ html[dir='rtl'] .ui-daydial small {
   unicode-bidi: isolate;
   text-align: right;
 }
+[lang][dir='rtl'] [dir='ltr']:is([lang|='en'], :not([lang])),
+[lang][dir='rtl'] [dir='ltr'] [lang|='en'] {
+  text-align: left;
+}
 html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url']) {
   direction: ltr;
   text-align: right;
