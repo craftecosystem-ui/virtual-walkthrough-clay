@@ -6,6 +6,7 @@ export const en = {
   // ── Languages ────────────────────────────────────────────────────
   'lang.label': 'Language',
   'lang.choose': 'Choose language',
+  'lang.draft': 'This translation is a draft. No fluent reader has gone through it yet.',
 
   // ── Entry screen ────────────────────────────────────────────────
   'entry.presentedBy': 'Presented by',

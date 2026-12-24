@@ -93,7 +93,7 @@
   position: fixed;
   z-index: 100;
   top: 10px;
-  left: 10px;
+  inset-inline-start: 10px;
   padding: 10px 16px;
   border-radius: 4px;
   background: var(--lp-ink);
@@ -692,8 +692,9 @@
   display: grid;
   gap: 18px;
   min-width: 220px;
-  padding: 4px 0 6px 24px;
-  border-left: 1px solid rgba(251, 247, 240, 0.3);
+  padding-block: 4px 6px;
+  padding-inline: 24px 0;
+  border-inline-start: 1px solid rgba(251, 247, 240, 0.3);
 }
 .lp-hero__facts dt {
   font-size: 10.5px;
@@ -733,7 +734,7 @@
 .lp-scroll__line::after {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   width: 1px;
   height: 100%;
@@ -796,7 +797,7 @@
     justify-content: start;
     gap: 32px;
     padding: 20px 0 0;
-    border-left: 0;
+    border-inline-start: 0;
     border-top: 1px solid rgba(251, 247, 240, 0.25);
   }
 }
@@ -1177,10 +1178,10 @@
   letter-spacing: 0.06em;
 }
 .lp-pair__label--a {
-  left: 12px;
+  inset-inline-start: 12px;
 }
 .lp-pair__label--b {
-  right: 12px;
+  inset-inline-end: 12px;
 }
 @media (max-width: 1024px) {
   .lp-exp__grid {
@@ -1227,19 +1228,17 @@
   padding-top: 0;
 }
 .lp-steps {
-  counter-reset: step;
   display: grid;
   gap: 22px;
 }
 .lp-steps li {
-  counter-increment: step;
   position: relative;
-  padding-left: 52px;
+  padding-inline-start: 52px;
 }
 .lp-steps li::before {
-  content: counter(step, decimal-leading-zero);
+  content: attr(data-n);
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 2px;
   font-size: 12px;
   font-weight: 600;
@@ -1288,7 +1287,7 @@
 }
 .lp-checks li {
   position: relative;
-  padding-left: 30px;
+  padding-inline-start: 30px;
   font-size: 15px;
   line-height: 1.5;
   color: var(--lp-ink-2);
@@ -1296,11 +1295,11 @@
 .lp-checks li::before {
   content: '';
   position: absolute;
-  left: 2px;
+  inset-inline-start: 2px;
   top: 5px;
   width: 14px;
   height: 8px;
-  border-left: 1.6px solid var(--lp-accent);
+  border-inline-start: 1.6px solid var(--lp-accent);
   border-bottom: 1.6px solid var(--lp-accent);
   transform: rotate(-45deg);
 }
@@ -1520,4 +1519,134 @@
   .lp-menu {
     animation: none;
   }
+}
+
+/* The languages behind one button (LangMenu.tsx) */
+.lp-tongue {
+  position: relative;
+}
+.lp-tongue summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid rgba(251, 247, 240, 0.45);
+  border-radius: 999px;
+  background: rgba(22, 18, 14, 0.22);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+.lp-tongue summary::-webkit-details-marker {
+  display: none;
+}
+.lp-tongue summary svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.lp-tongue__now {
+  font: 500 13.5px/1.5 Inter, 'Clay Names', var(--font-indic-sans), system-ui, sans-serif;
+}
+.lp-tongue summary:hover {
+  background: rgba(251, 247, 240, 0.16);
+}
+.lp-nav.is-solid .lp-tongue summary {
+  border-color: var(--lp-line);
+  background: transparent;
+}
+.lp-tongue__list {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  top: calc(100% + 8px);
+  width: min(360px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fbf7f0;
+  color: var(--lp-ink);
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.45);
+}
+.lp-tongue__list .ui-tongues {
+  direction: ltr;
+  max-height: min(520px, calc(100dvh - 110px));
+}
+.lp-tongue__list .ui-tongues__one[aria-current='true'] {
+  color: var(--lp-accent);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+@media (max-width: 560px) {
+  .lp-tongue {
+    position: static;
+  }
+  .lp-tongue summary {
+    padding: 0 11px;
+  }
+  .lp-tongue__now {
+    display: none;
+  }
+  .lp-tongue__list {
+    inset-inline: 12px;
+    top: calc(100% + 4px);
+    width: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .lp-nav__iit {
+    display: none;
+  }
+}
+
+/* The scripts of India: letters stand taller (their spacing and italics: a11y.css) */
+.lp:not(:lang(en)) :is(.lp-h2, .lp-closing__title, .lp-foot__title, .lp-intro__title) {
+  line-height: 1.28;
+}
+.lp:not(:lang(en)) .lp-hero__title {
+  font-size: clamp(46px, 7.4vw, 122px);
+  line-height: 1.25;
+}
+.lp:not(:lang(en)) .lp-hero__sub {
+  line-height: 1.55;
+}
+.lp:not(:lang(en)) :is(.lp-space__name, .lp-feature h4, .lp-group__name, .lp-menu__links a, .lp-steps h3) {
+  line-height: 1.4;
+}
+.lp:not(:lang(en)) :is(.lp-eyebrow, .lp-hero__kicker, .lp-hero__facts dt, .lp-foot__label, .lp-scroll) {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.lp:not(:lang(en)) :is(p.lp-eyebrow, p.lp-hero__kicker) {
+  margin-bottom: 12px;
+}
+
+/* Urdu and Kashmiri in Nastaliq: every word stands on a slope and needs the room */
+.lp:is(:lang(ur), :lang(ks)) :is(h1, h2, h3, h4, .lp-hero__sub, .lp-lede, .lp-intro__lead, .lp-space__name, .lp-exh__title, .lp-group__name, .lp-closing__title, .lp-foot__title, .lp-menu__links a) {
+  line-height: 1.95;
+}
+.lp:is(:lang(ur), :lang(ks)) :is(.lp-eyebrow, .lp-hero__kicker) {
+  margin-bottom: clamp(26px, 3.6vw, 52px) !important;
+}
+/* scripts with wide letters: one long word fits a phone */
+@media (max-width: 640px) {
+  .lp:is(:lang(ml), :lang(ta), :lang(te), :lang(kn), :lang(sat), :lang(mni)) .lp-hero__title {
+    font-size: clamp(28px, 10vw, 44px);
+    overflow-wrap: anywhere;
+  }
+  .lp:is(:lang(ml), :lang(ta), :lang(te), :lang(kn), :lang(sat), :lang(mni)) .lp-h2 {
+    font-size: clamp(28px, 9vw, 38px);
+  }
+  .lp:is(:lang(ml), :lang(ta), :lang(te), :lang(kn), :lang(sat), :lang(mni)) .lp-closing__title {
+    font-size: clamp(38px, 13.5vw, 56px);
+  }
+}
+
+/* What points along the line turns round where the line runs from right to left */
+.lp[dir='rtl'] :is(.lp-btn__arrow, .lp-link svg) {
+  scale: -1 1;
 }

@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Lang } from '../../src/museum/i18n/core'
+import { LangMenu } from './LangMenu'
 
 export interface NavLink {
   href: string
@@ -21,6 +23,7 @@ export interface NavWords {
   guide: string
   logoDc: string
   logoIit: string
+  language: string
 }
 
 /**
@@ -32,7 +35,7 @@ export interface NavWords {
  * The landing page scrolls inside `.lp` (the museum's global stylesheet locks <body>), so
  * every scroll listener / observer here is rooted on that element.
  */
-export function LandingNav({ links, to, words }: { links: NavLink[]; to: { gallery: string; tour: string; guide: string }; words: NavWords }) {
+export function LandingNav({ lang, links, to, words }: { lang: Lang; links: NavLink[]; to: { gallery: string; tour: string; guide: string }; words: NavWords }) {
   const barRef = useRef<HTMLElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -166,6 +169,7 @@ export function LandingNav({ links, to, words }: { links: NavLink[]; to: { galle
         </nav>
 
         <div className="lp-nav__end">
+          <LangMenu lang={lang} label={words.language} />
           <a className="lp-nav__cta" href={to.gallery}>
             {words.enter}
           </a>

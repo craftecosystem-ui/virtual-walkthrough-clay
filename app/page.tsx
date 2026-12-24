@@ -128,9 +128,10 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
         {p('home.skip')}
       </a>
       <LandingNav
+        lang={lang}
         links={NAV.map((id) => ({ href: `#${id}`, label: p(`home.nav.${id}`), num: two(NAV.indexOf(id) + 1) }))}
         to={{ gallery: to('/gallery'), tour: to('/gallery?autostart&tour'), guide: to('/guide') }}
-        words={{ brand: p('home.brand'), sections: p('home.sections'), open: p('home.menu.open'), close: p('home.menu.close'), enter: p('home.enter.short'), enterMenu: p('home.enter.menu'), tour: speech.t('entry.tour'), guide: p('home.guide'), logoDc: speech.t('entry.logoDc'), logoIit: p('home.iit') }}
+        words={{ brand: p('home.brand'), sections: p('home.sections'), open: p('home.menu.open'), close: p('home.menu.close'), enter: p('home.enter.short'), enterMenu: p('home.enter.menu'), tour: speech.t('entry.tour'), guide: p('home.guide'), logoDc: speech.t('entry.logoDc'), logoIit: p('home.iit'), language: speech.t('lang.label') }}
       />
 
       <main id="main">
@@ -305,7 +306,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
               </h2>
               <ol className="lp-steps">
                 {([1, 2, 3, 4] as const).map((i) => (
-                  <li key={i}>
+                  <li key={i} data-n={two(i)}>
                     <h3>{p(`home.step.${i}`)}</h3>
                     <p>{p(`home.step.${i}.text`)}</p>
                   </li>
@@ -332,7 +333,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
               </h2>
               <p className="lp-langs" aria-label={p('home.access.languages')}>
                 {LANGS.map((l) => (
-                  <span key={l.id} lang={l.tag} dir={l.dir}>
+                  <span key={l.id} className="ui-native" lang={l.tag} dir={l.dir}>
                     {l.native}
                   </span>
                 ))}

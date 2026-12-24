@@ -1,6 +1,7 @@
 /** For the translators, where a word alone could mean two things. By key; for what stands beside the works, by its English. Read by the tool that hands the English out and by the tests, never by the museum. */
 export const NOTES: Record<string, string> = {
   // the interface
+  'lang.draft': 'said of the text the visitor is reading',
   'site.name': 'the name of the exhibition: ways of working clay that have been handed down',
   'site.title': 'the name of the exhibition with what it is; also in the tab of the browser and on printed certificates',
   'site.short': 'the short name of the museum',
