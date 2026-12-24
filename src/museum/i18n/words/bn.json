@@ -1,5 +1,6 @@
 {
  "text": {
+  "lang.draft": "এই অনুবাদটি একটি খসড়া। এই ভাষা ভালো জানেন এমন কেউ এখনও এটি পড়ে দেখেননি।",
   "unit.mm": "{n} মিমি",
   "unit.cm": "{n} সেমি",
   "unit.m": "{n} মি",
@@ -44,8 +45,7 @@
   "place.kolkata": "কলকাতা",
   "place.yours": "আপনার ঘড়ি অনুযায়ী",
   "place.chosen": "আপনার বাছা সময়",
-  "place.notNow": "এখন নয়",
-  "sign.wayfinding": "পথনির্দেশ"
+  "place.notNow": "এখন নয়"
  },
  "more": {
   "home.skip": "সরাসরি মূল অংশে যান",
@@ -87,7 +87,8 @@
   "label.print": "লেবেল ছাপুন",
   "label.small": "ছোট লেবেল",
   "label.large": "বড় লেবেল",
-  "credits.title": "কৃতজ্ঞতা"
+  "credits.title": "কৃতজ্ঞতা",
+  "credits.type.india": "ভারতের লিপিগুলি এখানে নাম দেওয়া হরফে সাজানো, একই লাইসেন্সের অধীনে, অথবা আপনার যন্ত্রের নিজের হরফে।"
  },
  "works": {
   "Accessible text guide": "পড়ার উপযোগী গাইড"

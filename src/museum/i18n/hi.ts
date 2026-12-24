@@ -4,6 +4,7 @@ import type { Dict } from './en'
 export const hi: Partial<Dict> = {
   'lang.label': 'भाषा',
   'lang.choose': 'भाषा चुनें',
+  'sign.wayfinding': 'मार्ग',
 
   'entry.presentedBy': 'प्रस्तुतकर्ता',
   'entry.subtitle': 'मिट्टी, पानी, हाथ और आग — भारत की मिट्टी की परंपराएँ, आकाश की ओर खुले बत्तीस मीटर के गुंबद के नीचे एक गोल मंडप में।',

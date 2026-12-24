@@ -2,6 +2,7 @@
  "text": {
   "lang.label": "Language",
   "lang.choose": "Choose language",
+  "lang.draft": "This translation is a draft. No fluent reader has gone through it yet.",
   "entry.presentedBy": "Presented by",
   "entry.subtitle": "Earth, water, hand and fire — clay traditions of India, in a round pavilion under a thirty-two-metre dome open to the sky.",
   "entry.loading": "Loading exhibition",
@@ -514,6 +515,7 @@
   "film.hand": "Hand",
   "film.fire": "Fire",
   "film.ash": "Ash",
+  "sign.wayfinding": "Wayfinding",
   "xp.stamp.arrival": "Arrival",
   "xp.stamp.atlas": "Clay Atlas",
   "xp.stamp.a": "Gallery A",
@@ -632,8 +634,7 @@
   "place.kolkata": "Kolkata",
   "place.yours": "by your clock",
   "place.chosen": "a time you chose",
-  "place.notNow": "Not now",
-  "sign.wayfinding": "Wayfinding"
+  "place.notNow": "Not now"
  },
  "more": {
   "home.skip": "Skip to content",
@@ -675,7 +676,8 @@
   "label.print": "Print label",
   "label.small": "Small label",
   "label.large": "Large label",
-  "credits.title": "Credits"
+  "credits.title": "Credits",
+  "credits.type.india": "The scripts of India are set in the typefaces named here, under the same licence, or in your device’s own letters."
  },
  "works": {
   "A Virtual Pavilion": "A Virtual Pavilion",

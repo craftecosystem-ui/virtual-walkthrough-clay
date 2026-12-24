@@ -4,6 +4,7 @@ import type { Dict } from './en'
 export const bn: Partial<Dict> = {
   'lang.label': 'ভাষা',
   'lang.choose': 'ভাষা বেছে নিন',
+  'sign.wayfinding': 'পথনির্দেশ',
 
   'entry.presentedBy': 'উপস্থাপনায়',
   'entry.subtitle': 'মাটি, জল, হাত আর আগুন — ভারতের মাটির ঐতিহ্য, আকাশে খোলা বত্রিশ মিটারের গম্বুজের নিচে এক গোল প্যাভিলিয়নে।',

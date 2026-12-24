@@ -1,6 +1,7 @@
 {
  "text": {
   "lang.label": "Language",
+  "lang.draft": "This translation is a draft. No fluent reader has gone through it yet.",
   "entry.presentedBy": "Presented by",
   "entry.tour": "Take the guided tour",
   "entry.logoIit": "Indian Institute of Technology Kharagpur",
@@ -176,7 +177,8 @@
   "label.print": "Print label",
   "label.small": "Small label",
   "label.large": "Large label",
-  "credits.title": "Credits"
+  "credits.title": "Credits",
+  "credits.type.india": "The scripts of India are set in the typefaces named here, under the same licence, or in your device’s own letters."
  },
  "works": {
   "Water": "Water",

@@ -1,5 +1,6 @@
 {
  "text": {
+  "lang.draft": "यह अनुवाद एक मसौदा है। इस भाषा के किसी अच्छे जानकार ने इसे अभी नहीं पढ़ा है।",
   "unit.mm": "{n} मिमी",
   "unit.cm": "{n} सेमी",
   "unit.m": "{n} मी",
@@ -44,8 +45,7 @@
   "place.kolkata": "कोलकाता",
   "place.yours": "आपकी घड़ी से",
   "place.chosen": "आपका चुना समय",
-  "place.notNow": "अभी नहीं",
-  "sign.wayfinding": "मार्ग"
+  "place.notNow": "अभी नहीं"
  },
  "more": {
   "home.skip": "सीधे सामग्री पर जाएँ",
@@ -87,7 +87,8 @@
   "label.print": "लेबल छापें",
   "label.small": "छोटा लेबल",
   "label.large": "बड़ा लेबल",
-  "credits.title": "श्रेय"
+  "credits.title": "श्रेय",
+  "credits.type.india": "भारत की लिपियाँ यहाँ बताए गए टाइपफ़ेस में हैं, इसी लाइसेंस के तहत, या आपके उपकरण के अपने अक्षरों में।"
  },
  "works": {
   "Accessible text guide": "पढ़ने योग्य गाइड"
