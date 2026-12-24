@@ -8,7 +8,7 @@
  *   diyaNow.festival   0 … 1, the festival of lamps (every set), eased
  *   diyaNow.wave       seconds since the festival's spiral wave began (−1 = not running)
  */
-import { inWindow, istMonthDay } from '../atmosphere/dayCurve'
+import { inWindow, monthDay } from '../atmosphere/dayCurve'
 import { kindProps } from '../../spectacle/settings'
 import { useMuseum } from '../../state/store'
 
@@ -26,5 +26,5 @@ export function festivalActive(now: Date = new Date()): boolean {
   const p = kindProps('atmosphere')
   if (p.festival === 'on') return true
   if (p.festival === 'off') return false
-  return inWindow(istMonthDay(now), String(p.festivalFrom ?? '11-01'), String(p.festivalTo ?? '11-15'))
+  return inWindow(monthDay(now), String(p.festivalFrom ?? '11-01'), String(p.festivalTo ?? '11-15'))
 }

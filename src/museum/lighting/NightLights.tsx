@@ -21,7 +21,9 @@ import { KEY, MUSEUM } from '../config/museum'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
 import { ambience, setSunHours, snapAmbience, sunState } from './timeOfDayState'
-import { bucketOf, istDay, istHoursNow } from './atmosphere/dayCurve'
+import { bucketOf, hoursNow, today } from './atmosphere/dayCurve'
+import { getPlace } from './place'
+import type { LatLon } from './solar'
 import { grade } from './atmosphere/choreography'
 import { weatherNow } from './weather/weatherState'
 import { spectacleSettings } from '../spectacle/settings'
@@ -31,14 +33,16 @@ import { glide } from '../sutradhar/glide'
 import { setting } from '../sutradhar/settings'
 
 const GLIDE_S = 1.6
-const clock = { from: 12, to: 12, at: -Infinity, init: false }
+const clock = { from: 12, to: 12, place: getPlace() as LatLon, fromPlace: getPlace() as LatLon, at: -Infinity, init: false }
 /** Signed hour difference wrapped to (−12, 12]. */
 const wrap = (d: number) => d - 24 * Math.round(d / 24)
+/** Between two places, the short way round the earth. */
+const between = (a: LatLon, b: LatLon, e: number): LatLon => ({ lat: a.lat + (b.lat - a.lat) * e, lon: a.lon + (b.lon - a.lon - 360 * Math.round((b.lon - a.lon) / 360)) * e })
 
-/** The clock the lighting should show: the real IST time in live mode, else the held time. */
+/** The clock the lighting should show: the visitor's own in live mode, else the held time. */
 function clockTarget() {
   const s = useMuseum.getState()
-  return s.timeMode === 'live' ? istHoursNow() : s.dayHours
+  return s.timeMode === 'live' ? hoursNow() : s.dayHours
 }
 const bucketTimer = { t: 0 }
 
@@ -63,22 +67,27 @@ export function TimeOfDayController() {
     // Glide the rendered clock toward the store's (the short way round the dial, eased over
     // GLIDE_S of wall time), so the sun patch sweeps across the floor; Still form: jump. Small
     // moves (the live clock, a dial drag) follow at once.
-    const day = istDay()
+    const day = today()
     const target = clockTarget()
     const g = clock
     const still = spectacleSettings().mode === 'still'
     const now = performance.now() / 1000
-    if (!g.init || Math.abs(wrap(target - g.to)) > 0.02) {
+    const place = getPlace()
+    const moved = place !== g.place
+    if (!g.init || moved || Math.abs(wrap(target - g.to)) > 0.02) {
       g.from = sunState.hours
       g.to = target
-      g.at = still || !g.init || Math.abs(wrap(target - sunState.hours)) < 0.35 ? -Infinity : now
+      g.fromPlace = g.init ? sunState.place : place
+      g.place = place
+      g.at = still || !g.init || (!moved && Math.abs(wrap(target - sunState.hours)) < 0.35) ? -Infinity : now
       g.init = true
     } else g.to = target
     const p = Math.min(1, (now - g.at) / GLIDE_S)
     const e = p * p * (3 - 2 * p)
     const h = p >= 1 ? g.to : g.from + wrap(g.to - g.from) * e
+    const from = p >= 1 ? place : between(g.fromPlace, place, e)
     sunState.moving = p < 1
-    if (Math.abs(wrap(h - sunState.hours)) > 1e-5 || day.getTime() !== sunState.day.getTime()) setSunHours(((h % 24) + 24) % 24, day)
+    if (Math.abs(wrap(h - sunState.hours)) > 1e-5 || from.lat !== sunState.place.lat || from.lon !== sunState.place.lon || day.getTime() !== sunState.day.getTime()) setSunHours(((h % 24) + 24) % 24, day, from)
     // the live clock's named moment follows the real time (HUD label, soundscape)
     bucketTimer.t -= dt
     if (bucketTimer.t <= 0) {

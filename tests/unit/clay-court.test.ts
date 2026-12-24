@@ -8,10 +8,13 @@ import { SURFACES, WALLS, ZONES } from '../../src/museum/config/layout'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../../src/museum/config/quality'
 import { SCENE_OBJECTS } from '../../src/museum/config/objects'
-import { APERTURE_Y, COURT_OBJECTS, istDay, POTTER_LOOP, potterStage, sunPatch } from '../../src/museum/config/spectacleObjects/court'
+import { APERTURE_Y, COURT_OBJECTS, POTTER_LOOP, potterStage, sunPatch } from '../../src/museum/config/spectacleObjects/court'
 import { DECOR } from '../../src/museum/config/decor'
-import { kharagpurTime } from '../../src/museum/lighting/solar'
+import { clockTime } from '../../src/museum/lighting/solar'
 import { KIND_SCHEMAS } from '../../src/museum/models/propSchemas'
+
+process.env.TZ = 'Asia/Kolkata'
+const KHARAGPUR = { lat: 22.32, lon: 87.31 }
 
 const byId = (id: string) => {
   const o = COURT_OBJECTS.find((x) => x.id === id)
@@ -103,7 +106,7 @@ describe('the sundial', () => {
   })
 
   it('lands the late-October noon patch north of the centre, beyond the pool, at the galleries', () => {
-    const p = sunPatch(kharagpurTime(new Date(Date.UTC(2026, 9, 31)), 12))
+    const p = sunPatch(clockTime(new Date(Date.UTC(2026, 9, 31)), 12), KHARAGPUR)
     assert.ok(p)
     const r = Math.hypot(p[0], p[1])
     assert.ok(p[1] < 0, 'the winter sun stands south, the patch north')
@@ -112,14 +115,9 @@ describe('the sundial', () => {
   })
 
   it('brings the June noon patch close under the opening, and has no patch at night', () => {
-    const p = sunPatch(kharagpurTime(new Date(Date.UTC(2026, 5, 21)), 12))
+    const p = sunPatch(clockTime(new Date(Date.UTC(2026, 5, 21)), 12), KHARAGPUR)
     assert.ok(p && Math.hypot(p[0], p[1]) < MUSEUM.oculus.rings[2])
-    assert.equal(sunPatch(kharagpurTime(new Date(Date.UTC(2026, 5, 21)), 0)), null)
-  })
-
-  it('reads the IST date', () => {
-    // 20:00 UTC on 31 Oct is 01:30 IST on 1 Nov
-    assert.equal(istDay(new Date(Date.UTC(2026, 9, 31, 20))).getTime(), Date.UTC(2026, 10, 1))
+    assert.equal(sunPatch(clockTime(new Date(Date.UTC(2026, 5, 21)), 0), KHARAGPUR), null)
   })
 })
 

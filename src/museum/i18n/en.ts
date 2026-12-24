@@ -515,7 +515,26 @@ export const en = {
   'studio.shelfName': 'The Visitors’ Shelf',
   'studio.shelfLine': 'POTS SHAPED BY VISITORS IN THE STUDIO · SHOWN AFTER REVIEW',
   'studio.shelfEmpty': 'awaiting a visitor’s pot',
+
+  // ── The visitor's own place: the sun, the day dial, the offers ─────
+  'place.note': 'The light follows the real height of the sun where you are, judged from your device’s time zone. Your exact position makes it more precise. It stays on this device.',
+  'place.use': 'Use my location',
+  'place.forget': 'Forget my location',
+  'place.asking': 'Asking your device…',
+  'place.done': 'The sun now stands as it does where you are.',
+  'place.forgotten': 'Your location is forgotten. The time zone is used.',
+  'place.none': 'Your device did not give a position. The time zone is used.',
+  'place.here': 'your own sky',
+  'place.near': 'near {place}',
+  'place.yours': 'by your clock',
+  'place.chosen': 'a time you chose',
+  'place.alwaysUp': 'The sun does not set today.',
+  'place.neverUp': 'The sun does not rise today.',
+  'place.offer': 'Shall the sun stand here as it does where you are? Your location stays on this device.',
+  'place.notNow': 'Not now',
+  'place.nightOffer': 'It’s night where you are. See it by day?',
 } as const
 
 export type DictKey = keyof typeof en
-export type Dict = Record<DictKey, string>
+type Coming = `place.${string}`
+export type Dict = Record<Exclude<DictKey, Coming>, string> & Partial<Record<Extract<DictKey, Coming>, string>>

@@ -1,6 +1,6 @@
 /**
  * HUD slot: light and weather (SPECTACLE F9, F15, F28) — the live sun or a held time on the day
- * dial, the named moments, the monsoon and the festival of lamps, in one popover.
+ * dial, the visitor's own place, the named moments, the monsoon and the festival of lamps, in one popover.
  *
  * It takes the place of the HUD's older time menu (hidden by atmosphere.css): T still cycles the
  * moments (ui/timeOfDay.ts). The curator decides what may change: `atmosphere {allowScrub}` for
@@ -14,6 +14,7 @@ import { kindProps } from '../spectacle/settings'
 import { useMuseum } from '../state/store'
 import { useAtmosText } from './atmosphereText'
 import { DayDial } from './DayDial'
+import { PlaceRow } from './PlaceRow'
 import { TIME_OPTIONS, timeScrubAllowed } from './timeOfDay'
 import './atmosphere.css'
 
@@ -115,6 +116,7 @@ export function AtmosphereMenu() {
             </button>
           </div>
           <DayDial disabled={!scrub} label={t('spectacle.dayDial')} />
+          <PlaceRow />
           <div className="ui-atmos__chips" role="group" aria-label={t('time.title')}>
             {TIME_OPTIONS.map((o) => (
               <button

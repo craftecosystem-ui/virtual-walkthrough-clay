@@ -11,12 +11,11 @@
  * Placeholder silence: the tool names, the strata layers' names and the potter make no factual
  * claim until the workshop confirms them (`placeholder: true`).
  */
-import { KHARAGPUR, sunDirection, sunPosition } from '../../lighting/solar'
+import { clockTime, sunDirection, sunPosition, type LatLon } from '../../lighting/solar'
 import { SURFACES } from '../layout'
 import { KEY, MUSEUM } from '../museum'
 import { WATER_RING } from '../diyas'
 import type { SceneObjectConfig } from '../objects'
-import { seasonDay } from '../../sutradhar/season'
 
 
 /** The rill: on the entrance axis from the forecourt's far edge to the portal's sill (SPECTACLE F2, GRAND §2.7). */
@@ -143,20 +142,60 @@ export function potterStage(u: number): number {
 /* the sundial (architecture/CourtFloorMandala.tsx)                    */
 /* ------------------------------------------------------------------ */
 
-/** Height the sunlight enters at: the middle of the dome's light-well above the oculus (GRAND §1.2). */
-export const APERTURE_Y = (MUSEUM.dome.lightWell.y0 + MUSEUM.dome.lightWell.y1) / 2
+/** Height the sunlight enters at: midway between the oculus's lip and the collar's top, the two rims it must clear (atmosphere/inject.ts). */
+export const APERTURE_Y = (MUSEUM.dome.lightWell.y0 + MUSEUM.dome.collarTop) / 2
 
-/** Where the centre of the sun patch through the oculus falls on the floor at `date` (null when the sun is low). */
-export function sunPatch(date: Date, minElevationDeg = 8): [number, number] | null {
-  const p = sunPosition(date, KHARAGPUR.lat, KHARAGPUR.lon)
+type Pt = [number, number]
+
+/** Where the centre of the sun patch through the oculus falls on the floor at `date`, seen from `at` (null when the sun is low). */
+export function sunPatch(date: Date, at: LatLon, minElevationDeg = 8): Pt | null {
+  const p = sunPosition(date, at.lat, at.lon)
   if (p.elevationDeg < minElevationDeg) return null
   const [dx, dy, dz] = sunDirection(p)
   const k = APERTURE_Y / dy
   return [-dx * k, -dz * k]
 }
 
-/** The IST calendar day of `now`, as UTC midnight of that date. */
-export function istDay(now = new Date()): Date {
-  const ist = new Date(now.getTime() + KHARAGPUR.tzHours * 3600000)
-  return seasonDay(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())))
+/** The unbroken runs of a line. */
+function runs(points: (Pt | null)[]): Pt[][] {
+  const out: Pt[][] = [[]]
+  for (const p of points) {
+    if (p) out[out.length - 1].push(p)
+    else if (out[out.length - 1].length) out.push([])
+  }
+  return out.filter((r) => r.length > 1)
+}
+
+export interface SundialLines {
+  /** For each hour the clock shows, the line the patch's centre crosses at that hour, less the equation of time. */
+  hours: { h: number; runs: Pt[][] }[]
+  /** The patch at the clock's 12:00 through the year: the figure-8. */
+  noonYear: Pt[][]
+  /** The patch's path on `day`, and where it stands at each full hour. */
+  today: Pt[][]
+  marks: { h: number; at: Pt }[]
+}
+
+/**
+ * The court's sundial for one place and day, in court coordinates. The clock is the visitor's, with
+ * the summer or winter time it keeps on `day`; far from the tropics the sun never stands high enough
+ * to reach the floor and the lines stay empty.
+ */
+export function sundialLines(day: Date, at: LatLon): SundialLines {
+  const year = day.getUTCFullYear()
+  const shift = clockTime(day, 12).getTime() - day.getTime() - 12 * 3600000
+  const moment = (dayOfYear: number, h: number) => new Date(Date.UTC(year, 0, 1 + dayOfYear) + h * 3600000 + shift)
+  // winter solstice → summer solstice: with the equation of time removed the patch depends on the
+  // declination only, so this half year draws each hour line once, end to end
+  const half = Array.from({ length: 92 }, (_, i) => 2 * i - 11).map((d) => ({ d, eq: sunPosition(moment(d, 12), at.lat, at.lon).eqTimeMin }))
+  const hours: SundialLines['hours'] = []
+  const marks: SundialLines['marks'] = []
+  for (let h = 0; h < 24; h++) {
+    hours.push({ h, runs: runs(half.map(({ d, eq }) => sunPatch(new Date(moment(d, h).getTime() - eq * 60000), at))) })
+    const p = sunPatch(clockTime(day, h), at)
+    if (p) marks.push({ h, at: p })
+  }
+  const noonYear = runs(Array.from({ length: 184 }, (_, i) => sunPatch(moment(2 * i, 12), at)))
+  const today = runs(Array.from({ length: 481 }, (_, i) => sunPatch(clockTime(day, i / 20), at)))
+  return { hours, noonYear, today, marks }
 }

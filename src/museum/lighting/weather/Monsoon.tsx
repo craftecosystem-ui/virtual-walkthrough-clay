@@ -196,7 +196,7 @@ export function Monsoon({ drops, outdoor }: { drops: number; outdoor: boolean })
     const w = weatherNow
     const r = run.current
     // 'auto': a chance of a monsoon once a visit, as dusk falls
-    if (auto && !r.rolled && useMuseum.getState().phase === 'entered' && sunState.elevationDeg < 4 && sunState.elevationDeg > -4 && sunState.hours > 12) {
+    if (auto && !r.rolled && useMuseum.getState().phase === 'entered' && sunState.elevationDeg < 4 && sunState.elevationDeg > -4 && !sunState.rising) {
       r.rolled = true
       if (Math.random() < chance) useMuseum.getState().setWeather('monsoon')
     }

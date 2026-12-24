@@ -164,6 +164,23 @@ body.ui-atmos-open .ui-hud {
   transform: translateX(14px);
 }
 
+/* The visitor's own place */
+
+.ui-atmos__place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.ui-atmos__place p[role='status']:not(:empty) {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--muted);
+}
+
 /* Day dial */
 
 .ui-daydial {

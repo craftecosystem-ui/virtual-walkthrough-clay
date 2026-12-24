@@ -10,9 +10,14 @@ import { describe, it } from 'node:test'
 import { DIYA_SETS, DIYAS, EVENING_SETS, PATH, standingDiyas, thinDiyas } from '../../src/museum/config/diyas'
 import { KEY, MUSEUM } from '../../src/museum/config/museum'
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../../src/museum/config/quality'
-import { bucketOf, clockLabel, dayCurve, inWindow, istDay, istHoursNow, istMonthDay, presetHours, solarNoonHours, sunAt, sunriseSunset } from '../../src/museum/lighting/atmosphere/dayCurve'
+import { bucketOf, clockLabel, dayCurve, inWindow, hoursNow, monthDay, presetHours, solarNoonHours, sunAt, sunriseSunset, today } from '../../src/museum/lighting/atmosphere/dayCurve'
+import { setPlace } from '../../src/museum/lighting/place'
 import { stepWeather, useWeather, weatherNow } from '../../src/museum/lighting/weather/weatherState'
 import { COLLIDERS, pointDistance } from '../../src/museum/navigation/collision'
+
+// Kharagpur, on its own clock (other places: clay-place.test.ts)
+process.env.TZ = 'Asia/Kolkata'
+setPlace({ lat: 22.32, lon: 87.31, name: '', exact: true })
 
 const DAYS = [new Date(Date.UTC(2026, 2, 20)), new Date(Date.UTC(2026, 5, 21)), new Date(Date.UTC(2026, 9, 31)), new Date(Date.UTC(2026, 11, 21))]
 
@@ -33,6 +38,7 @@ describe('day curve', () => {
 
   it('knows sunrise and sunset at Kharagpur (≈ 5:43 / 17:05 IST at the end of October)', () => {
     const { rise, set } = sunriseSunset(new Date(Date.UTC(2026, 9, 31)))
+    assert.ok(rise !== null && set !== null)
     assert.ok(Math.abs(rise - (5 + 43 / 60)) < 0.12, clockLabel(rise))
     assert.ok(Math.abs(set - (17 + 5 / 60)) < 0.12, clockLabel(set))
   })
@@ -59,11 +65,11 @@ describe('day curve', () => {
     assert.ok(Math.abs(dayCurve(-20, 300).moonShaft - 0.25) < 1e-9)
   })
 
-  it('reads the clock and the calendar in IST', () => {
+  it('reads the visitor’s clock and calendar', () => {
     const t = new Date(Date.UTC(2026, 10, 1, 20, 0)) // 01:30 IST on 2 Nov
-    assert.ok(Math.abs(istHoursNow(t) - 1.5) < 1e-9)
-    assert.equal(istMonthDay(t), '11-02')
-    assert.equal(istDay(t).toISOString(), '2026-11-02T00:00:00.000Z')
+    assert.ok(Math.abs(hoursNow(t) - 1.5) < 1e-9)
+    assert.equal(monthDay(t), '11-02')
+    assert.equal(today(t).toISOString(), '2026-11-02T00:00:00.000Z')
     assert.equal(clockLabel(17.999), '18:00')
   })
 

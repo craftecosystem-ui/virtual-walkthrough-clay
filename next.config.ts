@@ -38,8 +38,9 @@ const nextConfig: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+      // The sun over the visitor's own place asks for geolocation, after a press only.
       // AR/VR need xr-spatial-tracking; camera stays self-only for WebXR AR passthrough.
-      { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=()' },
+      { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=(self)' },
     ]
     // Sutradhar may frame the gallery (and nothing else) when its exact address is named at build time: src/museum/sutradhar/switches.ts
     const viewer = process.env.NEXT_PUBLIC_SUTRADHAR_ORIGIN ?? ''

@@ -2,25 +2,28 @@
  * DAY CURVE — everything the light of a moment depends on, from the sun's real position
  * (SPECTACLE F9). Pure functions, no three.js: unit-tested in tests/unit/clay-atmosphere.test.ts.
  *
- *   sunAt(day, hours)            the sun over Kharagpur at IST clock `hours` on `day`
+ *   sunAt(day, hours)            the sun over the visitor's place at `hours` of their clock on `day`
  *   dayCurve(elevationDeg)       sun / moon intensity and colour, sky turbidity, exposure, ambience
  *   presetHours(day, preset)     the clock time that matches a named moment on that day
  *   bucketOf(day, hours)         the named moment a clock time belongs to (HUD label, soundscape)
+ *
+ * The place is lighting/place.ts unless one is given.
  *
  * Keyframes are by elevation, so a winter noon is gentler than a summer one and the golden hour
  * comes when the sun is really low. Below the horizon the same directional light becomes a faint
  * cool moonlight from the south-east: its intensity passes through zero at the swap, so nothing
  * ever jumps.
  */
-import { KHARAGPUR, kharagpurTime, sunPosition } from '../solar'
 import { seasonDay } from '../../sutradhar/season'
+import { getPlace } from '../place'
+import { clockDay, clockHours, clockTime, sunPosition, type LatLon } from '../solar'
 
 export type DayPreset = 'morning' | 'midday' | 'golden' | 'dusk' | 'night'
 
 export interface SunNow {
   elevationDeg: number
   azimuthDeg: number
-  /** Before solar noon. */
+  /** On its way up. */
   rising: boolean
 }
 
@@ -121,90 +124,108 @@ export function dayCurve(elevationDeg: number, azimuthDeg: number): DayCurveValu
   }
 }
 
-/** The sun at Kharagpur at IST clock `hours` (may run past 24) on the date of `day`. */
-export function sunAt(day: Date, hours: number): SunNow {
-  const p = sunPosition(kharagpurTime(day, hours), KHARAGPUR.lat, KHARAGPUR.lon)
-  return { elevationDeg: p.elevationDeg, azimuthDeg: p.azimuthDeg, rising: hours < solarNoonHours(day) }
+const HOUR = 3600000
+
+/** The sun at `hours` of the visitor's clock (may run past 24) on the date of `day`. */
+export function sunAt(day: Date, hours: number, at: LatLon = getPlace()): SunNow {
+  const p = sunPosition(clockTime(day, hours), at.lat, at.lon)
+  return { elevationDeg: p.elevationDeg, azimuthDeg: p.azimuthDeg, rising: p.hourAngleDeg < 0 }
 }
 
-/** IST clock hours of local solar noon on `day`. */
-export function solarNoonHours(day: Date): number {
-  const p = sunPosition(kharagpurTime(day, 12), KHARAGPUR.lat, KHARAGPUR.lon)
-  return 12 + KHARAGPUR.tzHours - KHARAGPUR.lon / 15 - p.eqTimeMin / 60
+/** The solar noon nearest to the clock's noon on `day`. */
+function solarNoon(day: Date, at: LatLon): number {
+  const noon = clockTime(day, 12)
+  return noon.getTime() - (sunPosition(noon, at.lat, at.lon).hourAngleDeg / 15) * HOUR
 }
 
-/** Clock hours when the sun crosses `elevationDeg` on the way up (rising) or down, by bisection. */
-export function hoursAtElevation(day: Date, elevationDeg: number, rising: boolean): number {
-  const noon = solarNoonHours(day)
-  let lo = rising ? noon - 12 : noon
-  let hi = rising ? noon : noon + 12
-  const el = (h: number) => sunPosition(kharagpurTime(day, h), KHARAGPUR.lat, KHARAGPUR.lon).elevationDeg
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2
-    const above = el(mid) > elevationDeg
-    if (above === rising) hi = mid
-    else lo = mid
+/** Clock hours of local solar noon on `day`. */
+export function solarNoonHours(day: Date, at: LatLon = getPlace()): number {
+  return clockHours(new Date(solarNoon(day, at)), day)
+}
+
+/** How high the sun climbs on `day` (deg): negative in the polar night. */
+export function noonElevation(day: Date, at: LatLon = getPlace()): number {
+  return sunPosition(new Date(solarNoon(day, at)), at.lat, at.lon).elevationDeg
+}
+
+/**
+ * The moment the sun crosses `elevationDeg` on the way up (rising) or down, by bisection between
+ * noon and the midnight before or after it; null when it stays on one side of it.
+ */
+function crossing(day: Date, elevationDeg: number, rising: boolean, at: LatLon, key: 'elevationDeg' | 'trueElevationDeg'): number | null {
+  const above = (t: number) => sunPosition(new Date(t), at.lat, at.lon)[key] > elevationDeg
+  let high = solarNoon(day, at)
+  let low = high + (rising ? -12 : 12) * HOUR
+  if (!above(high) || above(low)) return null
+  for (let i = 0; i < 36; i++) {
+    const mid = (low + high) / 2
+    if (above(mid)) high = mid
+    else low = mid
   }
-  return (lo + hi) / 2
+  return (low + high) / 2
+}
+
+/** Clock hours when the sun crosses `elevationDeg`; where it never does, those of its nearest: noon or the midnight beside it. */
+export function hoursAtElevation(day: Date, elevationDeg: number, rising: boolean, at: LatLon = getPlace()): number {
+  const t = crossing(day, elevationDeg, rising, at, 'elevationDeg') ?? solarNoon(day, at) + (noonElevation(day, at) <= elevationDeg ? 0 : rising ? -12 : 12) * HOUR
+  return clockHours(new Date(t), day)
 }
 
 /**
  * Clock time of each named moment on `day`: morning 22° up, solar noon, golden hour at 7° (a
  * real low sun: amber light and a pastel sky; the light is held steeper, LIGHT_EL, so the oculus
- * still throws its crescent up the ring wall), dusk −3.5°, night.
+ * still throws its crescent up the ring wall), dusk −3.5°, night. Where the sun stays low all day
+ * morning and golden hour move down with it; where night is short or bright, night is its middle.
  */
-export function presetHours(day: Date, preset: DayPreset): number {
+export function presetHours(day: Date, preset: DayPreset, at: LatLon = getPlace()): number {
+  return (((momentHours(day, preset, at) % 24) + 24) % 24)
+}
+
+function momentHours(day: Date, preset: DayPreset, at: LatLon): number {
   switch (preset) {
     case 'morning':
-      return hoursAtElevation(day, 22, true)
+      return hoursAtElevation(day, Math.min(22, 0.5 * noonElevation(day, at)), true, at)
     case 'midday':
-      return solarNoonHours(day)
+      return solarNoonHours(day, at)
     case 'golden':
-      return hoursAtElevation(day, 7, false)
+      return hoursAtElevation(day, Math.min(7, 0.3 * noonElevation(day, at)), false, at)
     case 'dusk':
-      return hoursAtElevation(day, -3.5, false)
-    case 'night':
-      return solarNoonHours(day) + 9.5
+      return hoursAtElevation(day, -3.5, false, at)
+    case 'night': {
+      const evening = solarNoonHours(day, at) + 9.5
+      return sunAt(day, evening, at).elevationDeg < -12 ? evening : evening + 2.5
+    }
   }
 }
 
-/** Sunrise and sunset (clock hours, upper limb at the horizon). */
-export function sunriseSunset(day: Date): { rise: number; set: number } {
-  return { rise: hoursAtElevation(day, -0.833, true), set: hoursAtElevation(day, -0.833, false) }
+/** Sunrise and sunset (clock hours, upper limb at the horizon); null where the sun does not cross it. */
+export function sunriseSunset(day: Date, at: LatLon = getPlace()): { rise: number | null; set: number | null } {
+  const hours = (rising: boolean) => {
+    const t = crossing(day, -0.833, rising, at, 'trueElevationDeg')
+    return t === null ? null : clockHours(new Date(t), day)
+  }
+  return { rise: hours(true), set: hours(false) }
 }
 
 /** The named moment a clock time belongs to. */
-export function bucketOf(day: Date, hours: number): DayPreset {
-  const h = ((hours % 24) + 24) % 24
-  const { elevationDeg: el, rising } = sunAt(day, h)
+export function bucketOf(day: Date, hours: number, at: LatLon = getPlace()): DayPreset {
+  const { elevationDeg: el, rising } = sunAt(day, ((hours % 24) + 24) % 24, at)
+  const top = Math.max(0, noonElevation(day, at))
   if (el < -6) return 'night'
-  if (el < 1.5) return rising ? 'morning' : 'dusk'
-  if (el < 28) return rising ? 'morning' : 'golden'
-  if (el < 30 && rising) return 'morning'
+  if (el < Math.min(1.5, 0.15 * top)) return rising ? 'morning' : 'dusk'
+  if (el < Math.min(rising ? 30 : 28, 0.7 * top)) return rising ? 'morning' : 'golden'
   return 'midday'
 }
 
-/** Live clock hours at Kharagpur now (IST, 0 … 24). */
-export function istHoursNow(now: Date = new Date()): number {
-  const ms = now.getTime() + KHARAGPUR.tzHours * 3600000
-  return (((ms / 3600000) % 24) + 24) % 24
-}
+/** The visitor's clock now (0 … 24). */
+export const hoursNow = (now: Date = new Date()): number => clockHours(now)
 
-/** The IST calendar date now (a Date at UTC midnight of that date, as kharagpurTime expects). */
-export function istDate(now: Date = new Date()): Date {
-  const ist = new Date(now.getTime() + KHARAGPUR.tzHours * 3600000)
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()))
-}
+/** The day the sun is drawn for: the date on the visitor's clock now, unless the curators chose a season. Festivals go by the real date. */
+export const today = (now: Date = new Date(), at: LatLon = getPlace()): Date => seasonDay(clockDay(now), at.lat)
 
-/** The day the sun is drawn for: today, unless the curators chose a season. Festivals go by the real date. */
-export function istDay(now: Date = new Date()): Date {
-  return seasonDay(istDate(now))
-}
-
-/** "MM-DD" of the IST date (festival windows). */
-export function istMonthDay(now: Date = new Date()): string {
-  const d = istDate(now)
-  return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+/** "MM-DD" of the visitor's date (festival windows). */
+export function monthDay(now: Date = new Date()): string {
+  return clockDay(now).toISOString().slice(5, 10)
 }
 
 /** Is "MM-DD" `md` inside [from, to] (inclusive; a window may wrap the new year)? */

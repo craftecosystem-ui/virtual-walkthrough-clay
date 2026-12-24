@@ -12,7 +12,6 @@ const TEXT = {
   lampsNote: { en: 'Lit at dusk', hi: 'साँझ को जलते हैं', bn: 'সন্ধ্যায় জ্বলে' },
   sunrise: { en: 'Sunrise', hi: 'सूर्योदय', bn: 'সূর্যোদয়' },
   sunset: { en: 'Sunset', hi: 'सूर्यास्त', bn: 'সূর্যাস্ত' },
-  istNow: { en: 'Kharagpur time', hi: 'खड़गपुर का समय', bn: 'খড়্গপুরের সময়' },
   dialHelp: {
     en: 'Drag the sun along its path, or use the arrow keys. Home and End go to sunrise and sunset.',
     hi: 'सूरज को उसके पथ पर खींचें, या तीर कुंजियों का उपयोग करें। Home और End सूर्योदय और सूर्यास्त पर ले जाते हैं।',

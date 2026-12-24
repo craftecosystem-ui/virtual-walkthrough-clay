@@ -149,13 +149,14 @@ it('asks for the words of search engines only when that is switched on', async (
   await (db as unknown as { close?: () => unknown }).close?.()
 })
 
-it('draws the sun of the chosen season; festivals keep the real date', async () => {
-  const { istDay, istMonthDay } = await import('../../src/museum/lighting/atmosphere/dayCurve')
-  const court = await import('../../src/museum/config/spectacleObjects/court')
-  const now = new Date('2026-12-25T06:00:00Z')
-  assert.equal(istDay(now).toISOString().slice(0, 10), '2026-12-25')
+it('draws the sun of the chosen season where the visitor is; festivals keep the real date', async () => {
+  const { monthDay, noonElevation, today } = await import('../../src/museum/lighting/atmosphere/dayCurve')
+  const now = new Date('2026-12-25T06:00:00Z'), north = { lat: 22.3, lon: 87.3 }, south = { lat: -33.9, lon: 151.2 }
+  assert.equal(today(now, north).toISOString().slice(0, 10), '2026-12-25')
   hold([row('light.season', 'summer')])
-  assert.equal(istDay(now).toISOString().slice(0, 10), '2026-06-21')
-  assert.equal(court.istDay(now).getTime(), istDay(now).getTime())
-  assert.equal(istMonthDay(now), '12-25')
+  assert.equal(today(now, north).toISOString().slice(0, 10), '2026-06-21')
+  assert.equal(today(now, south).toISOString().slice(0, 10), '2026-12-21')
+  hold([row('light.season', 'winter')])
+  assert.ok(noonElevation(today(now, south), south) < 35)
+  assert.equal(monthDay(now), '12-25')
 })
