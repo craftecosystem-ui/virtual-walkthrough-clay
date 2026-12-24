@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import pp from 'puppeteer-core'
+import { LANGUAGES } from '../../src/museum/i18n/languages.ts'
 const [base = 'http://localhost:3000', out = 'out'] = process.argv.slice(2), wrong = [], win = process.platform === 'win32'
 fs.mkdirSync(out, { recursive: true })
 const wait = (ms) => new Promise((k) => setTimeout(k, ms))
@@ -33,7 +34,7 @@ async function look(p, name) {
     if ([[1366, 625], [360, 640], [667, 375], [1920, 1080]].some((q) => q[0] === w && q[1] === h) || r.bad.length) await p.screenshot({ path: path.join(out, `fit-${name}-${size}.jpg`), type: 'jpeg', quality: 80 })
   }
 }
-for (const lang of ['en', 'hi', 'bn']) {
+for (const lang of LANGUAGES.filter((l) => l.shown).map((l) => l.id)) {
   const c = await b.createBrowserContext(), p = await c.newPage(); await p.setRequestInterception(true)
   p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
   // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else
