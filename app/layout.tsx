@@ -10,13 +10,16 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '../src/styles.css'
 import '../src/museum/a11y/a11y.css'
-import { linkCard } from './linkCard'
+import { en } from '../src/museum/i18n/en'
+import { home } from '../src/museum/i18n/more/home'
 import { ServiceWorkerRegistration } from '../src/museum/pwa/ServiceWorkerRegistration'
+import { linkCard } from './linkCard'
 
+/** In English; the pages that know their visitor's language say it themselves (generateMetadata). */
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
-  title: 'Clay Traditions — Virtual Pavilion',
-  description: 'Clay Traditions — a virtual walk through a pavilion of Bankura terracotta, Molela plaques and Longpi black pottery.',
+  title: en['site.title'],
+  description: home['home.about'],
   icons: { icon: '/favicon.svg', apple: '/brand/icon-512.png' },
   manifest: '/manifest.webmanifest',
   ...linkCard(),

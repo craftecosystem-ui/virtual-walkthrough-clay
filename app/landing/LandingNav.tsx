@@ -5,6 +5,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export interface NavLink {
   href: string
   label: string
+  /** Its number, in the figures of the page's language. */
+  num: string
+}
+
+/** The words of the bar, in the page's language (i18n/more/home.ts). */
+export interface NavWords {
+  brand: string
+  sections: string
+  open: string
+  close: string
+  enter: string
+  enterMenu: string
+  tour: string
+  guide: string
+  logoDc: string
+  logoIit: string
 }
 
 /**
@@ -16,7 +32,7 @@ export interface NavLink {
  * The landing page scrolls inside `.lp` (the museum's global stylesheet locks <body>), so
  * every scroll listener / observer here is rooted on that element.
  */
-export function LandingNav({ links }: { links: NavLink[] }) {
+export function LandingNav({ links, to, words }: { links: NavLink[]; to: { gallery: string; tour: string; guide: string }; words: NavWords }) {
   const barRef = useRef<HTMLElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -137,11 +153,11 @@ export function LandingNav({ links }: { links: NavLink[] }) {
   return (
     <header ref={barRef} className={cls}>
       <div className="lp-nav__bar">
-        <a className="lp-nav__brand lp-plaque" href="#top" aria-label="Clay Traditions — back to top" onClick={() => open && close(false)}>
-          <img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts — Indian Handicrafts, continuing tradition" />
+        <a className="lp-nav__brand lp-plaque" href="#top" aria-label={words.brand} onClick={() => open && close(false)}>
+          <img src="/brand/dc-handicrafts.png" width={642} height={240} alt={words.logoDc} />
         </a>
 
-        <nav className="lp-nav__links" aria-label="Sections">
+        <nav className="lp-nav__links" aria-label={words.sections}>
           {links.map((l) => (
             <a key={l.href} href={l.href} aria-current={active && l.href === `#${active}` ? 'true' : undefined}>
               {l.label}
@@ -150,11 +166,11 @@ export function LandingNav({ links }: { links: NavLink[] }) {
         </nav>
 
         <div className="lp-nav__end">
-          <a className="lp-nav__cta" href="/gallery">
-            Enter the gallery
+          <a className="lp-nav__cta" href={to.gallery}>
+            {words.enter}
           </a>
           <span className="lp-nav__iit lp-plaque">
-            <img src="/brand/iit-kharagpur.svg" width={268} height={300} alt="IIT Kharagpur" />
+            <img src="/brand/iit-kharagpur.svg" width={268} height={300} alt={words.logoIit} />
           </span>
           <button
             ref={menuBtnRef}
@@ -162,7 +178,7 @@ export function LandingNav({ links }: { links: NavLink[] }) {
             className="lp-nav__menu-btn"
             aria-expanded={open}
             aria-controls="lp-menu"
-            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-label={open ? words.close : words.open}
             onClick={() => setOpen((v) => !v)}
           >
             <span aria-hidden="true" />
@@ -172,12 +188,12 @@ export function LandingNav({ links }: { links: NavLink[] }) {
       </div>
 
       <div id="lp-menu" ref={sheetRef} className="lp-menu" hidden={!open}>
-        <nav aria-label="Sections">
+        <nav aria-label={words.sections}>
           <ol className="lp-menu__links">
-            {links.map((l, i) => (
+            {links.map((l) => (
               <li key={l.href}>
                 <a href={l.href} onClick={() => close(false)}>
-                  <span className="lp-menu__num">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="lp-menu__num">{l.num}</span>
                   {l.label}
                 </a>
               </li>
@@ -185,14 +201,14 @@ export function LandingNav({ links }: { links: NavLink[] }) {
           </ol>
         </nav>
         <div className="lp-menu__cta">
-          <a className="lp-btn lp-btn--primary" href="/gallery">
-            Enter the virtual gallery
+          <a className="lp-btn lp-btn--primary" href={to.gallery}>
+            {words.enterMenu}
           </a>
-          <a className="lp-btn lp-btn--line" href="/gallery?autostart&tour">
-            Take the guided tour
+          <a className="lp-btn lp-btn--line" href={to.tour}>
+            {words.tour}
           </a>
-          <a className="lp-menu__guide" href="/guide">
-            Accessible text guide
+          <a className="lp-menu__guide" href={to.guide}>
+            {words.guide}
           </a>
         </div>
       </div>

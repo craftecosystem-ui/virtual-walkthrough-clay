@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { PBR_CREDITS, SOURCED_REGISTRY, type SourcedCredit } from '../../src/museum/config/sourcedRegistry.generated'
 import cc0Library from '../../public/models/cc0/CREDITS.json'
+import { pages } from '../../src/museum/i18n/more/pages'
+import { alternates, spoken, titled, type Search, type Spoken } from '../../src/museum/i18n/page'
 import './credits.css'
 
 /**
@@ -11,16 +13,15 @@ import './credits.css'
  * CC BY 4.0 carry their attribution line as the licence asks.
  */
 
-export const metadata: Metadata = {
-  title: 'Credits — Clay Traditions',
-  description: 'The 3D models, scans and materials used in the Clay Traditions virtual pavilion, with their authors, sources and licences.',
+type Props = { searchParams: Search }
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const s = await spoken(searchParams)
+  const p = s.part(pages)
+  return { title: titled(s, p('credits.title')), description: p('credits.about'), alternates: alternates('/credits') }
 }
 
-const LICENCE_NAME: Record<SourcedCredit['license'], string> = {
-  CC0: 'CC0 1.0 (public domain dedication)',
-  'CC-BY-4.0': 'CC BY 4.0',
-  PD: 'Public domain (Wikimedia Commons tag)',
-}
+const licenceName = (s: Spoken, l: SourcedCredit['license']) => (l === 'CC0' ? s.part(pages)('credits.cc0') : l === 'PD' ? s.t('info.pd') : 'CC BY 4.0')
 
 const hostOf = (url: string) => {
   try {
@@ -35,12 +36,13 @@ interface Row {
   credit: SourcedCredit
 }
 
-function CreditList({ rows }: { rows: Row[] }) {
+/** Titles, authors and attribution lines stay as their makers wrote them. */
+function CreditList({ rows, s }: { rows: Row[]; s: Spoken }) {
   return (
-    <ul className="credits-list">
+    <ul className="credits-list" dir="ltr">
       {rows.map(({ key, credit: c }) => (
         <li key={key} className="credits-item">
-          <p className="credits-title">{c.title}</p>
+          <p className="credits-title" lang="en">{c.title}</p>
           <p className="credits-meta">
             <span>{c.author}</span>
             {' · '}
@@ -49,10 +51,10 @@ function CreditList({ rows }: { rows: Row[] }) {
             </a>
             {' · '}
             <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer license">
-              {LICENCE_NAME[c.license]}
+              {licenceName(s, c.license)}
             </a>
           </p>
-          {c.license === 'CC-BY-4.0' && <p className="credits-attribution">{c.attribution}</p>}
+          {c.license === 'CC-BY-4.0' && <p className="credits-attribution" lang="en">{c.attribution}</p>}
         </li>
       ))}
     </ul>
@@ -66,7 +68,9 @@ interface Cc0Model {
   url: string
 }
 
-export default function CreditsPage() {
+export default async function CreditsPage({ searchParams }: Props) {
+  const s = await spoken(searchParams)
+  const p = s.part(pages)
   const models: Row[] = Object.entries(SOURCED_REGISTRY)
     .map(([slug, e]) => ({ key: slug, credit: e.credit }))
     .sort((a, b) => a.credit.title.localeCompare(b.credit.title))
@@ -78,42 +82,41 @@ export default function CreditsPage() {
     credit: { title: m.name, author: m.authors.join(', '), source: m.url, license: 'CC0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', attribution: '' },
   }))
   return (
-    <main className="credits-root">
+    <main className="credits-root" lang={s.tag} dir={s.dir}>
       <div className="credits-page">
         <header className="credits-head">
-          <p className="credits-kicker">Clay Traditions</p>
-          <h1>Credits</h1>
+          <p className="credits-kicker">{s.t('site.name')}</p>
+          <h1>{p('credits.title')}</h1>
           <p className="credits-lede">
-            Some of what you see in the pavilion was made by others and shared openly: 3D scans from museums, models and materials from open libraries. They are listed here with their authors and licences. Objects from other places and times are shown as themselves, in the
-            Wine Hall, “Clay Elsewhere”.
+            {p('credits.lead')}
           </p>
           <p className="credits-back">
-            <a href="/">Back to the pavilion</a>
+            <a href={s.to('/')}>{p('page.back')}</a>
           </p>
         </header>
 
         <section aria-labelledby="by">
-          <h2 id="by">Scans shared under CC BY 4.0</h2>
-          <p className="credits-note">These works ask to be credited. Each is shown with the attribution line its licence requires.</p>
-          <CreditList rows={ccBy} />
+          <h2 id="by">{p('credits.by')}</h2>
+          <p className="credits-note">{p('credits.by.text')}</p>
+          <CreditList s={s} rows={ccBy} />
         </section>
 
         <section aria-labelledby="models">
-          <h2 id="models">3D models and scans</h2>
-          <p className="credits-note">Public domain or CC0: free to use without conditions, credited here all the same.</p>
-          <CreditList rows={others} />
+          <h2 id="models">{p('credits.models')}</h2>
+          <p className="credits-note">{p('credits.models.text')}</p>
+          <CreditList s={s} rows={others} />
         </section>
 
         <section aria-labelledby="materials">
-          <h2 id="materials">Materials</h2>
-          <p className="credits-note">The surfaces of walls, floors and the dome are built from these texture sets.</p>
-          <CreditList rows={materials} />
+          <h2 id="materials">{p('credits.materials')}</h2>
+          <p className="credits-note">{p('credits.materials.text')}</p>
+          <CreditList s={s} rows={materials} />
         </section>
 
         {props.length > 0 && (
           <section aria-labelledby="props">
-            <h2 id="props">Props</h2>
-            <CreditList rows={props} />
+            <h2 id="props">{p('credits.props')}</h2>
+            <CreditList s={s} rows={props} />
           </section>
         )}
       </div>
