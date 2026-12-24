@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { detectInitialTier, type QualitySetting, type QualityTier } from '../config/quality'
 import type { User } from '../api/client'
-import { bucketOf, istDay, istHoursNow, presetHours } from '../lighting/atmosphere/dayCurve'
+import { bucketOf, hoursNow, presetHours, today } from '../lighting/atmosphere/dayCurve'
+import { onPlace } from '../lighting/place'
 import { useWeather, type Weather } from '../lighting/weather/weatherState'
 import { setting, stand } from '../sutradhar/settings'
 
@@ -70,7 +71,7 @@ interface MuseumState {
   timeOfDay: TimeOfDay
   /** Live sun or a held clock time (SPECTACLE F9). */
   timeMode: TimeMode
-  /** IST clock hours of the held time (0 … 24); in live mode, the last clock reading. */
+  /** Clock hours of the held time (0 … 24); in live mode, the last clock reading. */
   dayHours: number
   /** Clear sky or monsoon (mirrors lighting/weather/weatherState.ts, which eases the rain). */
   weather: Weather
@@ -191,16 +192,16 @@ export const useMuseum = create<MuseumState>((set) => ({
   timeOfDay: 'midday',
   timeMode: 'manual',
   dayHours: 12,
-  setTimeOfDay: (timeOfDay) => set({ timeOfDay, timeMode: 'manual', dayHours: presetHours(istDay(), timeOfDay) }),
+  setTimeOfDay: (timeOfDay) => set({ timeOfDay, timeMode: 'manual', dayHours: presetHours(today(), timeOfDay) }),
   setTimeMode: (timeMode) =>
     set(() => {
       if (timeMode === 'manual') return { timeMode }
-      const dayHours = istHoursNow()
-      return { timeMode, dayHours, timeOfDay: bucketOf(istDay(), dayHours) }
+      const dayHours = hoursNow()
+      return { timeMode, dayHours, timeOfDay: bucketOf(today(), dayHours) }
     }),
   setDayHours: (h) => {
     const dayHours = ((h % 24) + 24) % 24
-    set({ timeMode: 'manual', dayHours, timeOfDay: bucketOf(istDay(), dayHours) })
+    set({ timeMode: 'manual', dayHours, timeOfDay: bucketOf(today(), dayHours) })
   },
   weather: 'clear',
   setWeather: (weather) => {
@@ -229,6 +230,13 @@ export const useMuseum = create<MuseumState>((set) => ({
   setDrawer: (drawer) => set({ drawer }),
 }))
 
+// The visitor gave their place or took it back: a named moment moves to its hour there, a clock time keeps its hour
+onPlace((_, was) => {
+  const s = useMuseum.getState()
+  if (s.timeMode === 'live') s.setTimeMode('live')
+  else if (Math.abs(s.dayHours - presetHours(today(undefined, was), s.timeOfDay, was)) < 0.01) s.setTimeOfDay(s.timeOfDay)
+  else s.setDayHours(s.dayHours)
+})
 /* What the curators set for an hour or a level of quality holds while that is the visitor's (sutradhar/settings.ts). */
 const standNow = (s: MuseumState) => stand({ hour: s.timeOfDay, quality: s.tier })
 standNow(useMuseum.getState())

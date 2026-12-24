@@ -9,10 +9,10 @@
  *             `court:mandala` cue) it assembles ring by ring, spiralling outward like a pot rising
  *             on the wheel; the Still form is simply drawn. It never takes a pointer hit, so the
  *             floor underneath still walks the visitor where they click.
- *   sundial   brass hour lines (7 … 17 IST, apparent time), the figure-8 of 12:00 IST through the
- *             year and today's path of the sun patch, computed from lighting/solar.ts for the
- *             light coming through the 10 m oculus 20 m up; inlaid in the terrazzo between the
- *             pool's curb and the podium ring (and never under F), redrawn when the date changes.
+ *   sundial   brass hour lines (the full hours of the visitor's clock), the figure-8 of its 12:00
+ *             through the year and today's path of the sun patch, computed for the visitor's
+ *             place (config/spectacleObjects/court.ts sundialLines) for the light coming through the 10 m oculus 20 m up; inlaid in the terrazzo between the
+ *             pool's curb and the podium ring (and never under F), redrawn when the date or the place changes.
  *
  * Props (models/propSchemas.ts): pattern, petals, gold and floor (the floor mandala's), sundial;
  * spinSec is kept for content compatibility and unused.
@@ -22,13 +22,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { DEG, MUSEUM } from '../config/museum'
 import { FLOOR_MANDALA, getMandalaBand, setPlanUV, type MandalaBandOptions } from '../materials/mandalaBand'
-import { istDay, sunPatch } from '../config/spectacleObjects/court'
-import { KHARAGPUR, kharagpurTime, sunPosition } from '../lighting/solar'
+import { sundialLines } from '../config/spectacleObjects/court'
+import { today } from '../lighting/atmosphere/dayCurve'
+import { onPlace } from '../lighting/place'
+import type { LatLon } from '../lighting/solar'
 import { visitorDistance } from '../interaction/proximity'
 import { perchZone } from '../navigation/perch'
 import { useCue } from '../spectacle/cues'
 import { useMuseum } from '../state/store'
 import { useSpectacle } from '../spectacle/settings'
+import { usePlace } from '../ui/usePlace'
 import type { ModelProps } from '../models/types'
 import { num, str } from '../models/types'
 import { annulusFace, mergeAll } from './shellGeometry'
@@ -175,8 +178,6 @@ const FW = MUSEUM.innerMainWall
 /** F's court face less a margin: the lines stop short of it where it stands. */
 const F_FACE = FW.r - FW.thickness / 2 - 0.25
 
-const patchAt = (date: Date) => sunPatch(date)
-
 const inDial = ([x, z]: [number, number]) => {
   const r = Math.hypot(x, z)
   if (r < DIAL.r0 || r > DIAL.r1) return false
@@ -197,7 +198,7 @@ function strips(lines: [number, number][][], width: number, y: number): THREE.Bu
       const dx = b[0] - a[0]
       const dz = b[1] - a[1]
       const len = Math.hypot(dx, dz)
-      if (len < 1e-4 || len > 0.6) continue
+      if (len < 1e-4) continue
       const nx = (-dz / len) * w
       const nz = (dx / len) * w
       const base = pos.length / 3
@@ -228,45 +229,12 @@ function dots(points: [number, number][], r: number, y: number): THREE.BufferGeo
   return mergeAll(parts)
 }
 
-function buildSundial(day: Date) {
-  const year = day.getUTCFullYear()
-  // winter solstice → summer solstice: with the equation of time removed the patch depends on the
-  // declination only, so this half year draws each hour line once, end to end
-  const days: Date[] = []
-  for (let d = -11; d <= 172; d += 3) days.push(new Date(Date.UTC(year, 0, 1 + d)))
-  // hour lines in apparent solar time: for IST hour h, the patch on every day of the year at the
-  // moment the sun's hour angle equals that of mean solar time h (equation of time removed)
-  const hourLines: [number, number][][] = []
-  for (let h = 7; h <= 17; h++) {
-    const line: [number, number][] = []
-    for (const d of days) {
-      const eq = sunPosition(kharagpurTime(d, 12), KHARAGPUR.lat, KHARAGPUR.lon).eqTimeMin
-      const p = patchAt(new Date(kharagpurTime(d, h).getTime() - eq * 60000))
-      if (p) line.push(p)
-    }
-    hourLines.push(line)
-  }
-  // 12:00 IST through the year: the figure-8 (equation of time + declination)
-  const analemma: [number, number][] = []
-  for (let d = 0; d <= 366; d += 2) {
-    const p = patchAt(kharagpurTime(new Date(Date.UTC(year, 0, 1 + d)), 12))
-    if (p) analemma.push(p)
-  }
-  // today's path, and its hour marks
-  const today: [number, number][] = []
-  for (let m = 6 * 60; m <= 18 * 60; m += 6) {
-    const p = patchAt(kharagpurTime(day, m / 60))
-    if (p) today.push(p)
-  }
-  const marks: [number, number][] = []
-  for (let h = 7; h <= 17; h++) {
-    const p = patchAt(kharagpurTime(day, h))
-    if (p) marks.push(p)
-  }
-  const noon = patchAt(kharagpurTime(day, 12))
+function buildSundial(day: Date, at: LatLon) {
+  const dial = sundialLines(day, at)
+  const noon = dial.marks.find((m) => m.h === 12)
   return {
-    lines: mergeAll([strips(hourLines, 0.014, DIAL.y), strips([analemma], 0.012, DIAL.y + 0.0004)]),
-    today: mergeAll([strips([today], 0.01, DIAL.y + 0.0008), dots(marks, 0.022, DIAL.y + 0.0012), noon ? dots([noon], 0.045, DIAL.y + 0.0014) : null]),
+    lines: mergeAll([strips(dial.hours.flatMap((l) => l.runs), 0.014, DIAL.y), strips(dial.noonYear, 0.012, DIAL.y + 0.0004)]),
+    today: mergeAll([strips(dial.today, 0.01, DIAL.y + 0.0008), dots(dial.marks.map((m) => m.at), 0.022, DIAL.y + 0.0012), noon ? dots([noon.at], 0.045, DIAL.y + 0.0014) : null]),
   }
 }
 
@@ -275,15 +243,21 @@ const brass = new THREE.MeshStandardMaterial({ name: 'sundialBrass', color: new 
 const brassToday = new THREE.MeshStandardMaterial({ name: 'sundialToday', color: new THREE.Color('#b08a48'), metalness: 0.6, roughness: 0.38, emissive: new THREE.Color('#ffcf7a'), emissiveIntensity: 0.04, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, side: THREE.DoubleSide })
 
 function Sundial() {
-  const [day, setDay] = useState(() => istDay().getTime())
+  const [day, setDay] = useState(() => today().getTime())
   useEffect(() => {
-    const t = setInterval(() => {
-      const d = istDay().getTime()
+    const look = () => {
+      const d = today().getTime()
       setDay((cur) => (cur === d ? cur : d))
-    }, 60000)
-    return () => clearInterval(t)
+    }
+    const t = setInterval(look, 60000)
+    const off = onPlace(look)
+    return () => {
+      clearInterval(t)
+      off()
+    }
   }, [])
-  const geo = useMemo(() => buildSundial(new Date(day)), [day])
+  const { lat, lon } = usePlace()
+  const geo = useMemo(() => buildSundial(new Date(day), { lat, lon }), [day, lat, lon])
   useEffect(() => () => [geo.lines, geo.today].forEach((g) => g?.dispose()), [geo])
   return (
     <group name="court-sundial">

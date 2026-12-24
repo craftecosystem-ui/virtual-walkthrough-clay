@@ -2,20 +2,31 @@
  * SOLAR POSITION — where the real sun stands over the pavilion (NOAA solar calculator
  * equations, after Meeus; good to ~0.01° for 1950–2050, refraction included).
  *
- *   sunPosition(new Date(), KHARAGPUR.lat, KHARAGPUR.lon) → { elevationDeg, azimuthDeg }
+ *   sunPosition(new Date(), place.lat, place.lon) → { elevationDeg, azimuthDeg }
  *
  * Azimuth is a compass bearing like every yaw in the app: 0 = north (−z), 90 = east (+x),
  * clockwise. The model's −z is true north. `sunDirection` turns a position into the world unit
  * vector pointing towards the sun.
+ *
+ * Clock times are the visitor's own: the device's clock with its zone and summer time. A `day` is
+ * always the UTC midnight of a calendar date.
  */
 
-export const KHARAGPUR = { lat: 22.32, lon: 87.31, tzHours: 5.5 } as const
+/** A place on the earth: degrees north, degrees east. */
+export interface LatLon {
+  lat: number
+  lon: number
+}
 
 const RAD = Math.PI / 180
 
 export interface SunPosition {
   /** Apparent elevation above the horizon, with atmospheric refraction (deg). */
   elevationDeg: number
+  /** Elevation without refraction, as almanacs reckon sunrise (deg). */
+  trueElevationDeg: number
+  /** Hour angle: 0 at solar noon, negative before it (deg, −180 … 180). */
+  hourAngleDeg: number
   /** Compass bearing: 0 = north, 90 = east (deg, 0 … 360). */
   azimuthDeg: number
   /** Solar declination (deg). */
@@ -50,7 +61,7 @@ export function sunPosition(date: Date, latDeg: number, lonDeg: number): SunPosi
   // true solar time (minutes past UTC midnight, shifted by longitude and the equation of time)
   const utcMin = date.getUTCHours() * 60 + date.getUTCMinutes() + date.getUTCSeconds() / 60 + date.getUTCMilliseconds() / 60000
   const tst = (((utcMin + eqTime + 4 * lonDeg) % 1440) + 1440) % 1440
-  const ha = tst / 4 < 0 ? tst / 4 + 180 : tst / 4 - 180
+  const ha = tst / 4 - 180
 
   const lat = latDeg * RAD
   const cosZen = Math.min(1, Math.max(-1, Math.sin(lat) * Math.sin(decl * RAD) + Math.cos(lat) * Math.cos(decl * RAD) * Math.cos(ha * RAD)))
@@ -67,15 +78,9 @@ export function sunPosition(date: Date, latDeg: number, lonDeg: number): SunPosi
     refr /= 3600
   }
 
-  const sinZen = Math.sin(zen * RAD)
-  let az: number
-  if (sinZen < 1e-9) az = 180
-  else {
-    const cosAz = Math.min(1, Math.max(-1, (Math.sin(lat) * cosZen - Math.sin(decl * RAD)) / (Math.cos(lat) * sinZen)))
-    const a = Math.acos(cosAz) / RAD
-    az = ha > 0 ? (a + 180) % 360 : (540 - a) % 360
-  }
-  return { elevationDeg: elev + refr, azimuthDeg: az, declinationDeg: decl, eqTimeMin: eqTime }
+  // from the hour angle, so that it holds overhead and at the poles too
+  const az = (Math.atan2(Math.sin(ha * RAD), Math.cos(ha * RAD) * Math.sin(lat) - Math.tan(decl * RAD) * Math.cos(lat)) / RAD + 540) % 360
+  return { elevationDeg: elev + refr, trueElevationDeg: elev, hourAngleDeg: ha, azimuthDeg: az, declinationDeg: decl, eqTimeMin: eqTime }
 }
 
 /** World unit vector [x, y, z] towards the sun (north = −z, east = +x, up = +y). */
@@ -85,8 +90,26 @@ export function sunDirection(p: Pick<SunPosition, 'elevationDeg' | 'azimuthDeg'>
   return [Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)]
 }
 
-/** Clock time at Kharagpur (IST) on the date of `day` → a Date (for the day dial and hour lines). */
-export function kharagpurTime(day: Date, hours: number): Date {
-  const utc = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) + (hours - KHARAGPUR.tzHours) * 3600000
-  return new Date(utc)
+const HOUR = 3600000
+
+/** The calendar date on the visitor's clock. */
+export function clockDay(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+}
+
+/** What the visitor's clock shows at `at`, in hours from the midnight that begins `day` (below 0 or past 24 on its neighbours). */
+export function clockHours(at: Date, day: Date = clockDay(at)): number {
+  return (Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds()) - day.getTime()) / HOUR
+}
+
+/**
+ * The moment the visitor's clock shows `hours` on `day`. When summer time ends an hour comes twice:
+ * then it is the one nearer to `now`.
+ */
+export function clockTime(day: Date, hours: number, now: number = Date.now()): Date {
+  const wall = Math.round(day.getTime() + hours * HOUR)
+  const first = new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 0, 0, 0, Math.round(hours * HOUR))
+  const second = new Date(wall + new Date(first.getTime() + 3 * HOUR).getTimezoneOffset() * 60000)
+  const twice = second > first && second.getTime() - second.getTimezoneOffset() * 60000 === wall
+  return twice && Math.abs(second.getTime() - now) < Math.abs(first.getTime() - now) ? second : first
 }

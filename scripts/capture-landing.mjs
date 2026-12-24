@@ -44,6 +44,8 @@ const browser = await puppeteer.launch({
   protocolTimeout: 900_000,
 })
 const page = await browser.newPage()
+// the sun follows the zone of the clock: the same one on every machine
+await page.emulateTimezone('Asia/Kolkata')
 page.on('pageerror', (e) => console.warn('  [page error]', String(e).slice(0, 160)))
 await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 })
 // English UI, full motion, an empty passport.

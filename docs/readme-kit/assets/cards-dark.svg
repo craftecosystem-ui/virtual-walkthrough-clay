@@ -36,7 +36,7 @@
 <g transform="translate(847.3 42) scale(1)" fill="none" stroke="#D6B6FB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></g>
 <text x="1170" y="52" class="m" fill="#9E98B2" font-size="11" font-weight="600" letter-spacing="1.2" text-anchor="end">LIGHT</text>
 <text x="835.3" y="116" class="d" fill="#F2F0F9" font-size="20" font-weight="700" letter-spacing="-.3">Sun through the oculus</text>
-<text x="835.3" y="146" class="s" fill="#9E98B2" font-size="15">Five times of day, a sun dial on</text><text x="835.3" y="169" class="s" fill="#9E98B2" font-size="15">Kharagpur time, monsoon rain, diyas at</text><text x="835.3" y="192" class="s" fill="#9E98B2" font-size="15">dusk and four quality tiers.</text>
+<text x="835.3" y="146" class="s" fill="#9E98B2" font-size="15">Five times of day, a sun dial on</text><text x="835.3" y="169" class="s" fill="#9E98B2" font-size="15">your own time, monsoon rain, diyas at</text><text x="835.3" y="192" class="s" fill="#9E98B2" font-size="15">dusk and four quality tiers.</text>
 </g>
 <g class="rise r3">
 <rect x="6" y="240" width="382.7" height="214" rx="18" fill="#1A1725" stroke="#342E47"/>

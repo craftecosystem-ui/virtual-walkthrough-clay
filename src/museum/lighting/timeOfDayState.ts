@@ -9,7 +9,9 @@
  */
 import { LIGHTING } from '../config/lighting'
 import type { TimeOfDay } from '../state/store'
-import { dayCurve, istDay, presetHours, sunAt, type DayCurveValues } from './atmosphere/dayCurve'
+import { dayCurve, presetHours, sunAt, today, type DayCurveValues } from './atmosphere/dayCurve'
+import { getPlace } from './place'
+import type { LatLon } from './solar'
 
 export const ambience = {
   night: 0,
@@ -24,27 +26,34 @@ export type AmbienceKey = keyof typeof ambience
 export const sunState: {
   hours: number
   day: Date
+  /** Where it is seen from (glides too when the visitor gives their place). */
+  place: LatLon
   elevationDeg: number
   azimuthDeg: number
+  rising: boolean
   curve: DayCurveValues
   /** True while the rendered clock is still gliding toward the store's. */
   moving: boolean
 } = {
   hours: 12,
-  day: istDay(),
+  day: today(),
+  place: getPlace(),
   elevationDeg: 58,
   azimuthDeg: 180,
+  rising: false,
   curve: dayCurve(58, 180),
   moving: false,
 }
 
 /** Recompute the sun and its curve for the rendered clock. */
-export function setSunHours(hours: number, day: Date = sunState.day) {
+export function setSunHours(hours: number, day: Date = sunState.day, place: LatLon = getPlace()) {
   sunState.hours = hours
   sunState.day = day
-  const s = sunAt(day, hours)
+  sunState.place = place
+  const s = sunAt(day, hours, place)
   sunState.elevationDeg = s.elevationDeg
   sunState.azimuthDeg = s.azimuthDeg
+  sunState.rising = s.rising
   sunState.curve = dayCurve(s.elevationDeg, s.azimuthDeg)
 }
 
@@ -54,14 +63,14 @@ export function ambienceTarget(t: TimeOfDay) {
 
 /** Snap (no easing) — used at mount so the first frame is already right. */
 export function snapAmbience(hours: number) {
-  setSunHours(hours, istDay())
+  setSunHours(hours, today())
   const c = sunState.curve
   Object.assign(ambience, { night: c.night, twilight: c.twilight, exposure: c.exposure, daylight: c.daylight })
 }
 
 /** Sun (sky) and directional-light (sun or moon) directions for a named moment today. */
 export function lightAngles(t: TimeOfDay) {
-  const s = sunAt(istDay(), presetHours(istDay(), t))
+  const s = sunAt(today(), presetHours(today(), t))
   const c = dayCurve(s.elevationDeg, s.azimuthDeg)
   return { skyEl: s.elevationDeg, skyAz: s.azimuthDeg, lightEl: c.lightElevationDeg, lightAz: c.lightAzimuthDeg }
 }

@@ -313,7 +313,7 @@ breaking the scene. Frame styles in `config/frames.ts`: `frameless`, `textile-pa
 
 | Feature | Where | How it works |
 |---|---|---|
-| Time of day | HUD, **T**, *Light and weather* | Morning, Midday, Golden hour, Dusk, Night (`config/lighting.ts`). The circle of daylight from the oculus moves across the court and the lotus opens with the sun. The sun dial can follow Kharagpur time. |
+| Time of day | HUD, **T**, *Light and weather* | Morning, Midday, Golden hour, Dusk, Night (`config/lighting.ts`). The circle of daylight from the oculus moves across the court and the lotus opens with the sun. The sun, the dial and the hour lines in the court's floor follow the visitor's own clock and place (`lighting/place.ts`): guessed from the time zone, or, after *Use my location*, the device's position rounded to 0.1°, kept on the device, sent nowhere, forgotten with one press. `scripts/sun-places.mjs` takes pictures of five places. |
 | Weather | *Light and weather* | monsoon rain (`lighting/weather`) |
 | Diyas | `config/diyas.ts`, `lighting/diyas` | oil lamps lit at dusk |
 | Track light | `LIGHTING.track` | 3000 K, partly adapted towards neutral, as the drawings' "warm white to neutral" asks |

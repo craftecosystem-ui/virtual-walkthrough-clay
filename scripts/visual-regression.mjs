@@ -106,6 +106,8 @@ let failed = 0
 const results = []
 try {
   const page = await browser.newPage()
+  // the sun follows the zone of the clock: the same one on every machine
+  await page.emulateTimezone('Asia/Kolkata')
   page.setDefaultTimeout(TIMEOUT)
   // next dev: block the HMR socket so edits elsewhere cannot hot-reload the page mid-run
   const cdp = await page.createCDPSession()
