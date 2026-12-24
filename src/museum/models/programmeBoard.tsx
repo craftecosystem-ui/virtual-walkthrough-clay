@@ -111,7 +111,7 @@ async function slateTexture(kicker: string, title: string, lines: string[], lang
 export function ProgrammeBoard({ config }: ModelProps) {
   const m = useModelMaterials()
   const lang = useLang()
-  const title = str(config, 'title', 'Agni Theatre')
+  const title = str(config, 'title', '') || translate(lang, 'zone.theatre')
   const filmsRaw = config.placeholder ? '' : str(config, 'films', '')
   const films = useMemo(
     () =>

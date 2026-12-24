@@ -15,6 +15,7 @@
  *   the shared engine (spatial or surround), after which `soundOn` governs loudness.
  * - Optional light spill: ONE RectAreaLight whose colour follows the picture.
  */
+import { getLang, loc, tr, useLang } from '../i18n'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -235,7 +236,7 @@ function applyPortraitCrop(tex: THREE.Texture, srcAspect: number, crop = 9 / 16)
 
 /** "Meet the maker" card shown on portrait screens until the film has a frame. */
 function portraitCard(title: string): THREE.Texture {
-  const key = `portrait|${title}`
+  const key = `portrait|${getLang()}|${title}`
   let t = cards.get(key)
   if (t) return t
   const c = document.createElement('canvas')
@@ -254,13 +255,13 @@ function portraitCard(title: string): THREE.Texture {
     g.textAlign = 'center'
     g.fillStyle = 'rgba(233, 223, 204, 0.62)'
     g.font = '500 20px Inter, system-ui, sans-serif'
-    g.fillText('M E E T   T H E   M A K E R', 270, 430)
+    g.fillText(spread(tr('maker.meet')), 270, 430)
     g.fillStyle = '#e9dfcc'
     g.font = "500 44px 'Cormorant Garamond', Georgia, serif"
     g.fillText(shortTitle(title), 270, 500, 420)
     g.fillStyle = 'rgba(233, 223, 204, 0.5)'
     g.font = '400 18px Inter, system-ui, sans-serif'
-    g.fillText('Portrait film', 270, 560)
+    g.fillText(tr('film.portrait'), 270, 560)
   }
   t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
@@ -268,10 +269,14 @@ function portraitCard(title: string): THREE.Texture {
   return t
 }
 
+/** Capitals set wide, as these cards have them in English; other scripts stay joined. */
+const spread = (s: string) => (getLang() === 'en' ? [...s.toUpperCase()].join(' ') : s)
+
 const shortTitle = (title: string) => title.replace(/^Meet the Maker\s*[—-]\s*/i, '')
 
 function unavailableCard(title: string): THREE.Texture {
-  let t = cards.get(title)
+  const key = `none|${getLang()}|${title}`
+  let t = cards.get(key)
   if (t) return t
   const c = document.createElement('canvas')
   c.width = 1280
@@ -292,11 +297,11 @@ function unavailableCard(title: string): THREE.Texture {
     g.fillText(title, 640, 340, 1000)
     g.fillStyle = 'rgba(233, 223, 204, 0.62)'
     g.font = "400 24px Inter, system-ui, sans-serif"
-    g.fillText('F I L M   U N A V A I L A B L E', 640, 410)
+    g.fillText(spread(tr('film.unavailable')), 640, 410)
   }
   t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  cards.set(title, t)
+  cards.set(key, t)
   return t
 }
 
@@ -509,12 +514,13 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
 
   /* ---------------- material / texture selection ---------------- */
   const showVideo = m.hasFrame && m.status !== 'failed' && !!m.texture
+  const title = loc(cfg, 'title', useLang()) ?? cfg.title
   const portrait = cfg.kind === 'portrait'
   const fallback = portrait
-    ? portraitCard(cfg.title)
-    : (poster?.texture ?? (posterDone && (m.status === 'failed' || !cfg.poster) ? unavailableCard(cfg.title) : null))
+    ? portraitCard(title)
+    : (poster?.texture ?? (posterDone && (m.status === 'failed' || !cfg.poster) ? unavailableCard(title) : null))
   const failedNoPoster = m.status === 'failed' && !poster && !portrait
-  const map = failedNoPoster ? unavailableCard(cfg.title) : showVideo ? m.texture : fallback
+  const map = failedNoPoster ? unavailableCard(title) : showVideo ? m.texture : fallback
 
   const screenMat = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide }), [])
   useEffect(() => {
@@ -672,6 +678,7 @@ const standMat = new THREE.MeshStandardMaterial({ color: '#1b1a19', roughness: 0
 
 /** Free-standing stand for a portrait screen: slim post, weighted base and a caption plate. */
 function PortraitStand({ w, h, centerHeight, title }: { w: number; h: number; centerHeight: number; title: string }) {
+  const lang = useLang()
   const caption = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 512
@@ -682,7 +689,7 @@ function PortraitStand({ w, h, centerHeight, title }: { w: number; h: number; ce
       g.fillRect(0, 0, 512, 128)
       g.fillStyle = '#8a5a3b'
       g.font = '600 18px Inter, system-ui, sans-serif'
-      g.fillText('M E E T   T H E   M A K E R', 24, 42)
+      g.fillText(spread(tr('maker.meet')), 24, 42)
       g.fillStyle = '#2b2621'
       g.font = "500 40px 'Cormorant Garamond', Georgia, serif"
       g.fillText(shortTitle(title), 24, 94, 470)
@@ -691,7 +698,7 @@ function PortraitStand({ w, h, centerHeight, title }: { w: number; h: number; ce
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 4
     return t
-  }, [title])
+  }, [title, lang]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => caption.dispose(), [caption])
   const postH = centerHeight - h / 2 + 0.05
   const capY = -h / 2 - 0.11

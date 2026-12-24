@@ -11,6 +11,7 @@
  */
 
 import * as THREE from 'three'
+import { loc, numberIn, translate, type Lang } from '../i18n/core'
 import { EXHIBITION_TITLE, type InfographicConfig } from '../config/infographics'
 import { mulberry32 } from './noise'
 
@@ -237,7 +238,7 @@ export async function createFacadeLetteringTexture(text: string, widthM: number,
 /* 2. Craft infographic panels (opaque print)                           */
 /* ------------------------------------------------------------------ */
 
-export async function createInfographicTexture(cfg: InfographicConfig, widthM: number, heightM: number): Promise<THREE.CanvasTexture> {
+export async function createInfographicTexture(cfg: InfographicConfig, widthM: number, heightM: number, lang: Lang): Promise<THREE.CanvasTexture> {
   await ensureWallFonts()
   const { ctx, m } = surface(widthM, heightM, 1000)
 
@@ -259,20 +260,20 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   // Header: number + series line
   ctx.fillStyle = ACCENT
   setFont(ctx, 500, m(0.085 * u), SERIF)
-  const num = cfg.kicker
+  const num = loc(cfg, 'kicker', lang) ?? cfg.kicker
   y += 0.07 * u
   ctx.fillText(num, m(pad), m(y))
   const numW = ctx.measureText(num).width
   ctx.fillRect(m(pad) + numW + m(0.03 * u), m(y - 0.026 * u), m(0.1 * u), Math.max(1, m(0.0018)))
   ctx.fillStyle = 'rgba(46, 42, 38, 0.55)'
   setFont(ctx, 500, m(0.019 * u), SANS, 0.24)
-  ctx.fillText('THE CRAFT', m(pad) + numW + m(0.16 * u), m(y - 0.02 * u))
+  ctx.fillText(translate(lang, 'panel.craft'), m(pad) + numW + m(0.16 * u), m(y - 0.02 * u))
 
   // Title
   y += 0.15 * u
   ctx.fillStyle = INK
   setFont(ctx, 500, m(0.115 * u), SERIF, -0.005)
-  const titleLines = wrap(ctx, cfg.title, m(innerW))
+  const titleLines = wrap(ctx, loc(cfg, 'title', lang) ?? cfg.title, m(innerW))
   for (const l of titleLines) {
     ctx.fillText(l, m(pad), m(y))
     y += 0.12 * u
@@ -283,7 +284,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   const illTop = y + 0.07 * u
   const illH = 0.7 * u
   ctx.save()
-  drawIllustration(ctx, cfg, { x: m(pad), y: m(illTop), w: m(innerW), h: m(illH) }, m(0.0032 * u), m(u))
+  drawIllustration(ctx, cfg, { x: m(pad), y: m(illTop), w: m(innerW), h: m(illH) }, m(0.0032 * u), m(u), lang)
   ctx.restore()
 
   // Thin rule before body
@@ -296,7 +297,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   ctx.fillStyle = INK
   const bodySize = 0.034 * u
   setFont(ctx, 400, m(bodySize), SANS)
-  const bodyLines = wrap(ctx, cfg.body, Math.min(m(innerW), measureWidthForChars(ctx, 52)))
+  const bodyLines = wrap(ctx, loc(cfg, 'body', lang) ?? cfg.body, Math.min(m(innerW), measureWidthForChars(ctx, 52)))
   const bodyLH = bodySize * 1.6
   const maxY = heightM - pad
   for (const l of bodyLines) {
@@ -331,19 +332,19 @@ interface Box {
 }
 
 /** Line illustrations. `lw` = base stroke width px, `U` = px per layout-metre. */
-function drawIllustration(ctx: CanvasRenderingContext2D, cfg: InfographicConfig, b: Box, lw: number, U: number) {
+function drawIllustration(ctx: CanvasRenderingContext2D, cfg: InfographicConfig, b: Box, lw: number, U: number, lang: Lang) {
   ctx.strokeStyle = INK
   ctx.fillStyle = INK
   ctx.lineWidth = lw
   switch (cfg.icon) {
     case 'map':
-      return drawMap(ctx, b, lw, U)
+      return drawMap(ctx, b, lw, U, lang)
     case 'dye':
-      return drawDyes(ctx, b, lw, U)
+      return drawDyes(ctx, b, lw, U, lang)
     case 'block':
-      return drawBlock(ctx, b, lw, U)
+      return drawBlock(ctx, b, lw, U, lang)
     case 'process':
-      return drawProcess(ctx, b, lw, U, cfg.steps ?? ['Prepare', 'Form', 'Dry', 'Fire', 'Finish'])
+      return drawProcess(ctx, b, lw, U, loc(cfg, 'steps', lang) ?? ([1, 2, 3, 4, 5] as const).map((n) => translate(lang, `panel.step.${n}`)), lang)
   }
 }
 
@@ -369,7 +370,7 @@ function closedCurve(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
   ctx.closePath()
 }
 
-function drawMap(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number) {
+function drawMap(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, lang: Lang) {
   // Abstract region outline with nested contours — explicitly not a real map.
   const cx = b.x + b.w * 0.5
   const cy = b.y + b.h * 0.52
@@ -451,16 +452,16 @@ function drawMap(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number) {
   ctx.fill()
   setFont(ctx, 500, 0.022 * U, SANS, 0.1)
   ctx.textAlign = 'center'
-  ctx.fillText('N', nx, ny + 0.105 * U)
+  ctx.fillText(translate(lang, 'wall.north'), nx, ny + 0.105 * U)
   ctx.textAlign = 'left'
   ctx.restore()
 }
 
-function drawDyes(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number) {
+function drawDyes(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, lang: Lang) {
   const dyes = [
-    { name: 'Indigo', color: '#2f3d66' },
-    { name: 'Madder', color: '#9a3d2c' },
-    { name: 'Ochre', color: '#c28f36' },
+    { name: translate(lang, 'panel.dye.indigo'), color: '#2f3d66' },
+    { name: translate(lang, 'panel.dye.madder'), color: '#9a3d2c' },
+    { name: translate(lang, 'panel.dye.ochre'), color: '#c28f36' },
   ]
   const slot = b.w / dyes.length
   const bowlW = Math.min(slot * 0.62, 0.3 * U)
@@ -516,7 +517,7 @@ function drawDyes(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number) 
   })
 }
 
-function drawBlock(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number) {
+function drawBlock(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, lang: Lang) {
   // Isometric carved block (face down) with a turned handle, beside its printed repeat.
   const S = Math.min(b.w * 0.2, b.h * 0.34) // half-diagonal of the top face
   const cx = b.x + Math.max(b.w * 0.27, S * 0.9 + b.w * 0.02)
@@ -614,7 +615,7 @@ function drawBlock(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number)
     }
   ctx.fillStyle = 'rgba(46, 42, 38, 0.55)'
   setFont(ctx, 500, 0.019 * U, SANS, 0.2)
-  ctx.fillText('IMPRESSION', gx0 - cell * 0.35, gy0 + cell * 3.45)
+  ctx.fillText(translate(lang, 'panel.impression'), gx0 - cell * 0.35, gy0 + cell * 3.45)
   ctx.restore()
   // arrow block → print
   ctx.save()
@@ -653,7 +654,7 @@ function motif(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   }
 }
 
-function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, steps: string[]) {
+function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, steps: string[], lang: Lang) {
   const n = steps.length
   const vertical = b.w / n < 0.17 * U
   const r = Math.min(0.058 * U, (vertical ? b.h / n : b.w / n) * 0.24)
@@ -702,7 +703,7 @@ function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: numbe
     ctx.fillStyle = i === n - 1 ? PAPER : INK
     setFont(ctx, 500, r * 1.05, SERIF)
     ctx.textAlign = 'center'
-    ctx.fillText(String(i + 1), x, y + r * 0.36)
+    ctx.fillText(numberIn(lang, i + 1), x, y + r * 0.36)
     ctx.fillStyle = INK
     setFont(ctx, 500, 0.022 * U, SANS, 0.14)
     if (vertical) {

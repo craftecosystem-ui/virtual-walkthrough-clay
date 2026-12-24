@@ -19,6 +19,7 @@ import { TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials } from '../materials/materials'
+import { loc, translate, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
@@ -52,19 +53,20 @@ function DisplayTable() {
 
 /** Small printed label: on the table top, or on the podium's front face. */
 function ExhibitLabel({ exhibit, onPodium }: { exhibit: ExhibitConfig; onPodium: boolean }) {
+  const lang = useLang()
   const w = onPodium ? 0.22 : 0.16
   const h = onPodium ? 0.09 : 0.07
   const tex = useAsyncTexture(
     () =>
       createLabelTexture(
         [
-          { text: exhibit.title, style: 'title' },
-          { text: 'Click to inspect in 3D', style: 'meta' },
+          { text: loc(exhibit, 'title', lang) ?? '', style: 'title' },
+          { text: translate(lang, 'exhibit.open'), style: 'meta' },
         ],
         w,
         h,
       ),
-    [exhibit.title, w, h],
+    [exhibit, lang, w, h],
   )
   if (!tex) return null
   const pos: Vec3 = onPodium ? [0, PODIUM.height - 0.16, PODIUM.size / 2 + 0.002] : [0.28, T.height + 0.003, T.depth / 2 - 0.07]

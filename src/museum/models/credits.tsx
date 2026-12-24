@@ -25,7 +25,7 @@ import { kelvinToHex } from '../config/lighting'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMuseum } from '../state/store'
 import { isWebGPU } from '../utils/renderer'
-import { translate, useLang, type DictKey } from '../i18n'
+import { translate, useLang, type DictKey, type Lang } from '../i18n'
 import { registerSpot } from '../lighting/SpotPool'
 import { segmentBlocked } from '../navigation/collision'
 import { ensureWallFonts } from '../materials/wallGraphics'
@@ -46,7 +46,8 @@ function LimestoneCredits({ config }: ModelProps) {
   const w = num(config, 'width', 2.3)
   const h = num(config, 'panelHeight', 1.5)
   const cy = num(config, 'center', 1.75)
-  const kicker = str(config, 'kicker', 'Presented by')
+  const lang = useLang()
+  const kicker = str(config, 'kicker', '') || translate(lang, 'partners.presented')
   const logo = str(config, 'logo', '/brand/dc-handicrafts.png')
   const tex = useAsyncTexture(() => creditsTexture(kicker, logo, w, h), [kicker, logo, w, h])
   const parts = useBuilt(geoKey('credits-panel', config), () => {
@@ -203,7 +204,7 @@ function partnersLayout() {
   return { items: out, dividerY: out[0].top + out[0].height + gapBetween / 2 }
 }
 
-async function partnersGround(lang: 'en' | 'hi' | 'bn'): Promise<THREE.CanvasTexture> {
+async function partnersGround(lang: Lang): Promise<THREE.CanvasTexture> {
   await ensureWallFonts()
   const s = 1400
   const cv = document.createElement('canvas')

@@ -2,6 +2,7 @@
  * Artwork texture loading with graceful failure. A missing or broken image never
  * breaks rendering: it resolves to an intentional "image unavailable" card.
  */
+import { tr } from '../i18n'
 import * as THREE from 'three'
 import { useMuseum } from '../state/store'
 
@@ -42,7 +43,7 @@ function unavailableTexture(aspect: number): THREE.Texture {
   g.fillStyle = '#8a7f71'
   g.textAlign = 'center'
   g.font = '500 22px Inter, system-ui, sans-serif'
-  g.fillText('IMAGE UNAVAILABLE', w / 2, h / 2 + 8)
+  g.fillText(tr('image.unavailable'), w / 2, h / 2 + 8)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   return t

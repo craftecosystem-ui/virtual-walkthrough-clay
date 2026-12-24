@@ -22,19 +22,15 @@
  * on one composed frame.
  */
 import * as THREE from 'three'
+import { translate, type Lang } from '../../i18n/core'
 
 export const KILN_FILM_CHAPTERS = 5
 
 /** The wall oxblood (materials.ts 'oxbloodLacquer'), sRGB: the fired pot's deepest shade. */
 const OXBLOOD = new THREE.Color('#6d211c')
 
-/** Chapter names and the film's title, per language (the slate in the lobby lists them too). */
-export const KILN_FILM_TEXT: Record<string, { title: string; chapters: string[] }> = {
-  en: { title: 'The Kiln Film', chapters: ['Earth', 'Water', 'Hand', 'Fire', 'Ash'] },
-  hi: { title: 'आँवे की फ़िल्म', chapters: ['मिट्टी', 'पानी', 'हाथ', 'आग', 'राख'] },
-  bn: { title: 'ভাটির ছবি', chapters: ['মাটি', 'জল', 'হাত', 'আগুন', 'ছাই'] },
-}
-export const kilnFilmText = (lang: string) => KILN_FILM_TEXT[lang] ?? KILN_FILM_TEXT.en
+/** Chapter names and the film's title (the slate in the lobby lists them too). */
+export const kilnFilmText = (lang: Lang) => ({ title: translate(lang, 'film.title'), chapters: (['film.earth', 'film.water', 'film.hand', 'film.fire', 'film.ash'] as const).map((k) => translate(lang, k)) })
 
 /**
  * The screen's light per chapter (linear-ish RGB, ~0 … 1), for what the picture spills onto the
@@ -75,7 +71,7 @@ const NUMERALS = ['I', 'II', 'III', 'IV', 'V']
  * card (a numeral, the name in a large serif, a hairline), the last row the poster's title and
  * the chapter list. White on transparent with a soft shadow, laid out for the screen's aspect.
  */
-export function kilnFilmTitles(lang: string, aspect: number, fontsReady?: Promise<void>): THREE.CanvasTexture {
+export function kilnFilmTitles(lang: Lang, aspect: number, fontsReady?: Promise<void>): THREE.CanvasTexture {
   const W = 1536
   const rowH = Math.round(W / Math.max(1, aspect))
   const cv = document.createElement('canvas')
@@ -115,7 +111,7 @@ export function kilnFilmTitles(lang: string, aspect: number, fontsReady?: Promis
         ctx.fillRect(cx - rowH * 0.22, y0 + rowH * 0.67, rowH * 0.44, Math.max(2, rowH * 0.006))
       } else {
         ctx.font = `600 ${Math.round(rowH * 0.06)}px ${sans}`
-        ctx.fillText(spaced(lang === 'en' ? 'NOW SHOWING' : '', rowH * 0.03), cx, y0 + rowH * 0.25)
+        ctx.fillText(spaced(translate(lang, 'film.now'), lang === 'en' ? rowH * 0.03 : 0), cx, y0 + rowH * 0.25)
         spaced('', 0)
         ctx.font = `500 ${Math.round(rowH * 0.17)}px ${serif}`
         ctx.fillText(txt.title, cx, y0 + rowH * 0.44)

@@ -14,7 +14,8 @@ import { worksOnPodium } from '../config/accents'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { EXHIBITION_TITLE } from '../config/infographics'
+import { useLang } from '../i18n'
+import { exhibitionText } from '../i18n/content'
 import { LIGHTING } from '../config/lighting'
 import { PODIUM, PODIUM_HOODS, PODIUM_SLOTS, WALLS, type WallBox } from '../config/layout'
 import { KEY, MUSEUM, type Vec3 } from '../config/museum'
@@ -358,7 +359,8 @@ function PortalSurround() {
 function FacadeLettering() {
   const w = KEY.annexOuterHalf * 2 - 0.4
   const h = 1.1
-  const title = EXHIBITION_TITLE.title
+  const lang = useLang()
+  const title = exhibitionText('title', lang)
   const tex = useAsyncTexture(() => createFacadeLetteringTexture(title, w, h, { capM: 0.45, inlay: true }), [title])
   const mat = useMemo(
     () =>

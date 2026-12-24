@@ -10,6 +10,7 @@
 import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
 import { drawMotif, hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { translate, type Lang } from '../i18n/core'
 import { ensureWallFonts } from '../materials/wallGraphics'
 
 const cache = new Map<string, THREE.Texture>()
@@ -225,7 +226,7 @@ function spacing(ctx: CanvasRenderingContext2D, em: number, px: number) {
 }
 
 /** Framed Resources board (0.9 × 1.25 m by default), dark-on-plaster lettering. */
-export async function resourceBoardTexture(items: { label: string; note?: string }[], w = 0.9, h = 1.25): Promise<THREE.CanvasTexture> {
+export async function resourceBoardTexture(items: { label: string; note?: string }[], lang: Lang, w = 0.9, h = 1.25): Promise<THREE.CanvasTexture> {
   await ensureWallFonts()
   const s = 900 / w
   const { cv, ctx } = canvas(Math.round(w * s), Math.round(h * s))
@@ -238,11 +239,11 @@ export async function resourceBoardTexture(items: { label: string; note?: string
   ctx.fillStyle = '#8a4a33'
   ctx.font = `500 ${m(0.024)}px ${SANS}`
   spacing(ctx, 0.3, m(0.024))
-  ctx.fillText('READING ROOM', L, m(0.14))
+  ctx.fillText(translate(lang, 'board.kicker'), L, m(0.14))
   ctx.fillStyle = '#2e2a26'
   ctx.font = `400 ${m(0.1)}px ${SERIF}`
   spacing(ctx, 0, m(0.1))
-  ctx.fillText('Resources', L - m(0.004), m(0.25))
+  ctx.fillText(translate(lang, 'board.title'), L - m(0.004), m(0.25))
   ctx.fillStyle = '#8a4a33'
   ctx.fillRect(L, m(0.29), m(0.12), Math.max(2, m(0.003)))
   let y = m(0.4)
@@ -271,7 +272,7 @@ export async function resourceBoardTexture(items: { label: string; note?: string
   }
   ctx.fillStyle = 'rgba(46,42,38,0.55)'
   ctx.font = `400 ${m(0.022)}px ${SANS}`
-  ctx.fillText('Select this board to open the links', L, H - m(0.08))
+  ctx.fillText(translate(lang, 'board.select'), L, H - m(0.08))
   const t = finish(cv)
   return t
 }

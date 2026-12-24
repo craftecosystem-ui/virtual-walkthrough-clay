@@ -25,7 +25,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { SURFACES, type SurfaceId } from '../config/layout'
 import { DEG, MUSEUM } from '../config/museum'
-import { useLang } from '../i18n'
+import { translate, useLang, type Lang } from '../i18n'
 import { ambience } from '../lighting/timeOfDayState'
 import { DEFAULT_STRATA, genStrata, parseStrata } from '../materials/decorTextures'
 import { texCanvas } from '../materials/mandalaBand'
@@ -45,12 +45,6 @@ const DEPTH = 0.02
 const PROUD = 0.004
 /** The displaced panel's stand-off at full relief (the sand's scour stays in front of the plaster). */
 const STANDOFF = 0.026
-
-const LABEL: Record<'en' | 'hi' | 'bn', [string, string]> = {
-  en: ['Earth section', 'A typical river-plain section, not a survey.'],
-  hi: ['मिट्टी की परतें', 'नदी के मैदान की एक सामान्य परत-रचना, किसी सर्वेक्षण का माप नहीं।'],
-  bn: ['মাটির স্তর', 'নদী-সমভূমির একটি সাধারণ স্তরবিন্যাস, কোনো জরিপের মাপ নয়।'],
-}
 
 type StrataU = { uDigY: { value: number }; uDig: { value: number }; uParallax: { value: number } }
 
@@ -160,14 +154,15 @@ ${
 }
 
 /** The plate: two lines of text on buff clay, drawn once per language. */
-function labelTexture(lang: 'en' | 'hi' | 'bn'): THREE.CanvasTexture {
+function labelTexture(lang: Lang): THREE.CanvasTexture {
   const [c, ctx] = texCanvas(1024, 256)
   ctx.fillStyle = '#e9dcc6'
   ctx.fillRect(0, 0, 1024, 256)
   ctx.strokeStyle = '#7a2e24'
   ctx.lineWidth = 6
   ctx.strokeRect(10, 10, 1004, 236)
-  const [title, sub] = LABEL[lang]
+  const title = translate(lang, 'strata.title')
+  const sub = translate(lang, 'strata.note')
   ctx.fillStyle = '#3b241b'
   ctx.textBaseline = 'middle'
   ctx.font = '600 64px "Noto Serif", "Noto Sans Devanagari", "Noto Sans Bengali", Georgia, serif'
