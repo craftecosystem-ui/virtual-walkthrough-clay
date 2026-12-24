@@ -236,7 +236,7 @@ export function TheatreHouse({ config }: ModelProps) {
   useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
 
   const lang = useLang()
-  const titles = useMemo(() => kilnFilmTitles(lang, rtW / rtH, ensureWallFonts()), [lang, rtW, rtH])
+  const titles = useMemo(() => kilnFilmTitles(lang, rtW / rtH, ensureWallFonts(lang)), [lang, rtW, rtH])
   useEffect(() => () => titles.dispose(), [titles])
   const film = useMemo(() => {
     const mat = kilnFilmMaterial(octaves, rtW / rtH)

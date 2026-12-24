@@ -26,6 +26,7 @@ import * as THREE from 'three'
 import { SURFACES, type SurfaceId } from '../config/layout'
 import { DEG, MUSEUM } from '../config/museum'
 import { translate, useLang, type Lang } from '../i18n'
+import { brush, cutIn, middled, paint, readIn } from '../i18n/paint'
 import { ambience } from '../lighting/timeOfDayState'
 import { DEFAULT_STRATA, genStrata, parseStrata } from '../materials/decorTextures'
 import { texCanvas } from '../materials/mandalaBand'
@@ -156,23 +157,23 @@ ${
 /** The plate: two lines of text on buff clay, drawn once per language. */
 function labelTexture(lang: Lang): THREE.CanvasTexture {
   const [c, ctx] = texCanvas(1024, 256)
-  ctx.fillStyle = '#e9dcc6'
-  ctx.fillRect(0, 0, 1024, 256)
-  ctx.strokeStyle = '#7a2e24'
-  ctx.lineWidth = 6
-  ctx.strokeRect(10, 10, 1004, 236)
-  const title = translate(lang, 'strata.title')
-  const sub = translate(lang, 'strata.note')
-  ctx.fillStyle = '#3b241b'
-  ctx.textBaseline = 'middle'
-  ctx.font = '600 64px "Noto Serif", "Noto Sans Devanagari", "Noto Sans Bengali", Georgia, serif'
-  ctx.fillText(title, 48, 92)
-  ctx.font = '400 40px "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", system-ui, sans-serif'
-  ctx.fillStyle = '#5a3a2c'
-  let s = sub
-  while (ctx.measureText(s).width > 930 && s.length > 4) s = s.slice(0, -2)
-  ctx.fillText(s === sub ? sub : `${s}…`, 48, 182)
   const t = new THREE.CanvasTexture(c)
+  paint(lang, () => {
+    ctx.fillStyle = '#e9dcc6'
+    ctx.fillRect(0, 0, 1024, 256)
+    ctx.strokeStyle = '#7a2e24'
+    ctx.lineWidth = 6
+    ctx.strokeRect(10, 10, 1004, 236)
+    const title = translate(lang, 'strata.title')
+    const sub = translate(lang, 'strata.note')
+    ctx.fillStyle = '#3b241b'
+    const { from } = brush(ctx, lang)
+    ctx.textAlign = 'start'
+    middled(ctx, title, from(48, 1024), 88, 64, (px) => `600 ${px}px ${cutIn(lang)}`, 930, 116)
+    ctx.fillStyle = '#5a3a2c'
+    middled(ctx, sub, from(48, 1024), 184, 40, (px) => `400 ${px}px ${readIn(lang)}`, 930, 72)
+    t.needsUpdate = true
+  })
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
   return t

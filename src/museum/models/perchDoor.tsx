@@ -18,7 +18,7 @@ import { type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { carvedMaps } from '../exhibits/carvedText'
-import { useLang } from '../i18n'
+import { useLang, type Lang } from '../i18n'
 import { PERCH_DOORS, isPerchId, perchEnabled } from '../navigation/perch'
 import { climb } from '../navigation/perchActions'
 import { xtIn } from '../spectacle/experienceText'
@@ -32,14 +32,15 @@ const STAIR = { w: 1.4, h: 2.55, post: 0.07 }
 const WELL = { w: 1.5, h: 1.1, post: 0.035 }
 const PLAQUE = { w: 1.25, h: 0.2 }
 
-function usePlaque(lines: string[]) {
+function usePlaque(lines: string[], lang: Lang) {
   const [maps, setMaps] = useState<Awaited<ReturnType<typeof carvedMaps>> | null>(null)
-  const key = lines.join('|')
+  const key = `${lang}|${lines.join('|')}`
   useEffect(() => {
     let live = true
     let made: Awaited<ReturnType<typeof carvedMaps>> | null = null
     void carvedMaps(
       {
+        lang,
         width: PLAQUE.w,
         height: PLAQUE.h,
         pad: 0.03,
@@ -71,7 +72,7 @@ export function PerchDoor({ config }: ModelProps) {
   const D = well ? WELL : STAIR
   const label = str(config, 'label', '')
   const lines = well ? [xtIn(lang, 'xp.door.well'), xtIn(lang, 'xp.door.wellSub')] : [xtIn(lang, 'xp.door.stair'), xtIn(lang, 'xp.door.stairSub')]
-  const plaque = usePlaque(label ? [label] : lines)
+  const plaque = usePlaque(label ? [label] : lines, lang)
 
   const geo = useMemo(() => {
     const half = D.w / 2

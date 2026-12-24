@@ -36,7 +36,8 @@ import { RED_ROOM, SAT_DOOR_HALF_DEG, SAT_WALL, satellite, SATELLITES, THEATRE, 
 import { mulberry32 } from '../materials/noise'
 import { applyPbr } from '../materials/pbrSets'
 import { StaticMerge } from '../effects/StaticMerge'
-import { translate, useLang } from '../i18n'
+import { translate, useLang, type Lang } from '../i18n'
+import { brush, cutIn, middled } from '../i18n/paint'
 import { registerSpot } from '../lighting/SpotPool'
 import { ambience } from '../lighting/timeOfDayState'
 import { jaali, roofTile, vaultBrick } from '../materials/brickTextures'
@@ -638,8 +639,8 @@ function doorParts(s: SatelliteSpec) {
   return { trim, sill }
 }
 
-async function plaqueTexture(text: string): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+async function plaqueTexture(text: string, lang: Lang): Promise<THREE.CanvasTexture> {
+  await ensureWallFonts(lang)
   const W = 1024
   const H = 220
   const cv = document.createElement('canvas')
@@ -659,13 +660,12 @@ async function plaqueTexture(text: string): Promise<THREE.CanvasTexture> {
   ctx.lineWidth = 2
   ctx.strokeRect(24, 24, W - 48, H - 48)
   ctx.fillStyle = '#f6e3cc'
+  brush(ctx, lang)
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = `500 ${Math.round(H * 0.42)}px "Cormorant Garamond", "Noto Serif Devanagari", "Noto Serif Bengali", Georgia, serif`
   ctx.shadowColor = 'rgba(40,14,8,0.6)'
   ctx.shadowOffsetY = 3
   ctx.shadowBlur = 4
-  ctx.fillText(text, W / 2, H * 0.54, W * 0.88)
+  middled(ctx, text, W / 2, H / 2, Math.round(H * 0.42), (px) => `500 ${px}px ${cutIn(lang)}`, W * 0.88, H * 0.72)
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
@@ -676,7 +676,7 @@ async function plaqueTexture(text: string): Promise<THREE.CanvasTexture> {
 function DoorPlaque({ s }: { s: SatelliteSpec }) {
   const lang = useLang()
   const text = translate(lang, `zone.${s.id}` as Parameters<typeof translate>[1])
-  const tex = useAsyncTexture(() => plaqueTexture(text), [text])
+  const tex = useAsyncTexture(() => plaqueTexture(text, lang), [text, lang])
   const geo = useMemo(() => {
     const d = s.doorDeg * DEG
     const w = 1.2 / S.innerC

@@ -33,7 +33,8 @@ import { PERCH_DOORS, advance, doorOf, pathPoint, pathY, perchEnabled, projectOn
 import { climb, descend, finishRide } from '../navigation/perchActions'
 import type { SelectionKind } from '../state/store'
 import { visitor } from '../state/visitor'
-import { CARD_H, CARD_W, cardInfo, drawCard } from './vrCard'
+import { LANGS, getLang, languageOf, setLang, useLang } from '../i18n'
+import { CARD_H, CARD_W, cardInfo, drawCard, drawTongues, tongueAt, turns } from './vrCard'
 
 const R = MUSEUM.visitor.collisionRadius
 const SNAP = (30 * Math.PI) / 180
@@ -141,6 +142,8 @@ export function VRRig() {
   const hands = useRef<Record<string, Hand>>({ left: newHand(), right: newHand() })
   const vig = useRef({ vig: 0, fade: 0 })
   const [card, setCard] = useState<{ kind: SelectionKind; id: string } | null>(null)
+  const [tongues, setTongues] = useState(false)
+  const lang = useLang()
   const perchRef = useRef({ step: -1, rimArmed: false, hold: 0 })
   const cardMesh = useRef<THREE.Mesh>(null)
 
@@ -197,9 +200,10 @@ export function VRRig() {
   // Card texture
   const cardTex = useMemo(() => {
     if (!card) return null
+    if (tongues) return drawTongues()
     const info = cardInfo(card.kind, card.id)
     return info ? drawCard(info) : null
-  }, [card])
+  }, [card, tongues, lang]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => cardTex?.dispose(), [cardTex])
 
   // Start where the desktop visitor stood.
@@ -399,8 +403,15 @@ export function VRRig() {
       const onCard = cardHit(cardMesh.current, h.origin, h.dir)
       const hit = onCard ? null : pickItem(h.origin, h.dir)
       if (trig && !h.trigger) {
-        if (onCard) setCard(null)
-        else if (hit) {
+        if (onCard !== null) {
+          const pick = tongues ? tongueAt(_at.x, _at.y) : null
+          if (tongues) {
+            if (pick !== null) void setLang(LANGS[pick].id)
+            setTongues(false)
+          } else if (LANGS.length > 1 && turns(_at.x, _at.y, languageOf(getLang()).dir === 'rtl')) setTongues(true)
+          else setCard(null)
+        } else if (hit) {
+          setTongues(false)
           setCard({ kind: hit.kind, id: hit.id })
           pendingCardPlace.current = { head: head.clone(), yaw: headYaw }
         }
@@ -465,6 +476,8 @@ export function VRRig() {
   )
 }
 
+/** Where the ray last met the card: from its left and from its foot, 0..1. */
+const _at = new THREE.Vector2()
 /** Distance along the ray to the info card, or null. */
 function cardHit(m: THREE.Mesh | null, o: THREE.Vector3, d: THREE.Vector3): number | null {
   if (!m || !m.visible) return null
@@ -477,6 +490,7 @@ function cardHit(m: THREE.Mesh | null, o: THREE.Vector3, d: THREE.Vector3): numb
   if (t <= 0 || t > 4) return null
   const x = lo.x + ld.x * t
   const y = lo.y + ld.y * t
+  _at.set(x / CARD_W + 0.5, y / CARD_H + 0.5)
   return Math.abs(x) <= CARD_W / 2 && Math.abs(y) <= CARD_H / 2 ? t : null
 }
 

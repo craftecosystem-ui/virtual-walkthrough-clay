@@ -739,6 +739,7 @@ export const en = {
   'board.kicker': 'READING ROOM',
   'board.title': 'Resources',
   'board.select': 'Select this board to open the links',
+  'sign.wayfinding': 'Wayfinding',
   'image.unavailable': 'IMAGE UNAVAILABLE',
 
   // ── The moments: passport, perches, frames, inside the clay ────────

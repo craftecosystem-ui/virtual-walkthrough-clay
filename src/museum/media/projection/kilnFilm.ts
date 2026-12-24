@@ -23,6 +23,7 @@
  */
 import * as THREE from 'three'
 import { translate, type Lang } from '../../i18n/core'
+import { airy, brush, cutIn, readIn, space } from '../../i18n/paint'
 
 export const KILN_FILM_CHAPTERS = 5
 
@@ -85,15 +86,22 @@ export function kilnFilmTitles(lang: Lang, aspect: number, fontsReady?: Promise<
     const ctx = cv.getContext('2d')
     if (!ctx) return
     const txt = kilnFilmText(lang)
-    const serif = lang === 'en' ? '"Cormorant Garamond", Georgia, serif' : '"Noto Serif Devanagari", "Noto Serif Bengali", Georgia, serif'
-    const sans = 'Inter, "Noto Sans Devanagari", "Noto Sans Bengali", Arial, sans-serif'
+    const serif = cutIn(lang)
+    const sans = readIn(lang)
+    brush(ctx, lang)
+    // as large as asked, and no wider than the card
+    const fit = (s: string, weight: number, px: number) => {
+      ctx.font = `${weight} ${Math.round(px)}px ${serif}`
+      const w = ctx.measureText(s).width
+      if (w > W * 0.92) ctx.font = `${weight} ${Math.floor((px * W * 0.92) / w)}px ${serif}`
+    }
     ctx.clearRect(0, 0, cv.width, cv.height)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.shadowColor = 'rgba(0,0,0,0.55)'
     ctx.shadowBlur = rowH * 0.05
     const spaced = (s: string, px: number) => {
-      if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${px}px`
+      space(ctx, px)
       return s
     }
     for (let k = 0; k < TITLE_ROWS; k++) {
@@ -104,19 +112,20 @@ export function kilnFilmTitles(lang: Lang, aspect: number, fontsReady?: Promise<
         ctx.font = `600 ${Math.round(rowH * 0.075)}px ${sans}`
         ctx.fillText(spaced(`${NUMERALS[k]}`, rowH * 0.03), cx, y0 + rowH * 0.34)
         spaced('', 0)
-        ctx.font = `500 ${Math.round(rowH * 0.2)}px ${serif}`
-        const name = lang === 'en' ? txt.chapters[k].toUpperCase() : txt.chapters[k]
-        ctx.fillText(spaced(name, lang === 'en' ? rowH * 0.035 : 0), cx, y0 + rowH * 0.53)
+        const name = spaced(txt.chapters[k].toUpperCase(), rowH * 0.035)
+        fit(name, 500, (rowH * 0.2) / airy(lang))
+        ctx.fillText(name, cx, y0 + rowH * 0.53)
         spaced('', 0)
         ctx.fillRect(cx - rowH * 0.22, y0 + rowH * 0.67, rowH * 0.44, Math.max(2, rowH * 0.006))
       } else {
         ctx.font = `600 ${Math.round(rowH * 0.06)}px ${sans}`
-        ctx.fillText(spaced(translate(lang, 'film.now'), lang === 'en' ? rowH * 0.03 : 0), cx, y0 + rowH * 0.25)
+        ctx.fillText(spaced(translate(lang, 'film.now'), rowH * 0.03), cx, y0 + rowH * 0.25)
         spaced('', 0)
-        ctx.font = `500 ${Math.round(rowH * 0.17)}px ${serif}`
+        fit(txt.title, 500, (rowH * 0.17) / airy(lang))
         ctx.fillText(txt.title, cx, y0 + rowH * 0.44)
-        ctx.font = `400 ${Math.round(rowH * 0.075)}px ${serif}`
-        ctx.fillText(txt.chapters.join('  ·  '), cx, y0 + rowH * 0.62)
+        const all = txt.chapters.join('  ·  ')
+        fit(all, 400, rowH * 0.075)
+        ctx.fillText(all, cx, y0 + rowH * 0.62)
       }
     }
     tex.needsUpdate = true

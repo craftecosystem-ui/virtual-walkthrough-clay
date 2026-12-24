@@ -632,7 +632,8 @@
   "place.kolkata": "Kolkata",
   "place.yours": "by your clock",
   "place.chosen": "a time you chose",
-  "place.notNow": "Not now"
+  "place.notNow": "Not now",
+  "sign.wayfinding": "Wayfinding"
  },
  "more": {
   "home.skip": "Skip to content",

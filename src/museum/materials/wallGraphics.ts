@@ -12,11 +12,10 @@
 
 import * as THREE from 'three'
 import { loc, numberIn, translate, type Lang } from '../i18n/core'
+import { airy, brush, cutIn, facesOf, lined, readIn, space } from '../i18n/paint'
+import { languageOf } from '../i18n/languages'
 import { EXHIBITION_TITLE, type InfographicConfig } from '../config/infographics'
 import { mulberry32 } from './noise'
-
-const SERIF = '"Cormorant Garamond", "Cormorant", "Iowan Old Style", Georgia, serif'
-const SANS = 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif'
 
 const INK = '#2e2a26'
 const INK_SOFT = 'rgba(46, 42, 38, 0.78)'
@@ -31,8 +30,11 @@ const MAX_PX = 4096
 
 let fontsReady: Promise<void> | null = null
 
-/** Resolve once the display/UI fonts are loaded (or after a timeout — never rejects). */
-export function ensureWallFonts(): Promise<void> {
+/** Resolve once the display/UI fonts are loaded, with the letters of the language (or after a timeout — never rejects). */
+export async function ensureWallFonts(lang: Lang = 'en'): Promise<void> {
+  await Promise.all([latinFonts(), facesOf(lang)])
+}
+function latinFonts(): Promise<void> {
   if (fontsReady) return fontsReady
   fontsReady = (async () => {
     if (typeof document === 'undefined' || !document.fonts) return
@@ -92,8 +94,7 @@ function toTexture(canvas: HTMLCanvasElement, name: string): THREE.CanvasTexture
 
 function setFont(ctx: CanvasRenderingContext2D, weight: number, px: number, family: string, spacingEm = 0) {
   ctx.font = `${weight} ${px.toFixed(2)}px ${family}`
-  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
-  if ('letterSpacing' in c) c.letterSpacing = `${(spacingEm * px).toFixed(2)}px`
+  space(ctx, spacingEm * px)
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
@@ -134,6 +135,7 @@ export async function createTitleWallTexture(widthM: number, heightM: number, op
   const { ctx, m, s } = surface(widthM, heightM, 650)
   const bottomY = options.bottomY ?? 0
   const T = EXHIBITION_TITLE
+  const SERIF = cutIn('en'), SANS = readIn('en')
 
   const left = Math.max(0.12, widthM * 0.14)
   const blockW = Math.min(widthM - left - 0.12, widthM * 0.68)
@@ -208,20 +210,24 @@ export async function createTitleWallTexture(widthM: number, heightM: number, op
  * The exhibition's name above the pavilion door: widely spaced serif capitals in oxblood,
  * sized to fit `widthM` on one line, centred. Transparent background.
  */
-export async function createFacadeLetteringTexture(text: string, widthM: number, heightM: number, opts: { capM?: number; inlay?: boolean } = {}): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+export async function createFacadeLetteringTexture(text: string, widthM: number, heightM: number, lang: Lang, opts: { capM?: number; inlay?: boolean } = {}): Promise<THREE.CanvasTexture> {
+  await ensureWallFonts(lang)
   const { ctx, m, W, H } = surface(widthM, heightM, 420)
+  brush(ctx, lang)
+  const SERIF = cutIn(lang)
   const label = text.trim().toUpperCase()
-  const spacing = opts.inlay ? 0.16 : 0.32
+  const spacing = lang !== 'en' ? 0 : opts.inlay ? 0.16 : 0.32
   setFont(ctx, 500, 100, SERIF, spacing)
   const w100 = ctx.measureText(label).width
   // a requested cap height (Cormorant's capitals are ~0.63 em), never wider than the strip
   const want = opts.capM ? m(opts.capM / 0.63) : m(heightM * 0.62)
-  const size = Math.min(want, (W * 0.96 * 100) / Math.max(1, w100))
+  let size = Math.min(want, (W * 0.96 * 100) / Math.max(1, w100))
+  const box = ctx.measureText(label), high = box.actualBoundingBoxAscent + box.actualBoundingBoxDescent
+  if (lang !== 'en') size = Math.min(size, (H * 0.94 * 100) / Math.max(1, high))
   setFont(ctx, opts.inlay ? 600 : 500, size, SERIF, spacing)
   ctx.textAlign = 'center'
   const x = W / 2 + (size * spacing) / 2
-  const y = H / 2 + size * 0.32
+  const y = H / 2 + (lang === 'en' ? size * 0.32 : ((box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 200) * size)
   if (opts.inlay) {
     // raised brass letters: their shadow on the clay below-right, then the letter face in white
     // (the material's brass colour and metalness tint it)
@@ -239,8 +245,10 @@ export async function createFacadeLetteringTexture(text: string, widthM: number,
 /* ------------------------------------------------------------------ */
 
 export async function createInfographicTexture(cfg: InfographicConfig, widthM: number, heightM: number, lang: Lang): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+  await ensureWallFonts(lang)
   const { ctx, m } = surface(widthM, heightM, 1000)
+  const { from, bar } = brush(ctx, lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang), wide = m(widthM)
 
   // Paper
   ctx.fillStyle = PAPER
@@ -262,21 +270,21 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   setFont(ctx, 500, m(0.085 * u), SERIF)
   const num = loc(cfg, 'kicker', lang) ?? cfg.kicker
   y += 0.07 * u
-  ctx.fillText(num, m(pad), m(y))
+  ctx.fillText(num, from(m(pad), wide), m(y))
   const numW = ctx.measureText(num).width
-  ctx.fillRect(m(pad) + numW + m(0.03 * u), m(y - 0.026 * u), m(0.1 * u), Math.max(1, m(0.0018)))
+  bar(m(pad) + numW + m(0.03 * u), m(y - 0.026 * u), m(0.1 * u), Math.max(1, m(0.0018)), wide)
   ctx.fillStyle = 'rgba(46, 42, 38, 0.55)'
   setFont(ctx, 500, m(0.019 * u), SANS, 0.24)
-  ctx.fillText(translate(lang, 'panel.craft'), m(pad) + numW + m(0.16 * u), m(y - 0.02 * u))
+  ctx.fillText(translate(lang, 'panel.craft'), from(m(pad) + numW + m(0.16 * u), wide), m(y - 0.02 * u))
 
   // Title
-  y += 0.15 * u
+  y += 0.15 * u * airy(lang)
   ctx.fillStyle = INK
   setFont(ctx, 500, m(0.115 * u), SERIF, -0.005)
   const titleLines = wrap(ctx, loc(cfg, 'title', lang) ?? cfg.title, m(innerW))
   for (const l of titleLines) {
-    ctx.fillText(l, m(pad), m(y))
-    y += 0.12 * u
+    ctx.fillText(lined(l, lang), from(m(pad), wide), m(y))
+    y += 0.12 * u * airy(lang)
   }
   y -= 0.12 * u
 
@@ -295,14 +303,20 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   // Body text
   y += 0.085 * u
   ctx.fillStyle = INK
-  const bodySize = 0.034 * u
-  setFont(ctx, 400, m(bodySize), SANS)
-  const bodyLines = wrap(ctx, loc(cfg, 'body', lang) ?? cfg.body, Math.min(m(innerW), measureWidthForChars(ctx, 52)))
-  const bodyLH = bodySize * 1.6
   const maxY = heightM - pad
+  let bodySize = 0.034 * u
+  let bodyLines: string[]
+  // a language that needs more room is set smaller, never cut short
+  for (;;) {
+    setFont(ctx, 400, m(bodySize), SANS)
+    bodyLines = wrap(ctx, loc(cfg, 'body', lang) ?? cfg.body, lang === 'en' ? Math.min(m(innerW), measureWidthForChars(ctx, 52)) : m(innerW))
+    if (lang === 'en' || y + (bodyLines.length - 1) * bodySize * 1.6 <= maxY || bodySize < 0.016 * u) break
+    bodySize *= 0.95
+  }
+  const bodyLH = bodySize * 1.6
   for (const l of bodyLines) {
     if (y > maxY) break
-    ctx.fillText(l, m(pad), m(y))
+    ctx.fillText(lined(l, lang), from(m(pad), wide), m(y))
     y += bodyLH
   }
 
@@ -450,10 +464,10 @@ function drawMap(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, l
   ctx.lineTo(nx + 0.012 * U, ny + 0.012 * U)
   ctx.closePath()
   ctx.fill()
-  setFont(ctx, 500, 0.022 * U, SANS, 0.1)
+  setFont(ctx, 500, 0.022 * U, readIn(lang), 0.1)
   ctx.textAlign = 'center'
   ctx.fillText(translate(lang, 'wall.north'), nx, ny + 0.105 * U)
-  ctx.textAlign = 'left'
+  ctx.textAlign = 'start'
   ctx.restore()
 }
 
@@ -509,10 +523,10 @@ function drawDyes(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, 
     const sy = baseY + bowlH * 0.42
     ctx.fillRect(cx - sw / 2, sy, sw, sw * 0.16)
     ctx.fillStyle = INK
-    setFont(ctx, 500, 0.022 * U, SANS, 0.18)
+    setFont(ctx, 500, 0.022 * U, readIn(lang), 0.18)
     ctx.textAlign = 'center'
-    ctx.fillText(dye.name.toUpperCase(), cx, sy + sw * 0.16 + 0.042 * U)
-    ctx.textAlign = 'left'
+    ctx.fillText(dye.name.toUpperCase(), cx, sy + sw * 0.16 + 0.042 * U, slot * 0.98)
+    ctx.textAlign = 'start'
     ctx.restore()
   })
 }
@@ -614,7 +628,8 @@ function drawBlock(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number,
       motif(ctx, mx, my, cell * 0.36)
     }
   ctx.fillStyle = 'rgba(46, 42, 38, 0.55)'
-  setFont(ctx, 500, 0.019 * U, SANS, 0.2)
+  setFont(ctx, 500, 0.019 * U, readIn(lang), 0.2)
+  ctx.textAlign = 'left'
   ctx.fillText(translate(lang, 'panel.impression'), gx0 - cell * 0.35, gy0 + cell * 3.45)
   ctx.restore()
   // arrow block → print
@@ -656,11 +671,13 @@ function motif(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
 
 function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: number, steps: string[], lang: Lang) {
   const n = steps.length
+  const rtl = languageOf(lang).dir === 'rtl'
+  const across = (x: number) => (rtl ? 2 * b.x + b.w - x : x)
   const vertical = b.w / n < 0.17 * U
   const r = Math.min(0.058 * U, (vertical ? b.h / n : b.w / n) * 0.24)
   ctx.save()
   const centres: [number, number][] = steps.map((_, i) =>
-    vertical ? [b.x + r * 1.4, b.y + (b.h / n) * (i + 0.5)] : [b.x + (b.w / n) * (i + 0.5), b.y + b.h * 0.42],
+    vertical ? [across(b.x + r * 1.4), b.y + (b.h / n) * (i + 0.5)] : [across(b.x + (b.w / n) * (i + 0.5)), b.y + b.h * 0.42],
   )
   // connectors
   ctx.strokeStyle = 'rgba(46, 42, 38, 0.55)'
@@ -668,7 +685,7 @@ function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: numbe
   for (let i = 0; i < n - 1; i++) {
     const [x0, y0] = centres[i]
     const [x1, y1] = centres[i + 1]
-    const g = r * 1.35
+    const g = (rtl && !vertical ? -1 : 1) * r * 1.35
     const sx = vertical ? x0 : x0 + g
     const sy = vertical ? y0 + g : y0
     const ex = vertical ? x1 : x1 - g
@@ -684,9 +701,10 @@ function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: numbe
       ctx.lineTo(ex, ey)
       ctx.lineTo(ex + ah, ey - ah)
     } else {
-      ctx.moveTo(ex - ah, ey - ah)
+      const back = rtl ? ah : -ah
+      ctx.moveTo(ex + back, ey - ah)
       ctx.lineTo(ex, ey)
-      ctx.lineTo(ex - ah, ey + ah)
+      ctx.lineTo(ex + back, ey + ah)
     }
     ctx.stroke()
   }
@@ -701,18 +719,18 @@ function drawProcess(ctx: CanvasRenderingContext2D, b: Box, lw: number, U: numbe
     ctx.fill()
     ctx.stroke()
     ctx.fillStyle = i === n - 1 ? PAPER : INK
-    setFont(ctx, 500, r * 1.05, SERIF)
+    setFont(ctx, 500, r * 1.05, cutIn(lang))
     ctx.textAlign = 'center'
     ctx.fillText(numberIn(lang, i + 1), x, y + r * 0.36)
     ctx.fillStyle = INK
-    setFont(ctx, 500, 0.022 * U, SANS, 0.14)
+    setFont(ctx, 500, 0.022 * U, readIn(lang), 0.14)
     if (vertical) {
-      ctx.textAlign = 'left'
-      ctx.fillText(label.toUpperCase(), x + r * 1.8, y + 0.008 * U)
+      ctx.textAlign = 'start'
+      ctx.fillText(label.toUpperCase(), x + (rtl ? -1 : 1) * r * 1.8, y + 0.008 * U)
     } else {
-      ctx.fillText(label.toUpperCase(), x, y + r + 0.055 * U)
+      ctx.fillText(label.toUpperCase(), x, y + r + 0.055 * U, (b.w / n) * 0.98)
     }
-    ctx.textAlign = 'left'
+    ctx.textAlign = 'start'
   })
   ctx.restore()
 }
@@ -726,9 +744,11 @@ export interface LabelLine {
   style: 'title' | 'meta' | 'body'
 }
 
-export async function createLabelTexture(lines: LabelLine[], widthM: number, heightM: number): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+export async function createLabelTexture(lines: LabelLine[], widthM: number, heightM: number, lang: Lang): Promise<THREE.CanvasTexture> {
+  await ensureWallFonts(lang)
   const { ctx, m } = surface(widthM, heightM, 2400)
+  const { from } = brush(ctx, lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang)
   ctx.fillStyle = CARD
   ctx.fillRect(0, 0, m(widthM), m(heightM))
   paperGrain(ctx, m(widthM), m(heightM), 91)
@@ -737,7 +757,7 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
   const innerW = widthM - pad * 2
   const styleOf = (st: LabelLine['style'], k: number) =>
     st === 'title'
-      ? { weight: 600, size: 0.0205 * k, family: SERIF, color: INK, lh: 1.18, spacing: 0, before: 0, upper: false }
+      ? { weight: 600, size: 0.0205 * k, family: SERIF, color: INK, lh: 1.18 * airy(lang), spacing: 0, before: 0, upper: false }
       : st === 'meta'
         ? { weight: 500, size: 0.0085 * k, family: SANS, color: 'rgba(46, 42, 38, 0.62)', lh: 1.55, spacing: 0.12, before: 0.35, upper: true }
         : { weight: 400, size: 0.0098 * k, family: SANS, color: INK, lh: 1.55, spacing: 0, before: 0.9, upper: false }
@@ -757,7 +777,7 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
       const wrapped = wrap(ctx, text, m(innerW))
       if (prev !== null) y += st.size * (prev === line.style ? 0.2 : st.before)
       for (const w of wrapped) {
-        y += st.size * (laid.length === 0 ? 0.95 : st.lh)
+        y += st.size * (laid.length === 0 ? 0.95 * airy(lang) : st.lh)
         laid.push({ text: w, x: pad, y, st })
       }
       prev = line.style
@@ -768,7 +788,7 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
   for (const l of laid) {
     ctx.fillStyle = l.st.color
     setFont(ctx, l.st.weight, m(l.st.size), l.st.family, l.st.spacing)
-    ctx.fillText(l.text, m(l.x), m(l.y))
+    ctx.fillText(lined(l.text, lang), from(m(l.x), m(widthM)), m(l.y))
   }
   return toTexture(ctx.canvas, 'label')
 }

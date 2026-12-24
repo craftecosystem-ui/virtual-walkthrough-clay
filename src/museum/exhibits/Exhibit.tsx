@@ -65,6 +65,7 @@ function ExhibitLabel({ exhibit, onPodium }: { exhibit: ExhibitConfig; onPodium:
         ],
         w,
         h,
+        lang,
       ),
     [exhibit, lang, w, h],
   )

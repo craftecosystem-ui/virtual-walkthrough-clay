@@ -9,8 +9,9 @@
  */
 import { useContext, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { useLang, translate } from '../i18n'
+import { translate, useLang, type Lang } from '../i18n'
 import { kilnFilmText } from '../media/projection/kilnFilm'
+import { airy, brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { box, Builder, Parts, rbox, useBuilt } from './kit'
@@ -25,8 +26,8 @@ const CHALK = 'rgba(246,238,226,0.92)'
 const CHALK_DIM = 'rgba(246,238,226,0.62)'
 const OCHRE_CHALK = 'rgba(232,170,104,0.95)'
 
-async function slateTexture(kicker: string, title: string, lines: string[], lang: string): Promise<THREE.Texture> {
-  await ensureWallFonts()
+async function slateTexture(kicker: string, title: string, lines: string[], lang: Lang): Promise<THREE.Texture> {
+  await ensureWallFonts(lang)
   const s = 900
   const cv = document.createElement('canvas')
   cv.width = Math.round(SLATE.w * s)
@@ -46,8 +47,9 @@ async function slateTexture(kicker: string, title: string, lines: string[], lang
     ctx.arc(rnd() * W, rnd() * H, 60 + rnd() * 240, rnd() * 6, rnd() * 6 + 1.5)
     ctx.stroke()
   }
-  const serif = lang === 'en' ? '"Cormorant Garamond", Georgia, serif' : '"Noto Serif Devanagari", "Noto Serif Bengali", Georgia, serif'
-  const sans = 'Inter, "Noto Sans Devanagari", "Noto Sans Bengali", Arial, sans-serif'
+  const serif = cutIn(lang)
+  const sans = readIn(lang)
+  brush(ctx, lang)
   const wrap = (text: string, maxW: number) => {
     const out: string[] = []
     let cur = ''
@@ -64,9 +66,9 @@ async function slateTexture(kicker: string, title: string, lines: string[], lang
   ctx.textAlign = 'center'
   ctx.fillStyle = OCHRE_CHALK
   ctx.font = `600 ${Math.round(H * 0.036)}px ${sans}`
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${Math.round(H * 0.008)}px`
+  space(ctx, Math.round(H * 0.008))
   ctx.fillText(lang === 'en' ? kicker.toUpperCase() : kicker, W / 2, H * 0.13)
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px'
+  space(ctx, 0)
   // a chalk flame under the kicker
   ctx.strokeStyle = OCHRE_CHALK
   ctx.lineWidth = H * 0.005
@@ -79,11 +81,23 @@ async function slateTexture(kicker: string, title: string, lines: string[], lang
   ctx.stroke()
   // the title, large, then a rule and the programme
   ctx.fillStyle = CHALK
-  ctx.font = `500 ${Math.round(H * 0.078)}px ${serif}`
+  const tall = airy(lang)
+  const tf = `500 ${Math.round(H * 0.078)}px ${serif}`
+  ctx.font = tf
   let y = H * 0.38
-  for (const l of wrap(title, W * 0.84)) {
-    ctx.fillText(l, W / 2, y)
-    y += H * 0.088
+  const titled = wrap(title, W * 0.84)
+  // the programme set smaller where a language would run off the slate
+  const lf = (k: number) => `400 ${Math.round(H * 0.05 * k)}px ${serif}`
+  const long = (k: number) => {
+    ctx.font = lf(k)
+    return y + H * (0.088 * tall * titled.length + 0.06) + lines.slice(0, 6).reduce((n, line) => n + (wrap(line, W * 0.82).length * 0.062 * tall + 0.025) * H * k, 0)
+  }
+  let k = 1
+  while (lang !== 'en' && long(k) > H && k > 0.5) k *= 0.95
+  ctx.font = tf
+  for (const l of titled) {
+    ctx.fillText(lined(l, lang), W / 2, y)
+    y += H * 0.088 * tall
   }
   if (lines.length) {
     ctx.beginPath()
@@ -93,13 +107,13 @@ async function slateTexture(kicker: string, title: string, lines: string[], lang
     ctx.strokeStyle = CHALK_DIM
     ctx.stroke()
     y += H * 0.06
-    ctx.font = `400 ${Math.round(H * 0.05)}px ${serif}`
+    ctx.font = lf(k)
     for (const line of lines.slice(0, 6)) {
       for (const l of wrap(line, W * 0.82)) {
-        ctx.fillText(l, W / 2, y)
-        y += H * 0.062
+        ctx.fillText(lined(l, lang), W / 2, y)
+        y += H * 0.062 * tall * k
       }
-      y += H * 0.025
+      y += H * 0.025 * k
     }
   }
   const t = new THREE.CanvasTexture(cv)

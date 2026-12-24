@@ -29,6 +29,7 @@ import { registerSpot } from '../lighting/SpotPool'
 import { TRACK_COLOR } from '../lighting/TrackLight'
 import { numberIn, translate, useLang, type Lang } from '../i18n'
 import { en } from '../i18n/en'
+import { airy, brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 import { oneGroupPerMaterial } from '../utils/geometryGroups'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
@@ -40,8 +41,6 @@ const PAPER = '#f5f1e8'
 const INK = '#2b2621'
 const MADDER = '#8a5a3b'
 const INDIGO = '#2c3f6b'
-const SERIF = '"Cormorant Garamond", "Cormorant", Georgia, serif'
-const SANS = 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif'
 
 const RELIEF_H = 0.012
 const PANEL_D = 0.05
@@ -114,7 +113,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
 }
 
 async function faceTexture(L: MapLayout, pins: [number, number][], title: string, kicker: string, lang: Lang): Promise<THREE.Texture> {
-  await ensureWallFonts()
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang)
   const s = Math.min(4096 / L.W, 520) // px per metre
   const cw = Math.round(L.W * s)
   const ch = Math.round(L.H * s)
@@ -122,6 +122,7 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
   cv.width = cw
   cv.height = ch
   const ctx = cv.getContext('2d')!
+  const { rtl } = brush(ctx, lang)
   const X = (x: number) => (x + L.W / 2) * s
   const Y = (y: number) => (L.H / 2 - y) * s
 
@@ -220,42 +221,47 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
   })
 
   // ── wall text column ──
-  const tl = X(L.textL)
+  // the map stays where it is; its text begins at the column's other edge where a language runs from right to left
+  const tl = X(rtl ? L.textR : L.textL)
+  const on = rtl ? -1 : 1
   const tw = (L.textR - L.textL) * s
   let y = Y(L.H / 2 - 0.62)
-  ctx.textAlign = 'left'
+  ctx.textAlign = 'start'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = MADDER
   ctx.font = `500 ${Math.round(s * 0.05)}px ${SANS}`
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${Math.round(s * 0.012)}px`
+  space(ctx, Math.round(s * 0.012))
   ctx.fillText(kicker, tl, y)
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px'
-  y += s * 0.36
+  space(ctx, 0)
+  y += s * 0.36 * airy(lang)
   ctx.fillStyle = INK
   ctx.font = `400 ${Math.round(s * 0.3)}px ${SERIF}`
   for (const line of wrap(ctx, title, tw)) {
-    ctx.fillText(line, tl - s * 0.01, y)
-    y += s * 0.3
+    ctx.fillText(line, tl - on * s * 0.01, y)
+    y += s * 0.3 * airy(lang)
   }
   y += s * 0.02
   ctx.fillStyle = 'rgba(43,38,33,0.75)'
-  ctx.font = `italic 400 ${Math.round(s * 0.1)}px ${SERIF}`
-  ctx.fillText(translate(lang, 'wall.line'), tl, y)
+  ctx.font = `${lang === 'en' ? 'italic ' : ''}400 ${Math.round(s * 0.1)}px ${SERIF}`
+  ctx.fillText(translate(lang, 'wall.line'), tl, y, tw)
   y += s * 0.12
   ctx.fillStyle = MADDER
-  ctx.fillRect(tl, y, s * 0.4, Math.max(2, s * 0.004))
+  ctx.fillRect(rtl ? tl - s * 0.4 : tl, y, s * 0.4, Math.max(2, s * 0.004))
   y += s * 0.2
   ctx.fillStyle = INK
-  ctx.font = `400 ${Math.round(s * 0.072)}px ${SANS}`
   const body = translate(lang, 'wall.text')
+  const foot = Y(-L.H / 2 + 0.3) - s * (pins.length ? 0.36 : 0.16)
+  let k = 1
+  ctx.font = `400 ${Math.round(s * 0.072)}px ${SANS}`
+  while (lang !== 'en' && k > 0.6 && y + (wrap(ctx, body, tw).length - 1) * s * 0.112 * k > foot) ctx.font = `400 ${Math.round(s * 0.072 * (k *= 0.95))}px ${SANS}`
   for (const line of wrap(ctx, body, tw)) {
-    ctx.fillText(line, tl, y)
-    y += s * 0.112
+    ctx.fillText(lined(line, lang), tl, y)
+    y += s * 0.112 * k
   }
   // legend (only when there are pins to explain)
   y += s * 0.2
   if (pins.length) {
-    const lx = tl + s * 0.07
+    const lx = tl + on * s * 0.07
     ctx.strokeStyle = MADDER
     ctx.lineWidth = s * 0.004
     ctx.setLineDash([s * 0.012, s * 0.009])
@@ -269,12 +275,12 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
     ctx.fill()
     ctx.fillStyle = INK
     ctx.font = `500 ${Math.round(s * 0.064)}px ${SANS}`
-    ctx.fillText(translate(lang, 'wall.pin'), tl + s * 0.19, y)
+    ctx.fillText(translate(lang, 'wall.pin'), tl + on * s * 0.19, y, tw - s * 0.19)
   }
   // credit, bottom-left
   ctx.fillStyle = 'rgba(43,38,33,0.55)'
   ctx.font = `400 ${Math.round(s * 0.036)}px ${SANS}`
-  ctx.fillText(translate(lang, 'wall.outline'), tl, Y(-L.H / 2 + 0.3))
+  ctx.fillText(translate(lang, 'wall.outline'), tl, Y(-L.H / 2 + 0.3), tw)
   // north arrow near the map's top-right
   const [nx, ny] = [L.left + L.mapW - 0.05, L.top - 0.15]
   ctx.fillStyle = INK

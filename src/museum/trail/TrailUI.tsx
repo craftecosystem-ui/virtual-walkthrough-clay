@@ -14,6 +14,8 @@ import { useMuseum } from '../state/store'
 import { TRAIL_TOTAL, useTrail } from './trail'
 import { dayIn, format, getLang, numberIn, rich, tr, useLang, useT } from '../i18n'
 import { zoneName } from '../i18n/content'
+import { airy, brush, cutIn, readIn, space } from '../i18n/paint'
+import { ensureWallFonts } from '../materials/wallGraphics'
 import '../amenities/amenities.css'
 import { setting } from '../sutradhar/settings'
 
@@ -159,15 +161,10 @@ export function TrailEntryLink({ onStart, disabled }: { onStart: () => void; dis
 /* Certificate                                                         */
 /* ------------------------------------------------------------------ */
 
-const SERIF = '"Cormorant Garamond", Georgia, serif'
-const SANS = 'Inter, "Helvetica Neue", Arial, sans-serif'
-
 export async function drawCertificate(name: string, date: Date): Promise<HTMLCanvasElement> {
-  try {
-    await Promise.all([document.fonts.load(`400 64px "Cormorant Garamond"`), document.fonts.load(`500 32px Inter`)])
-  } catch {
-    /* fonts optional */
-  }
+  const lang = getLang()
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang), slope = lang === 'en' ? 'italic ' : '', tall = airy(lang)
   const W = 1754
   const H = 1240 // A4 landscape at 150 dpi
   const cv = document.createElement('canvas')
@@ -189,27 +186,27 @@ export async function drawCertificate(name: string, date: Date): Promise<HTMLCan
     [W - 84, H - 84],
   ])
     drawMotif(g, 'rosette', x, y, 70, '#8a4a33')
+  brush(g, lang)
   g.textAlign = 'center'
   g.fillStyle = '#8a4a33'
   g.font = `500 26px ${SANS}`
-  const c = g as CanvasRenderingContext2D & { letterSpacing?: string }
-  if ('letterSpacing' in c) c.letterSpacing = '8px'
-  g.fillText(tr('site.title').toUpperCase(), W / 2, 250)
-  if ('letterSpacing' in c) c.letterSpacing = '0px'
+  space(g, 8)
+  g.fillText(tr('site.title').toUpperCase(), W / 2, 250, 1500)
+  space(g, 0)
   g.fillStyle = '#2e2a26'
-  g.font = `400 116px ${SERIF}`
-  g.fillText(tr('trail.title'), W / 2, 390)
-  g.font = `italic 400 44px ${SERIF}`
+  g.font = `400 ${Math.round(116 / tall)}px ${SERIF}`
+  g.fillText(tr('trail.title'), W / 2, 390, 1500)
+  g.font = `${slope}400 ${Math.round(44 / Math.sqrt(tall))}px ${SERIF}`
   g.fillStyle = 'rgba(46,42,38,0.8)'
-  g.fillText(tr('trail.cert.this'), W / 2, 500)
-  g.font = `500 84px ${SERIF}`
+  g.fillText(tr('trail.cert.this'), W / 2, 500, 1500)
+  g.font = `500 ${Math.round(84 / tall)}px ${SERIF}`
   g.fillStyle = '#2e2a26'
-  g.fillText(name.trim() || tr('trail.cert.nobody'), W / 2, 610)
+  g.fillText(name.trim() || tr('trail.cert.nobody'), W / 2, 610, 1500)
   g.fillStyle = '#8a4a33'
-  g.fillRect(W / 2 - 260, 640, 520, 2)
+  g.fillRect(W / 2 - 260, tall > 1.5 ? 662 : 640, 520, 2)
   g.font = `400 34px ${SANS}`
   g.fillStyle = 'rgba(46,42,38,0.85)'
-  g.fillText(tr('trail.cert.found', { n: TRAIL_TOTAL }), W / 2, 720)
+  g.fillText(tr('trail.cert.found', { n: TRAIL_TOTAL }), W / 2, 720, 1500)
   // the eight motifs, stamped in a row
   const n = TRAIL.length
   const pitch = 150
@@ -219,7 +216,7 @@ export async function drawCertificate(name: string, date: Date): Promise<HTMLCan
   g.fillStyle = 'rgba(46,42,38,0.7)'
   g.fillText(dayIn(getLang(), date), W / 2, 1010)
   g.font = `400 22px ${SANS}`
-  g.fillText(tr('trail.cert.note'), W / 2, 1080)
+  g.fillText(tr('trail.cert.note'), W / 2, 1080, 1500)
   return cv
 }
 

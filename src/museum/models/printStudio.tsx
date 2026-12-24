@@ -15,7 +15,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { tr, useLang } from '../i18n'
+import { getLang, tr, useLang, type Lang } from '../i18n'
+import { brush, cutIn, middled, paint, readIn, type Brush } from '../i18n/paint'
 import { useMuseum } from '../state/store'
 import { SLIPS } from '../studio/clayPalette'
 import { useClayStudio } from '../studio/clayStore'
@@ -32,13 +33,16 @@ import { fp, geoKey, num, str, type ModelProps } from './types'
 /* Shared helpers                                                      */
 /* ------------------------------------------------------------------ */
 
-function textCanvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+function textCanvas(w: number, h: number, lang: Lang, draw: (g: CanvasRenderingContext2D, at: Brush) => void) {
   const cv = document.createElement('canvas')
   cv.width = w
   cv.height = h
   const g = cv.getContext('2d')!
-  draw(g)
   const t = new THREE.CanvasTexture(cv)
+  paint(lang, () => {
+    draw(g, brush(g, lang))
+    t.needsUpdate = true
+  })
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   return t
@@ -113,7 +117,7 @@ export function PottersWheel({ config }: ModelProps) {
 
   const signTex = useMemo(
     () =>
-      textCanvas(512, 200, (g) => {
+      textCanvas(512, 200, lang, (g) => {
         g.fillStyle = '#f4ece2'
         g.fillRect(0, 0, 512, 200)
         g.strokeStyle = 'rgba(45,34,29,0.25)'
@@ -121,13 +125,12 @@ export function PottersWheel({ config }: ModelProps) {
         g.strokeRect(10, 10, 492, 180)
         g.fillStyle = '#2d221d'
         g.textAlign = 'center'
-        g.font = "500 54px 'Cormorant Garamond', Georgia, serif"
-        g.fillText(tr('studio.title'), 256, 96, 470)
+        middled(g, tr('studio.title'), 256, 80, 54, (px) => `500 ${px}px ${cutIn(lang)}`, 470, 92)
         g.fillStyle = '#6d5f55'
-        g.font = "500 19px Inter, system-ui, sans-serif"
-        g.fillText(tr('studio.signLine'), 256, 146, 470)
+        g.font = `500 19px ${readIn(lang)}`
+        g.fillText(tr('studio.signLine'), 256, 152, 470)
       }),
-    [lang], // eslint-disable-line react-hooks/exhaustive-deps
+    [lang],  
   )
   useEffect(() => () => signTex.dispose(), [signTex])
 
@@ -243,14 +246,16 @@ function emptyCell(g: CanvasRenderingContext2D, x: number, y: number) {
   g.stroke()
   g.fillStyle = 'rgba(90, 60, 45, 0.4)'
   g.textAlign = 'center'
-  g.font = "italic 24px 'Cormorant Garamond', Georgia, serif"
+  const lang = getLang()
+  brush(g, lang)
+  g.font = `${lang === 'en' ? 'italic ' : ''}24px ${cutIn(lang)}`
   g.fillText(tr('studio.shelfEmpty'), CELL_PX / 2, CELL_PY * 0.88, CELL_PX - 24)
   g.restore()
 }
 
 function nameTag(g: CanvasRenderingContext2D, x: number, y: number, name: string) {
   g.save()
-  g.font = "500 15px Inter, system-ui, sans-serif"
+  g.font = `500 15px ${readIn(getLang())}`
   const label = name.length > 26 ? `${name.slice(0, 25)}…` : name
   const w = Math.min(CELL_PX - 20, g.measureText(label).width + 20)
   const tx = x + CELL_PX - w - 10
@@ -320,13 +325,18 @@ export function VisitorsWall({ config }: ModelProps) {
     let alive = true
     const cv = atlas.image as HTMLCanvasElement
     const g = cv.getContext('2d')!
-    for (let i = 0; i < n; i++) emptyCell(g, (i % cols) * CELL_PX, Math.floor(i / cols) * CELL_PY)
-    atlas.needsUpdate = true
+    const filled = new Set<number>()
+    paint(lang, () => {
+      if (!alive) return
+      for (let i = 0; i < n; i++) if (!filled.has(i)) emptyCell(g, (i % cols) * CELL_PX, Math.floor(i / cols) * CELL_PY)
+      atlas.needsUpdate = true
+    })
     void Promise.all(
       prints.map(async (p, i) => {
         try {
           const img = await loadImage(p.url)
           if (!alive) return
+          filled.add(i)
           const x = (i % cols) * CELL_PX
           const y = Math.floor(i / cols) * CELL_PY
           // cover-fit the shot into its 4:3 cell
@@ -424,17 +434,16 @@ export function VisitorsWall({ config }: ModelProps) {
 
   const plaque = useMemo(
     () =>
-      textCanvas(1024, 256, (g) => {
+      textCanvas(1024, 256, lang, (g, { from }) => {
         g.clearRect(0, 0, 1024, 256)
         g.fillStyle = '#2d221d'
-        g.textAlign = 'left'
-        g.font = "500 92px 'Cormorant Garamond', Georgia, serif"
-        g.fillText(title || tr('studio.shelfName'), 8, 112, 1000)
+        g.textAlign = 'start'
+        middled(g, title || tr('studio.shelfName'), from(8, 1024), 84, 92, (px) => `500 ${px}px ${cutIn(lang)}`, 1000, 130)
         g.fillStyle = '#3a2c25'
-        g.font = "600 27px Inter, system-ui, sans-serif"
-        g.fillText(tr('studio.shelfLine'), 12, 176, 1000)
+        g.font = `600 27px ${readIn(lang)}`
+        g.fillText(tr('studio.shelfLine'), from(12, 1024), 196, 1000)
       }),
-    [title, lang], // eslint-disable-line react-hooks/exhaustive-deps
+    [title, lang],  
   )
   useEffect(() => () => plaque.dispose(), [plaque])
   const plaqueW = Math.min(2.4, width)

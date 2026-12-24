@@ -12,15 +12,15 @@
  *
  * Every size is a physical cap height in metres; layout is in metres too and rasterised at
  * `pxPerM` (capped at 4096 px a side). The display face is the serif the landing page already
- * ships (Cormorant Garamond), the small text Inter; Devanagari and Bengali fall back to the
- * system's faces. Shapes only — nothing here is placed; exhibits/WallGraphics.tsx and the
+ * ships (Cormorant Garamond), the small text Inter; the scripts of India have their own faces
+ * (i18n/paint.ts). Shapes only — nothing here is placed; exhibits/WallGraphics.tsx and the
  * experience models mount the results.
  */
 import * as THREE from 'three'
+import type { Lang } from '../i18n/languages'
+import { airy, brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 
-export const SERIF = '"Cormorant Garamond", "Cormorant", "Iowan Old Style", Georgia, serif'
-export const SANS = 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif'
 const MAX_PX = 4096
 /** Cap height as a fraction of the em in the two faces (to set type by cap height). */
 const CAP = { serif: 0.63, sans: 0.73 } as const
@@ -41,6 +41,7 @@ export interface CarvedLine {
 }
 
 export interface CarvedLayout {
+  lang: Lang
   /** Panel size (m). */
   width: number
   height: number
@@ -65,8 +66,7 @@ export interface CarvedMaps {
 
 function setFont(ctx: CanvasRenderingContext2D, weight: number, px: number, family: string, spacingEm = 0) {
   ctx.font = `${weight} ${px.toFixed(2)}px ${family}`
-  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
-  if ('letterSpacing' in c) c.letterSpacing = `${(spacingEm * px).toFixed(2)}px`
+  space(ctx, spacingEm * px)
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
@@ -89,7 +89,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
 
 /** Lay the lines out and draw their coverage (white on black). */
 export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
-  await ensureWallFonts()
+  await ensureWallFonts(L.lang)
   const s = Math.min(L.pxPerM ?? 900, MAX_PX / Math.max(L.width, L.height))
   const W = Math.max(2, Math.round(L.width * s))
   const H = Math.max(2, Math.round(L.height * s))
@@ -97,6 +97,8 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')!
+  const { from } = brush(ctx, L.lang)
+  const en = L.lang === 'en'
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, W, H)
   ctx.fillStyle = '#fff'
@@ -104,36 +106,46 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
   const pad = L.pad ?? Math.min(L.width, L.height) * 0.08
   const innerW = L.width - pad * 2
   const centre = (L.align ?? 'left') === 'center'
-  ctx.textAlign = centre ? 'center' : 'left'
-  const x = centre ? (L.width / 2) * s : pad * s
+  ctx.textAlign = centre ? 'center' : 'start'
+  const x = centre ? (L.width / 2) * s : from(pad * s, W)
 
   // lay out (baselines in metres from the top), then shift the block to its vertical place
-  const laid: { text: string; y: number; font: [number, number, string, number] }[] = []
-  let y = 0
-  let first = true
-  for (const line of L.lines) {
-    const face = line.face ?? 'serif'
-    const em = line.cap / CAP[face]
-    const font: [number, number, string, number] = [line.weight ?? (face === 'serif' ? 500 : 400), em * s, face === 'serif' ? SERIF : SANS, line.tracking ?? 0]
-    setFont(ctx, ...font)
-    const text = line.upper ? line.text.toUpperCase() : line.text
-    // a single line wider than the block is set smaller until it fits
-    if (!line.wrap) {
-      const w = ctx.measureText(text).width
-      if (w > innerW * s) {
-        font[1] *= (innerW * s) / w
-        setFont(ctx, ...font)
+  type Laid = { text: string; y: number; font: [number, number, string, number] }
+  const lay = (k: number) => {
+    const laid: Laid[] = []
+    let y = 0
+    let first = true
+    // how far the letters of the line above hang below their line
+    let hang = 0
+    for (const line of L.lines) {
+      const face = line.face ?? 'serif'
+      const em = (line.cap / CAP[face]) * k
+      const font: Laid['font'] = [line.weight ?? (face === 'serif' ? 500 : 400), em * s, face === 'serif' ? cutIn(L.lang) : readIn(L.lang), line.tracking ?? 0]
+      setFont(ctx, ...font)
+      const text = lined(line.upper ? line.text.toUpperCase() : line.text, L.lang)
+      // a single line wider than the block is set smaller until it fits
+      if (!line.wrap) {
+        const w = ctx.measureText(text).width
+        if (w > innerW * s) {
+          font[1] *= (innerW * s) / w
+          setFont(ctx, ...font)
+        }
       }
+      const rows = line.wrap ? wrapText(ctx, text, innerW * s) : [text]
+      const box = ctx.measureText(rows[0] ?? '')
+      y += (first ? 0 : (line.before ?? line.cap * 0.9) * k) + (en ? line.cap : hang + Math.max(line.cap * k, box.actualBoundingBoxAscent / s))
+      for (let i = 0; i < rows.length; i++) {
+        if (i > 0) y += em * (line.wrap ?? 1.5) * (face === 'serif' ? airy(L.lang) : 1)
+        laid.push({ text: rows[i], y, font })
+      }
+      hang = en ? 0 : Math.max(0, ctx.measureText(rows[rows.length - 1] ?? '').actualBoundingBoxDescent / s - line.cap * k * 0.3)
+      first = false
     }
-    const rows = line.wrap ? wrapText(ctx, text, innerW * s) : [text]
-    y += (first ? 0 : (line.before ?? line.cap * 0.9)) + line.cap
-    for (let i = 0; i < rows.length; i++) {
-      if (i > 0) y += em * (line.wrap ?? 1.5)
-      laid.push({ text: rows[i], y, font })
-    }
-    first = false
+    return { laid, blockH: y + hang }
   }
-  const blockH = y
+  let k = 1
+  let { laid, blockH } = lay(k)
+  while (!en && blockH > L.height - pad * 2 && k > 0.4) ({ laid, blockH } = lay((k *= 0.95)))
   const top = (L.valign ?? 'middle') === 'top' ? pad : Math.max(pad, (L.height - blockH) / 2)
   for (const l of laid) {
     setFont(ctx, ...l.font)

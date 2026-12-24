@@ -361,7 +361,7 @@ function FacadeLettering() {
   const h = 1.1
   const lang = useLang()
   const title = exhibitionText('title', lang)
-  const tex = useAsyncTexture(() => createFacadeLetteringTexture(title, w, h, { capM: 0.45, inlay: true }), [title])
+  const tex = useAsyncTexture(() => createFacadeLetteringTexture(title, w, h, lang, { capM: 0.45, inlay: true }), [title, lang])
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({ name: 'facadeLetters', color: '#f0cf86', transparent: true, roughness: 0.26, metalness: 0.55, envMapIntensity: 1.5, emissive: new THREE.Color('#ffd28a'), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),

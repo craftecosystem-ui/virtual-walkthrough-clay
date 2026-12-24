@@ -126,6 +126,7 @@ const H_FACE = MUSEUM.descriptionWall.r + MUSEUM.descriptionWall.thickness / 2
 function titleLayout(lang: Lang): CarvedLayout {
   const P = TITLE_PANEL
   return {
+    lang,
     width: P.width,
     height: P.height,
     // a generous margin: the running intro sits well inside the panel's frame, seen from any angle
@@ -217,13 +218,13 @@ const ARCH_SIGNS: { arch: Arch; outer: ZoneId; inner: ZoneId }[] = [
 
 const signName = (z: ZoneId, lang: Lang) => (z.startsWith('ring-') ? zoneName(z, lang, true) : zoneName(z, lang))
 
-function LintelBand({ text, r, aDeg, inward }: { text: string; r: number; aDeg: number; inward: boolean }) {
+function LintelBand({ text, lang, r, aDeg, inward }: { text: string; lang: Lang; r: number; aDeg: number; inward: boolean }) {
   const B = LINTEL_BAND
   const geo = useMemo(() => curvedStrip(r, aDeg * DEG, B.width, B.height, LINTEL_Y - B.height / 2, inward), [r, aDeg, inward, B.width, B.height])
   useEffect(() => () => geo.dispose(), [geo])
   const maps = useMaps(
-    () => inlayMaps({ width: B.width, height: B.height, pad: 0.1, align: 'center', pxPerM: 700, lines: [{ text, cap: 0.22, face: 'serif', weight: 600, tracking: 0.12, upper: true }] }, { ground: '#3a1512' }),
-    [text],
+    () => inlayMaps({ lang, width: B.width, height: B.height, pad: 0.1, align: 'center', pxPerM: 700, lines: [{ text, cap: 0.22, face: 'serif', weight: 600, tracking: 0.12, upper: true }] }, { ground: '#3a1512' }),
+    [text, lang],
   )
   // a faint glow from the letters keeps the name readable high up in a dim arch
   const mat = useMapped(maps, { color: '#ffffff', roughness: 1, metalness: 0.5, envMapIntensity: 1.2, emissive: '#ffffff', emissiveIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })
@@ -237,10 +238,10 @@ export function ArchLintels() {
       {ARCH_SIGNS.map(({ arch, outer, inner }) => (
         <group key={arch.midDeg}>
           <ZoneGroup zones={['entry-e', 'hallway-d', 'annex']}>
-            <LintelBand text={signName(outer, lang)} r={KEY.ringOuterR + 0.004} aDeg={arch.midDeg} inward={false} />
+            <LintelBand text={signName(outer, lang)} lang={lang} r={KEY.ringOuterR + 0.004} aDeg={arch.midDeg} inward={false} />
           </ZoneGroup>
           <ZoneGroup zones={['inner', 'ring-a', 'ring-b', 'ring-c', 'entry-e']}>
-            <LintelBand text={signName(inner, lang)} r={KEY.ringR - 0.004} aDeg={arch.midDeg} inward />
+            <LintelBand text={signName(inner, lang)} lang={lang} r={KEY.ringR - 0.004} aDeg={arch.midDeg} inward />
           </ZoneGroup>
         </group>
       ))}
@@ -273,7 +274,7 @@ function RoomPlaque({ zone, aDeg }: { zone: ZoneId; aDeg: number }) {
   const maps = useMaps(
     () =>
       carvedMaps(
-        { width: PLAQUE.width, height: PLAQUE.height, pad: 0.08, align: 'center', pxPerM: 800, lines: [{ text: zoneName(zone, lang), cap: 0.12, face: 'serif', weight: 600, tracking: 0.06 }] },
+        { lang, width: PLAQUE.width, height: PLAQUE.height, pad: 0.08, align: 'center', pxPerM: 800, lines: [{ text: zoneName(zone, lang), cap: 0.12, face: 'serif', weight: 600, tracking: 0.06 }] },
         { ground: '#c38a63', floor: '#4a2414', grain: 0.6, seed: Math.round(Math.abs(aDeg) * 7) },
       ),
     [lang, zone],
@@ -323,6 +324,7 @@ export interface LabelRailProps {
 /** A brass label rail: a card tilted 15° towards its reader, its top edge at 0.95 m. */
 export function LabelRail({ title, body, credit, position, rotationY, width = LABEL_RAIL.width }: LabelRailProps) {
   const m = useMaterials()
+  const lang = useLang()
   const R = LABEL_RAIL
   const tilt = R.tiltDeg * DEG
   const lines = useMemo(() => {
@@ -332,8 +334,8 @@ export function LabelRail({ title, body, credit, position, rotationY, width = LA
     return out
   }, [title, body, credit])
   const maps = useMaps(
-    () => carvedMaps({ width, height: R.depth, pad: 0.012, valign: 'top', pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
-    [lines, width],
+    () => carvedMaps({ lang, width, height: R.depth, pad: 0.012, valign: 'top', pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
+    [lines, width, lang],
   )
   const card = useMapped(maps, { color: '#ffffff', roughness: 0.75 })
   // the card's top edge at R.top, sloping down towards the reader
@@ -380,8 +382,8 @@ function PlinthCard({ label }: { label: PlinthLabel }) {
     return out
   }, [label, lang])
   const maps = useMaps(
-    () => carvedMaps({ width: label.width, height: R.depth - 0.012, pad: 0.008, valign: 'top', pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
-    [lines, label.width],
+    () => carvedMaps({ lang, width: label.width, height: R.depth - 0.012, pad: 0.008, valign: 'top', pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
+    [lines, label.width, lang],
   )
   const card = useMapped(maps, { color: '#ffffff', roughness: 0.75 })
   if (!maps) return null

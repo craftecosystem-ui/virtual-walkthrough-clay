@@ -16,6 +16,7 @@
  * - Optional light spill: ONE RectAreaLight whose colour follows the picture.
  */
 import { getLang, loc, tr, useLang } from '../i18n'
+import { brush, cutIn, middled, paint, readIn } from '../i18n/paint'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -243,27 +244,32 @@ function portraitCard(title: string): THREE.Texture {
   c.width = 540
   c.height = 960
   const g = c.getContext('2d')
-  if (g) {
-    const grad = g.createLinearGradient(0, 0, 0, 960)
-    grad.addColorStop(0, '#2a241f')
-    grad.addColorStop(1, '#14110f')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 540, 960)
-    g.strokeStyle = 'rgba(214, 196, 164, 0.3)'
-    g.lineWidth = 1.5
-    g.strokeRect(40, 40, 460, 880)
-    g.textAlign = 'center'
-    g.fillStyle = 'rgba(233, 223, 204, 0.62)'
-    g.font = '500 20px Inter, system-ui, sans-serif'
-    g.fillText(spread(tr('maker.meet')), 270, 430)
-    g.fillStyle = '#e9dfcc'
-    g.font = "500 44px 'Cormorant Garamond', Georgia, serif"
-    g.fillText(shortTitle(title), 270, 500, 420)
-    g.fillStyle = 'rgba(233, 223, 204, 0.5)'
-    g.font = '400 18px Inter, system-ui, sans-serif'
-    g.fillText(tr('film.portrait'), 270, 560)
-  }
-  t = new THREE.CanvasTexture(c)
+  const tex = new THREE.CanvasTexture(c)
+  const lang = getLang()
+  if (g)
+    paint(lang, () => {
+      brush(g, lang)
+      const grad = g.createLinearGradient(0, 0, 0, 960)
+      grad.addColorStop(0, '#2a241f')
+      grad.addColorStop(1, '#14110f')
+      g.fillStyle = grad
+      g.fillRect(0, 0, 540, 960)
+      g.strokeStyle = 'rgba(214, 196, 164, 0.3)'
+      g.lineWidth = 1.5
+      g.strokeRect(40, 40, 460, 880)
+      g.textAlign = 'center'
+      g.fillStyle = 'rgba(233, 223, 204, 0.62)'
+      g.font = `500 20px ${readIn(lang)}`
+      g.fillText(spread(tr('maker.meet')), 270, 415, 440)
+      g.fillStyle = '#e9dfcc'
+      g.font = `500 44px ${cutIn(lang)}`
+      g.fillText(shortTitle(title), 270, 500, 420)
+      g.fillStyle = 'rgba(233, 223, 204, 0.5)'
+      g.font = `400 18px ${readIn(lang)}`
+      g.fillText(tr('film.portrait'), 270, 575, 440)
+      tex.needsUpdate = true
+    })
+  t = tex
   t.colorSpace = THREE.SRGBColorSpace
   cards.set(key, t)
   return t
@@ -282,24 +288,29 @@ function unavailableCard(title: string): THREE.Texture {
   c.width = 1280
   c.height = 720
   const g = c.getContext('2d')
-  if (g) {
-    const grad = g.createRadialGradient(640, 360, 60, 640, 360, 820)
-    grad.addColorStop(0, '#1d1b19')
-    grad.addColorStop(1, '#0c0b0a')
-    g.fillStyle = grad
-    g.fillRect(0, 0, 1280, 720)
-    g.strokeStyle = 'rgba(214, 196, 164, 0.35)'
-    g.lineWidth = 1.5
-    g.strokeRect(80, 80, 1120, 560)
-    g.textAlign = 'center'
-    g.fillStyle = '#e9dfcc'
-    g.font = "500 58px 'Cormorant Garamond', Georgia, serif"
-    g.fillText(title, 640, 340, 1000)
-    g.fillStyle = 'rgba(233, 223, 204, 0.62)'
-    g.font = "400 24px Inter, system-ui, sans-serif"
-    g.fillText(spread(tr('film.unavailable')), 640, 410)
-  }
-  t = new THREE.CanvasTexture(c)
+  const tex = new THREE.CanvasTexture(c)
+  const lang = getLang()
+  if (g)
+    paint(lang, () => {
+      brush(g, lang)
+      const grad = g.createRadialGradient(640, 360, 60, 640, 360, 820)
+      grad.addColorStop(0, '#1d1b19')
+      grad.addColorStop(1, '#0c0b0a')
+      g.fillStyle = grad
+      g.fillRect(0, 0, 1280, 720)
+      g.strokeStyle = 'rgba(214, 196, 164, 0.35)'
+      g.lineWidth = 1.5
+      g.strokeRect(80, 80, 1120, 560)
+      g.textAlign = 'center'
+      g.fillStyle = '#e9dfcc'
+      g.font = `500 58px ${cutIn(lang)}`
+      g.fillText(title, 640, 340, 1000)
+      g.fillStyle = 'rgba(233, 223, 204, 0.62)'
+      g.font = `400 24px ${readIn(lang)}`
+      g.fillText(spread(tr('film.unavailable')), 640, 430, 1040)
+      tex.needsUpdate = true
+    })
+  t = tex
   t.colorSpace = THREE.SRGBColorSpace
   cards.set(key, t)
   return t
@@ -684,21 +695,24 @@ function PortraitStand({ w, h, centerHeight, title }: { w: number; h: number; ce
     c.width = 512
     c.height = 128
     const g = c.getContext('2d')
-    if (g) {
-      g.fillStyle = '#f3ede1'
-      g.fillRect(0, 0, 512, 128)
-      g.fillStyle = '#8a5a3b'
-      g.font = '600 18px Inter, system-ui, sans-serif'
-      g.fillText(spread(tr('maker.meet')), 24, 42)
-      g.fillStyle = '#2b2621'
-      g.font = "500 40px 'Cormorant Garamond', Georgia, serif"
-      g.fillText(shortTitle(title), 24, 94, 470)
-    }
     const t = new THREE.CanvasTexture(c)
+    if (g)
+      paint(lang, () => {
+        const { from } = brush(g, lang)
+        g.textAlign = 'start'
+        g.fillStyle = '#f3ede1'
+        g.fillRect(0, 0, 512, 128)
+        g.fillStyle = '#8a5a3b'
+        g.font = `600 18px ${readIn(lang)}`
+        g.fillText(spread(tr('maker.meet')), from(24, 512), 34, 464)
+        g.fillStyle = '#2b2621'
+        middled(g, shortTitle(title), from(24, 512), 84, 40, (px) => `500 ${px}px ${cutIn(lang)}`, 464, 66)
+        t.needsUpdate = true
+      })
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 4
     return t
-  }, [title, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [title, lang])  
   useEffect(() => () => caption.dispose(), [caption])
   const postH = centerHeight - h / 2 + 0.05
   const capY = -h / 2 - 0.11

@@ -138,6 +138,7 @@ function WallLabel({ config, position }: { config: ArtworkConfig; position: Vec3
         ],
         w,
         h,
+        lang,
       ),
     [config, lang],
   )

@@ -28,6 +28,7 @@ import { isWebGPU } from '../utils/renderer'
 import { translate, useLang, type DictKey, type Lang } from '../i18n'
 import { registerSpot } from '../lighting/SpotPool'
 import { segmentBlocked } from '../navigation/collision'
+import { brush, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { creditsTexture } from './amenityTextures'
@@ -49,7 +50,7 @@ function LimestoneCredits({ config }: ModelProps) {
   const lang = useLang()
   const kicker = str(config, 'kicker', '') || translate(lang, 'partners.presented')
   const logo = str(config, 'logo', '/brand/dc-handicrafts.png')
-  const tex = useAsyncTexture(() => creditsTexture(kicker, logo, w, h), [kicker, logo, w, h])
+  const tex = useAsyncTexture(() => creditsTexture(kicker, logo, w, h, lang), [kicker, logo, w, h, lang])
   const parts = useBuilt(geoKey('credits-panel', config), () => {
     const b = new Builder()
     const f = 0.018
@@ -205,7 +206,7 @@ function partnersLayout() {
 }
 
 async function partnersGround(lang: Lang): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+  await ensureWallFonts(lang)
   const s = 1400
   const cv = document.createElement('canvas')
   cv.width = Math.round(PANEL.w * s)
@@ -214,16 +215,17 @@ async function partnersGround(lang: Lang): Promise<THREE.CanvasTexture> {
   ctx.fillStyle = PARTNERS_GROUND
   ctx.fillRect(0, 0, cv.width, cv.height)
   const L = partnersLayout()
+  brush(ctx, lang)
   ctx.textAlign = 'center'
   ctx.fillStyle = '#6a5040'
-  const sans = 'Inter, "Noto Sans Devanagari", "Noto Sans Bengali", "Helvetica Neue", Arial, sans-serif'
+  const sans = readIn(lang)
   for (const it of L.items) {
     const text = translate(lang, it.kicker)
     ctx.font = `600 ${Math.round(KICKER_CAP * 1.32 * s)}px ${sans}`
-    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = lang === 'en' ? `${Math.round(KICKER_CAP * 0.28 * s)}px` : '0px'
-    ctx.fillText(lang === 'en' ? text.toUpperCase() : text, cv.width / 2, it.kickerBase * s)
+    space(ctx, Math.round(KICKER_CAP * 0.28 * s))
+    ctx.fillText(lang === 'en' ? text.toUpperCase() : text, cv.width / 2, it.kickerBase * s, cv.width * 0.92)
   }
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px'
+  space(ctx, 0)
   // a hairline between the two partners
   ctx.fillStyle = 'rgba(106,80,64,0.35)'
   ctx.fillRect(cv.width * 0.36, L.dividerY * s, cv.width * 0.28, Math.max(2, 0.0025 * s))

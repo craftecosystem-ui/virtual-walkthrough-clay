@@ -9,7 +9,8 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useFocusTrap } from '../a11y/focus'
-import { dayIn, getLang, tr, useT, type DictKey } from '../i18n'
+import { dayIn, getLang, languageOf, tr, useT, type DictKey, type Lang } from '../i18n'
+import { cutIn, readIn } from '../i18n/paint'
 import { useXT, xt, type XKey } from '../spectacle/experienceText'
 import { useClayStudio } from '../studio/clayStore'
 import { useMuseum } from '../state/store'
@@ -283,9 +284,31 @@ function roundelSvg(id: string, size: number) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#c98a62"/><circle cx="50" cy="50" r="40" fill="#a35d3e"/><g transform="translate(50 50) scale(0.66) translate(-50 -50)">${g('rgba(255,224,190,.55)', 1.1, 6)}${g('rgba(58,22,9,.75)', -0.8, 6)}${g('#7e3d24', 0, 5)}</g></svg>`
 }
 
+/** The page's own @font-face rules for the letters this sheet needs: a new window has none of them. */
+function faceRules(families: string): string {
+  const out: string[] = []
+  for (const sheet of document.styleSheets) {
+    let rules: CSSRuleList
+    try {
+      rules = sheet.cssRules
+    } catch {
+      continue
+    }
+    for (const r of rules) {
+      if (!(r instanceof CSSFontFaceRule)) continue
+      const name = r.style.getPropertyValue('font-family').replace(/["']/g, '')
+      if (families.includes(name)) out.push(r.cssText.replace(/url\("([^"]+)"\)/g, (_, u: string) => `url("${new URL(u, sheet.href ?? location.href).href}")`))
+    }
+  }
+  return out.join('\n')
+}
+
 function printCertificate() {
   const { completedAt } = usePassport.getState()
-  const lang = document.documentElement.lang || 'en'
+  const l = languageOf(getLang())
+  const cut = cutIn(l.id as Lang)
+  const read = readIn(l.id as Lang)
+  const en = l.id === 'en'
   const date = (() => {
     try {
       return dayIn(getLang(), new Date(completedAt ?? Date.now()))
@@ -294,21 +317,22 @@ function printCertificate() {
     }
   })()
   const roundels = STAMPS.map((d) => `<figure>${roundelSvg(d.id, 74)}<figcaption>${esc(stampName(d.id))}</figcaption></figure>`).join('')
-  const html = `<!doctype html><html lang="${esc(lang || 'en')}"><head><meta charset="utf-8"><title>${esc(xt('xp.certTitle'))} — ${esc(tr('site.title'))}</title>
+  const html = `<!doctype html><html lang="${l.tag}" dir="${l.dir}"><head><meta charset="utf-8"><title>${esc(xt('xp.certTitle'))} — ${esc(tr('site.title'))}</title>
 <style>
+${faceRules(`${cut}, ${read}`)}
 @page { size: A4 landscape; margin: 12mm; }
-body { margin: 0; font-family: 'Cormorant Garamond', Garamond, 'Times New Roman', serif; color: #2b1d14; background: #f3e6d4; }
+body { margin: 0; font-family: ${cut}; color: #2b1d14; background: #f3e6d4; }
 .sheet { min-height: 100vh; box-sizing: border-box; padding: 28px 40px; border: 10px solid #b9784f; outline: 2px solid #7e3d24; outline-offset: -18px; display: grid; grid-template-columns: 1fr 220px; gap: 28px; align-items: start; }
-h1 { font-weight: 500; font-size: 44px; margin: 6px 0 4px; letter-spacing: .01em; }
-.k { font: 500 11px/1 Inter, system-ui, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: #7e3d24; }
-p { font-size: 19px; margin: 0 0 18px; font-style: italic; }
+h1 { font-weight: 500; font-size: 44px; margin: 6px 0 4px; line-height: ${en ? 'normal' : 1.6}; }
+.k { font: 500 ${en ? '11px/1' : '13px/1.6'} ${read}; letter-spacing: ${en ? '.3em' : 0}; text-transform: uppercase; color: #7e3d24; }
+p { font-size: 19px; margin: 0 0 18px; ${en ? 'font-style: italic' : 'line-height: 1.8'}; }
 .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px 6px; }
 figure { margin: 0; display: grid; justify-items: center; gap: 4px; }
-figcaption { font: 500 10px/1.2 Inter, system-ui, sans-serif; text-align: center; }
-.pot { text-align: center; } .pot svg { width: 200px; height: 220px; } .pot div { font: 500 11px/1 Inter, system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #7e3d24; }
+figcaption { font: 500 10px/1.35 ${read}; text-align: center; }
+.pot { text-align: center; } .pot svg { width: 200px; height: 220px; } .pot div { font: 500 11px/1.4 ${read}; letter-spacing: ${en ? '.2em' : 0}; text-transform: uppercase; color: #7e3d24; }
 </style></head><body><div class="sheet"><div><div class="k">${esc(tr('site.title'))}</div><h1>${esc(xt('xp.certTitle'))}</h1><p>${esc(xt('xp.certText', { date }))}</p><div class="grid">${roundels}</div></div>
 <div class="pot"><svg viewBox="0 0 100 100"><ellipse cx="50" cy="90" rx="30" ry="4" fill="rgba(60,25,10,.18)"/><path d="${potPath()}" fill="#9a5537" stroke="#5a2a14" stroke-width="1.2"/></svg><div>${esc(xt('xp.certPot'))}</div></div></div>
-<script>window.onload = function () { setTimeout(function () { window.print() }, 300) }</script></body></html>`
+<script>window.onload = function () { document.fonts.ready.then(function () { setTimeout(function () { window.print() }, 300) }) }</script></body></html>`
   const w = window.open('', '_blank', 'width=1100,height=780')
   if (!w) return
   w.document.open()
