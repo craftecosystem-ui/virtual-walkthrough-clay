@@ -112,10 +112,22 @@ const bad = (field: string, message: string): never => {
 }
 
 export const TOUR_MAX_STOPS = 80
+/** What a stop of "Earth to Fire" may carry besides (src/museum/config/tour.ts TourStop; perches: src/museum/navigation/perch.ts PERCH_IDS). */
+export const TOUR_CHAPTERS = ['earth', 'water', 'hand', 'air', 'fire', 'return']
+export const TOUR_PERCHES = ['duplex', 'sky-rim', 'sphere-well']
+const isWord = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 60
+/** Its music, light, moments and hour: known keys only. Null when it is none. */
+function cleanCue(v: unknown): Record<string, unknown> | null {
+  if (!isRecord(v)) return null
+  const out: Record<string, unknown> = {}
+  for (const k of ['music', 'light', 'time', 'until']) if (v[k] !== undefined) { if (!isWord(v[k])) return null; out[k] = v[k] }
+  if (v.fx !== undefined) { if (!Array.isArray(v.fx) || v.fx.length > 20 || !v.fx.every(isWord)) return null; out.fx = v.fx }
+  return out
+}
 
 /**
  * Validate a tour (PUT /api/admin/content/tour): every stop `{ id, place, title, text, view: { x, z, yawDeg,
- * pitchDeg? }, item?: { kind, id }, dwellSec?, i18n?, narrationAudio? }`. Throws a 400 whose body names the
+ * pitchDeg? }, item?: { kind, id }, dwellSec?, i18n?, narrationAudio?, chapter?, cue?, perch?: { id, t } }`. Throws a 400 whose body names the
  * field (`stops[2].view.x`); returns the stops as stored (unknown keys dropped).
  */
 export function validateTour(input: unknown): Record<string, unknown>[] {
@@ -166,6 +178,13 @@ export function validateTour(input: unknown): Record<string, unknown>[] {
         audio[lang] = url
       }
       if (Object.keys(audio).length) out.narrationAudio = audio
+    }
+    if (s.chapter !== undefined) out.chapter = TOUR_CHAPTERS.includes(s.chapter as string) ? s.chapter : bad(`${at}.chapter`, `Stop ${n}: “chapter” must be one of ${TOUR_CHAPTERS.join(', ')}.`)
+    if (s.cue !== undefined) out.cue = cleanCue(s.cue) ?? bad(`${at}.cue`, `Stop ${n}: “cue” holds short words for music, light, time and until, and a list of them for fx.`)
+    if (s.perch !== undefined) {
+      const p = s.perch
+      if (!isRecord(p) || !TOUR_PERCHES.includes(p.id as string) || !num(p.t) || p.t < 0 || p.t > 1) return bad(`${at}.perch`, `Stop ${n}: “perch” needs an id (${TOUR_PERCHES.join(', ')}) and a place on it from 0 to 1.`)
+      out.perch = { id: p.id, t: p.t }
     }
     return out
   })
