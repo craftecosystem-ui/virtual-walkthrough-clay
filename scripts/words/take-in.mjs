@@ -15,7 +15,7 @@ import { LANGUAGES } from '../../src/museum/i18n/languages.ts'
 import { faults } from './faults.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), args = process.argv.slice(2), after = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-const id = args[0], show = args.includes('--show'), from = after('--from') ?? process.env.WORDS_FROM ?? 'D:/agent/work/languages/kit/clay', fresh = new Set((after('--new') ?? '').split(',').filter(Boolean).map(Number))
+const id = args[0], show = args.includes('--show'), from = after('--from') ?? process.env.WORDS_FROM ?? path.resolve(import.meta.dirname, '../../../kit/clay'), fresh = new Set((after('--new') ?? '').split(',').filter(Boolean).map(Number))
 const stone = after('--stone') ?? path.join(from, '../stone')
 const stop = (say) => { console.error(say); process.exit(1) }
 const l = LANGUAGES.find((x) => x.id === id && x.id !== 'en') ?? stop(`which language? ${LANGUAGES.filter((x) => x.id !== 'en').map((x) => x.id).join(' ')}`)
