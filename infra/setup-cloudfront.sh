@@ -4,7 +4,7 @@
 # Idempotent: an existing OAC / response-headers policy / distribution (matched by name / Comment)
 # is reused; the bucket policy statement is merged (the public-read statement is kept).
 #
-#   BUCKET=hand-block-museum-media-626159998512 REGION=ap-south-1 S3_PREFIX= ./infra/setup-cloudfront.sh
+#   BUCKET=<bucket> REGION=ap-south-1 S3_PREFIX= ./infra/setup-cloudfront.sh
 #   (S3_PREFIX is the app's S3_PREFIX, e.g. museum/; empty when the app has none)
 #
 # What it does (see infra/cloudfront.md):

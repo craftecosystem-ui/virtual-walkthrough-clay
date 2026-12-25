@@ -47,7 +47,7 @@ const arg = (k) => {
   return i >= 0 ? args[i + 1] : undefined
 }
 const SRC = path.resolve(
-  arg('--src') ?? process.env.SOURCED_SRC ?? 'C:/Users/anujk/AppData/Local/Temp/claude/C--dev-IIT-virtual-walkthrough/e0114da7-a983-4e19-9a07-2cecf243c37c/scratchpad/grand/models',
+  arg('--src') ?? process.env.SOURCED_SRC ?? 'sourced-originals',
 )
 const ONLY = arg('--only')?.split(',')
 const FORCE = args.includes('--force')
