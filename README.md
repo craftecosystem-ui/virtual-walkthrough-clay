@@ -184,11 +184,11 @@ from the forecourt are ready; the rest of the museum is prepared in the backgrou
 | Data | `pg` against Supabase Postgres 17, or `node:sqlite` locally; AWS SDK v3 for S3 |
 | Capture | glTF Transform 4 and meshoptimizer in Web Workers, DZI tiling in the browser |
 | Models | procedural clay models in `src/museum/models`, the workshop team's scans in `public/models/team`, and freely licensed scans from the Cleveland Museum of Art, the Hunt Museum, the Smithsonian, Wikimedia Commons, Sketchfab, Poly Haven and ambientCG in `public/models/sourced`, credited on `/credits` |
-| Tooling | Node.js 24, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
+| Tooling | Node.js 26, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
 
 ## <img src="docs/readme-kit/assets/icons/rocket.svg" width="32" align="top" alt="">&nbsp; Quick start
 
-1. Install Node.js 24 and the dependencies.
+1. Install Node.js 26 and the dependencies.
 
    ```bash
    npm install
