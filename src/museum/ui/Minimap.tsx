@@ -5,10 +5,10 @@ import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { FLOOR_PLAN } from '../config/plan'
 import { MUSEUM } from '../config/museum'
-import { SCENE_OBJECTS } from '../config/objects'
 import { IconMap, IconMinus } from './icons'
-import { RoomName } from './RoomName'
-import { translate, useLang, useT, type Lang } from '../i18n'
+import { RoomName, useRoomNames } from './RoomName'
+import { K, PLAN_OBJECTS } from './planRooms'
+import { useLang, useT } from '../i18n'
 import { zoneName } from '../i18n/content'
 import { perchZone, usePerch } from '../navigation/perch'
 import { setting } from '../sutradhar/settings'
@@ -66,32 +66,6 @@ export const MAP_ASPECT = (B.maxX - B.minX) / (B.maxZ - B.minZ)
 
 const VIEWBOX = `${B.minX} ${B.minZ} ${B.maxX - B.minX} ${B.maxZ - B.minZ}`
 
-/**
- * Marks and labels are sized in plan metres: the grand plan is about 2.2 times the size of the
- * pavilion they were drawn for, so they grow with it and keep their size on screen.
- */
-const K = 2.2
-
-interface ZoneLabel {
-  small: string
-  big?: string
-  /** Font size in metres (plan units). */
-  size: number
-}
-
-/** Label shown in the plan; the three galleries use a big letter. */
-function zoneLabel(id: ZoneId, lang: Lang = 'en'): ZoneLabel {
-  const short = zoneName(id, lang, true)
-  if (id.startsWith('ring-')) return { small: translate(lang, 'map.gallery'), big: id.slice(-1).toUpperCase(), size: 0.72 * K }
-  if (id === 'entrance-court') return { small: short, size: 1.05 * K }
-  // the Parikrama is a narrow band round the ring: a smaller label keeps it off the galleries'
-  if (id.startsWith('parikrama-')) return { small: short, size: 0.5 * K }
-  return { small: short, size: 0.7 * K }
-}
-
-/** Furniture & installations drawn faintly for orientation (skip foliage/props). */
-const PLAN_OBJECTS = SCENE_OBJECTS.filter((o) => o.footprint && !['tree', 'planter'].includes(o.kind))
-
 /** Polygon points of an oriented footprint (rotation about +y, three.js convention). */
 function footprintPoints(x: number, z: number, rotationY: number, w: number, d: number) {
   const ux = Math.cos(rotationY)
@@ -121,11 +95,14 @@ export function Minimap() {
   const selection = useMuseum((s) => s.selection)
   const inspecting = useMuseum((s) => s.inspecting)
   const markerRef = useRef<SVGGElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   const t = useT()
   const lang = useLang()
   const size = setting('map', 'size')
   const floor = setting('map', 'floor')
   const here = setting('map', 'here')
+  const letters = setting('map', 'letters')
+  const { names, places } = useRoomNames(svgRef, lang, mapOpen && phase === 'entered', letters)
   const [current, setCurrent] = useState<ZoneId | undefined>(undefined)
   // on a perch (the Sky Rim, the balcony, the Sphere Well) the plan shows a badge at its place
   const perchOn = usePerch((s) => s.perch?.zone ?? null)
@@ -204,7 +181,7 @@ export function Minimap() {
               <IconMinus />
             </button>
           </div>
-          <svg className="ui-map__svg" viewBox={VIEWBOX} style={{ aspectRatio: String(MAP_ASPECT), ['--map-aspect' as string]: String(MAP_ASPECT) }} role="group" aria-label={t('map.group')}>
+          <svg ref={svgRef} className="ui-map__svg" viewBox={VIEWBOX} style={{ aspectRatio: String(MAP_ASPECT), ['--map-aspect' as string]: String(MAP_ASPECT) }} role="group" aria-label={t('map.group')}>
             <defs>
               <radialGradient id="ui-map-cone" cx="0" cy="0" r={CONE_LEN} gradientUnits="userSpaceOnUse">
                 <stop offset="0" stopColor="#8a5a3b" stopOpacity="0.42" />
@@ -222,9 +199,7 @@ export function Minimap() {
 
             {FLOOR_PLAN.zones.map((pz) => {
               const z = ZONES.find((zz) => zz.id === pz.id)!
-              const l = zoneLabel(z.id, lang)
-              const cx = pz.cx
-              const cy = pz.cz
+              const name = names.find((n) => n.room === z.id)
               const isCur = current === z.id
               return (
                 <g key={z.id} className={`ui-map__zone-g${isCur ? ' is-current' : ''}`}>
@@ -246,18 +221,7 @@ export function Minimap() {
                   >
                     <title>{t(isClosed(z.id) ? 'rooms.closed' : 'map.goTo', { room: zoneName(z.id, lang) })}</title>
                   </path>
-                  {l.big ? (
-                    <>
-                      <text className="ui-map__label" x={cx} y={cy - 1.75 * K} style={{ fontSize: l.size * setting('map', 'letters') }}>
-                        {l.small}
-                      </text>
-                      <text className="ui-map__label ui-map__label--big" x={cx} y={cy + 0.35 * K}>
-                        {l.big}
-                      </text>
-                    </>
-                  ) : (
-                    <RoomName text={l.small} size={l.size * setting('map', 'letters')} x={cx} y={cy} className={`ui-map__label${l.size >= 1 ? ' ui-map__label--room' : ''}`} />
-                  )}
+                  {name && <RoomName name={name} place={places.get(z.id)} letters={letters} className={`ui-map__label${name.size >= 1 ? ' ui-map__label--room' : ''}`} />}
                 </g>
               )
             })}
