@@ -54,6 +54,24 @@ function thing(x: number, z: number, turn: number, w: number, d: number): Solid 
   }
 }
 
+/** Is a point in the first outline and in none of the others? Asked row by row, so where a row crosses the outlines is reckoned once. */
+function byRows(outlines: [number, number][][]) {
+  let row = NaN
+  let crossings: number[][] = []
+  return (x: number, y: number) => {
+    if (y !== row) {
+      row = y
+      crossings = outlines.map((points) =>
+        points.flatMap(([xi, yi], i) => {
+          const [xj, yj] = points[(i || points.length) - 1]
+          return yi > y !== yj > y ? [((xj - xi) * (y - yi)) / (yj - yi) + xi] : []
+        }),
+      )
+    }
+    return crossings.every((xs, n) => (xs.filter((c) => x < c).length % 2 === 1) === (n === 0))
+  }
+}
+
 let ground: Ground | null = null
 export function planGround(): Ground {
   if (ground) return ground
@@ -64,10 +82,11 @@ export function planGround(): Ground {
     cell: 0.25,
     rooms: FLOOR_PLAN.zones.map(({ id }) => {
       const { rect, shape } = ZONES.find((z) => z.id === id)!
+      const within = shape && (shape.kind === 'poly' ? byRows([shape.points, ...(shape.holes ?? [])]) : (x: number, y: number) => shapeContains(shape, x, y))
       return {
         id,
         box: { x0: rect.minX, y0: rect.minZ, x1: rect.maxX, y1: rect.maxZ },
-        has: (x: number, y: number) => (shape ? shapeContains(shape, x, y) : x >= rect.minX && x <= rect.maxX && y >= rect.minZ && y <= rect.maxZ),
+        has: (x: number, y: number) => (within ? within(x, y) : x >= rect.minX && x <= rect.maxX && y >= rect.minZ && y <= rect.maxZ),
         open: id === 'entrance-court',
       }
     }),
