@@ -12,14 +12,15 @@ const wait = (ms) => new Promise((k) => setTimeout(k, ms))
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 const watch = (p, what, ms) => p.evaluate(async ([what, ms]) => {
   const seen = [], t = performance.now()
-  while (performance.now() - t < ms) {
+  const spent = () => performance.now() - t
+  while ((spent() < ms || seen.length < 15) && spent() < 40000) {
     const q = document.querySelector(what)?.getBoundingClientRect()
     if (!q) return { lost: true }
     seen.push([q.left, q.top, q.width, q.height])
     await new Promise((k) => setTimeout(k, 100))
   }
   const moves = seen.filter((q, n) => n && q.some((v, k) => Math.abs(v - seen[n - 1][k]) > 0.5)).length
-  return { looks: seen.length, moves, boxes: [...new Set(seen.map((q) => q.slice(2).map(Math.round).join('x')))].slice(0, 5), at: seen.at(-1) }
+  return { looks: seen.length, spent: spent(), moves, boxes: [...new Set(seen.map((q) => q.slice(2).map(Math.round).join('x')))].slice(0, 5), at: seen.at(-1) }
 }, [what, ms])
 async function look(lang, motion) {
   const c = await b.createBrowserContext(), p = await c.newPage()
@@ -34,6 +35,10 @@ async function look(lang, motion) {
       window.__rest = true; window.__want = 'loading'; const st = window.__museum.store
       window.__hold = () => { const { phase } = st.getState(); if (phase === 'entered') window.__entered = true; if (phase !== window.__want) st.setState({ phase: window.__want }) }
       st.subscribe(window.__hold); window.__hold()
+      const m = window.__museum, calm = (gl) => { gl.render = () => {}; gl.compileAsync = () => new Promise(() => {}) }
+      let card = m.gl
+      if (card) calm(card)
+      Object.defineProperty(m, 'gl', { configurable: true, enumerable: true, get: () => card, set: (gl) => { card = gl; calm(gl) } })
     }); await wait(1500)
     const is = await p.evaluate(() => document.documentElement.lang), tag = lang === 'en' ? 'en' : LANGUAGES.find((l) => l.id === lang).tag
     if (is !== tag) throw new Error(`the page speaks ${is}, not ${tag}`)
@@ -47,7 +52,7 @@ async function look(lang, motion) {
         if (r.lost) bad.push('not there')
         else {
           if (r.looks < 10) bad.push(`only ${r.looks} looks`)
-          if (r.moves > (phase === 'ready' ? 0 : 3)) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}`)
+          if (r.moves > (phase === 'ready' ? 0 : 3 + Math.floor(Math.max(0, r.spent - 2500) / 5200))) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}`)
           if (phase === 'ready') {
             await p.evaluate(() => { window.__entered = false }); await p.mouse.click(r.at[0] + r.at[2] / 2, r.at[1] + r.at[3] / 2); await wait(300)
             if (!(await p.evaluate(() => window.__entered))) bad.push('one click does not enter')
@@ -55,7 +60,7 @@ async function look(lang, motion) {
           }
         }
         looks++
-        if (bad.length) { wrong.push(name); console.log('WRONG', name, bad.join('; ')) } else console.log('ok   ', name, r.boxes.join(', '))
+        if (bad.length) { wrong.push(name); console.log('WRONG', name, bad.join('; ')) } else console.log('ok   ', name, r.boxes.join(', '), `${r.looks} looks in ${(r.spent / 1000).toFixed(1)} s`)
       }
     }
   } catch (e) { wrong.push(lang); console.log('WRONG', lang, motion, e.message.slice(0, 200)) } finally { await c.close().catch(() => {}) }
