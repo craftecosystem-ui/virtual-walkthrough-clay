@@ -184,7 +184,7 @@ and at start-up. Master addresses are mirrored into the list as read-only `maste
 `db:migrate`; removing an address from the env var removes its row and rights. Because both apps re-sync those rows
 on every cold start, `MASTER_ADMIN_EMAILS` must be the same in both deployments.
 
-Access-list roles apply only to verified addresses, because password sign-up does not prove email ownership.
+Roles, from the access list or given by hand, apply only to verified addresses, because password sign-up does not prove email ownership.
 Staff sign in with Google once; afterwards password sign-in keeps the role too. Linking Google to an unverified
 password account with the same email clears that password and revokes its sessions.
 
