@@ -159,7 +159,7 @@ export async function totemTexture(lines: SignLine[], facing: Compass | number, 
       const en = zoneName(ln.zone, 'en')
       const es = fit(ctx, en, 400, rowH * 0.15, SANS, W - tx - pad * 0.6)
       ctx.font = `400 ${es}px ${SANS}`
-      ctx.fillStyle = 'rgba(239,227,200,0.62)'
+      ctx.fillStyle = 'rgba(239,227,200,0.8)'
       ctx.fillText(en, from(tx, W), y + size * 0.1 + es * (airy(lang) > 1.5 ? 2.3 : 1.7))
     }
     // hairline between rows
