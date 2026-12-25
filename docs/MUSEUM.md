@@ -18,6 +18,7 @@ guide is for the code and the bundled defaults in `src/museum/config`.
 | [Project structure](#project-structure) | where each part of the scene lives |
 | [Content](#content) | hung works, podium pieces, surfaces and scans |
 | [Automatic frames](#automatic-frames) | how a frame is sized from the image |
+| [Languages](#languages) | the one list, where the words are, how one is changed |
 | [Light and graphics](#light-and-graphics) | time of day, weather, diyas, path tracing, tiers, start-up, the pieces' light |
 | [Rides, moments and the passport](#rides-moments-and-the-passport) | perches, the kiln film, cues, stamps |
 | [Live tours, presence, VR and AR](#live-tours-presence-vr-and-ar) | the social and immersive layer |
@@ -44,8 +45,9 @@ guide is for the code and the bundled defaults in `src/museum/config`.
 | `?quality=low\|medium\|high\|ultra\|auto` | force a graphics tier (also in the HUD) |
 | `?autostart` | skip *Enter* once loading completes; `&tour` starts the guided tour |
 | `?static` | ignore the backend: bundled content, social features hidden |
-| `?lang=en\|hi\|bn` | English, Hindi or Bengali |
-| `?review` | curator review: every tradition's name, place and caption shows (this site only) |
+| `?lang=hi`, `ta`, `ur` ... | opens the pavilion and its pages in that language; the codes are in `src/museum/i18n/languages.ts` |
+| `?review` | curator review: every tradition's name, place and caption shows (this site only). Framed by Sutradhar it also shows the pavilion beside its forms |
+| `?preview=<token>` | drafts from Sutradhar, for whoever holds a signed link ([BACKEND.md](BACKEND.md#sutradhar-the-common-office)) |
 | `?noarrival` | skip the arrival flight (also skipped with `?autostart`, `?tour`, or after the first visit of the session) |
 | `?perch=0` | no rides for this session |
 | `?spectacle=off` | the Lite form of every moment: no shafts, motes, halos, mirror, smoke or grade |
@@ -70,6 +72,7 @@ Old links that put these parameters on `/` are redirected to `/gallery` with the
 | `/makers/<id>` | a maker's server-rendered profile (hidden while the profile is a stand-in) |
 | `/credits` | every sourced model and material, with its author, source and licence |
 | `/admin` | the admin (see [BACKEND.md](BACKEND.md)) |
+| `/sutradhar` | the common office of all the museums, for staff |
 
 ## The building
 
@@ -208,11 +211,12 @@ src/museum/
   live/          presence, docent tours, chat            xr/      VR rig, AR view
   studio/        the potter's wheel (taken down for now) staff/   in-museum tools for curators
   ui/            entry screen, HUD, info panel, minimap, help, light and weather, photo mode
-  i18n/          English, Hindi, Bengali                 a11y/    accessibility layer and settings
+  i18n/          English and twenty-two more languages   a11y/    accessibility layer and settings
+  sutradhar/     what curators set for all the museums   office.ts  where Sutradhar is on this site
   share/         deep links and QR codes                 pwa/     service worker
   api/ analytics/ effects/ exhibits/ state/              backend client, tracker, post FX, frames, stores
 app/             Next.js pages: landing, gallery, guide, qr, makers, credits, admin, api/**/route.ts, media
-src/admin/       the admin client app (byte-identical with the hand block museum's)
+src/admin/       the admin client app (the same code as the hand block museum's, but for a few files)
 src/server/      backend: database, storage, auth, content store, handlers
 public/          artworks, models (cc0, sourced), textures, audio, brand, landing frames
 ```
@@ -294,7 +298,7 @@ full screen, keyboard and a centimetre scale bar when `physicalWidth` is set.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   I["Image loads<br/>pixel width, height"] --> F{"physicalWidth<br/>set?"}
   F -->|yes| P["Size 1:1<br/>from metres"]
   F -->|no| T["Fit inside<br/>max size minus borders"]
@@ -310,12 +314,25 @@ The aspect ratio is never changed. A missing image renders an intentional *Image
 breaking the scene. Frame styles in `config/frames.ts`: `frameless`, `textile-panel`, `thin-black`, `white`,
 `natural-wood`, `dark-wood`, `brass-slim`, `float-walnut`.
 
+## Languages
+
+`src/museum/i18n/languages.ts` is the one list: English and the twenty-two languages of the Eighth Schedule. Everything reads it, the
+admin too. A visitor meets only those with `shown: true`; today that is all of them. Urdu, Kashmiri and Sindhi run from right to
+left; the building, the plan and the sun's day stay as they are.
+
+The words are written in English first (`en.ts`, `more/`, and the config for works and rooms). Each other language lies in `words/<language>.json`;
+`made-from/` keeps the English each text was made from, so a text whose English has changed is found. `node scripts/words/take-in.mjs`
+takes in new words and refuses a text with a fault; `node scripts/words/loose.mjs` finds words typed straight into a page. The letters are served
+from here and fetched only for the language chosen. Reading aloud uses the device's own voice for the language; without one the captions stay as long as they take to read.
+
+All twenty-two are drafts (`draft: true`) until a fluent reader has gone through them, and the pavilion says so.
+
 ## Light and graphics
 
 | Feature | Where | How it works |
 |---|---|---|
 | Time of day | HUD, **T**, *Light and weather* | Morning, Midday, Golden hour, Dusk, Night (`config/lighting.ts`). The circle of daylight from the oculus moves across the court and the lotus opens with the sun. The sun, the dial and the hour lines in the court's floor follow the visitor's own clock and place (`lighting/place.ts`): guessed from the time zone, or, after *Use my location*, the device's position rounded to 0.1°, kept on the device, sent nowhere, forgotten with one press. `scripts/sun-places.mjs` takes pictures of five places. |
-| Weather | *Light and weather* | monsoon rain (`lighting/weather`) |
+| Weather | *Light and weather* | monsoon rain (`lighting/weather`): the sky closes, the water rings and floors get wet, with at most one slow brightening in twenty seconds, none with reduced motion. It passes by itself |
 | Diyas | `config/diyas.ts`, `lighting/diyas` | oil lamps lit at dusk |
 | Track light | `LIGHTING.track` | 3000 K, partly adapted towards neutral, as the drawings' "warm white to neutral" asks |
 | Ray-traced photos | photo mode, `effects/PathTracer.tsx` | hold still and the view is progressively path-traced with three-gpu-pathtracer; the BVH builds in a worker from the zones shown; any failure falls back to raster. Photo mode also offers framed views (the dome's eye, the herd, the Red Room). |
@@ -415,6 +432,8 @@ These need Chrome and a running server; CI runs the unit tests, the Postgres que
 | `node scripts/load-profile.mjs` | load time, long tasks, transfer by type |
 | `node scripts/live-presence-test.mjs`, `node scripts/xr-emulator-test.mjs` | presence and a live tour across two browsers; the XR emulator |
 | `npm run optimize:assets` | meshopt and WebP GLBs, WebP artwork variants, then a render check |
+| `node scripts/look/still.mjs <url>`, `node scripts/look/fit.mjs` | the opening screen rests and opens at the first click; the loading screen fits every window, in every language |
+| `node scripts/gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `npm run test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
 
 ## Packages held back

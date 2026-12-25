@@ -7,9 +7,9 @@
 
 The pavilion runs as a pure static experience from the bundled `src/museum/config`, and the same Next.js app
 also hosts a backend: editable content per exhibition, a media library, makers, visitor accounts (favourites,
-guestbook, comments), visitor pieces, anonymous analytics, client error reports and the admin. The backend, the
-admin and the migrations are byte-identical with the hand block printing museum's; this build answers for
-`site = 'clay'` only. Every endpoint is in [API.md](API.md).
+guestbook, comments), visitor pieces, anonymous analytics, client error reports and the admin. The migrations are
+byte-identical with the hand block printing museum's, and the backend and the admin are the same code but for a few files;
+this build answers for `site = 'clay'` only. Every endpoint is in [API.md](API.md).
 
 | Section | What it covers |
 |---|---|
@@ -21,7 +21,8 @@ admin and the migrations are byte-identical with the hand block printing museum'
 | [Content, history and conflicts](#content-history-and-conflicts) | versions, revisions, trash, stale saves |
 | [Exhibitions, makers and analytics](#exhibitions-makers-and-analytics) | multi-exhibition, maker profiles, heatmaps, retention |
 | [The potter's wheel and the Visitors' Shelf](#the-potters-wheel-and-the-visitors-shelf) | the studio, taken down for now, and moderation |
-| [Two museums, one database](#two-museums-one-database) | site scoping with the hand block museum |
+| [Sutradhar, the common office](#sutradhar-the-common-office) | what curators set for every museum in one place |
+| [Three museums, one database](#three-museums-one-database) | site scoping with the museums of cloth and stone |
 | [Deploy](#deploy) | Vercel, GitHub Actions, shared resources |
 | [Security](#security) | the controls in one table |
 
@@ -43,7 +44,7 @@ and local disk.
 
 > [!CAUTION]
 > Never run `vercel env pull .env.local`: it overwrites the file with plain `DATABASE_URL` and points local
-> development at the production database, which the hand block museum shares.
+> development at the production database, which two other museums share.
 
 ```bash
 npm run db:migrate                     # apply supabase/migrations to DATABASE_URL (or create SQLite), seed if empty, re-sync staff roles
@@ -54,7 +55,7 @@ USE_REMOTE=1 npm run db:tls-check      # read-only: the server certificate verif
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   R["Request<br/>app/api/**/route.ts"] --> W["route() wrapper<br/>src/server/http.ts"]
   W --> O{"Same origin<br/>on a write?"}
   O -->|no| X["403"]
@@ -84,6 +85,7 @@ flowchart LR
 | `src/server/contentStore.ts` | content rows, version, revisions, seeding from the bundled content |
 | `src/server/site.ts` | the site every query is scoped to, `metaKey()`, `runAsSite()` for tests |
 | `src/server/audit.ts` | the activity log |
+| `src/server/sutradhar.ts`, `src/museum/sutradhar` | what is read from Sutradhar's tables, and the list of what may be set |
 | `src/server/handlers/` | content, exhibitions, artisans, auth, favourites, comments, prints, media, deep zoom, analytics, curator analytics, errors, users, live, overview |
 | `supabase/migrations/` | the Postgres schema, mirrored for SQLite in `src/server/db/sqlite.ts` |
 
@@ -163,8 +165,8 @@ Curators also get placement and tour tools inside the pavilion itself (staff mod
 
 Every admin Route Handler enforces the minimum role server-side (`requireCurator()`, `requireAdmin()`,
 `requireMaster()` in `src/server/http.ts`; 401 signed out, 403 too low). The admin UI only hides what a role
-cannot use. Users, sessions and the access list are shared with the hand block museum, so a curator signs in once
-and has the same role in both admins.
+cannot use. Users, sessions and the access list are shared with the other two museums, so a curator has one account
+and the same role in all three.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
@@ -178,11 +180,11 @@ flowchart TD
   class AL accent
 ```
 
-The access list (master only) holds emails (`person@iitkgp.ac.in`) or whole domains (`@iitkgp.ac.in`) with the
+The access list (master only) holds emails (`person@example.org`) or whole domains (`@example.org`) with the
 role they grant, curator or admin. The effective role is recomputed on every sign-in, whenever the list changes
 and at start-up. Master addresses are mirrored into the list as read-only `master` rows on every start and
-`db:migrate`; removing an address from the env var removes its row and rights. Because both apps re-sync those rows
-on every cold start, `MASTER_ADMIN_EMAILS` must be the same in both deployments.
+`db:migrate`; removing an address from the env var removes its row and rights. Because every app re-syncs those rows
+on every cold start, `MASTER_ADMIN_EMAILS` must be the same in all deployments.
 
 Roles, from the access list or given by hand, apply only to verified addresses, because password sign-up does not prove email ownership.
 Staff sign in with Google once; afterwards password sign-in keeps the role too. Linking Google to an unverified
@@ -271,17 +273,37 @@ stateDiagram-v2
 Submissions are rate-limited per session and per IP, at most six may wait per session, and new ones are refused
 while 400 wait for review.
 
-## Two museums, one database
+## Sutradhar, the common office
 
-This app (the clay pavilion) and
-[`virtual-walkthrough`](https://github.com/craftecosystem-ui/virtual-walkthrough) (the hand block printing
-museum) are two Vercel projects that share one Supabase database and one S3 bucket. `src/site.ts` decides which
-museum a build is (`SITE.id`: `clay` here, `hand-block` there) and is the only file that differs between the two
-repositories by design.
+Sutradhar is a program of its own, for the curators of all the museums, at `sutradhar-museums.vercel.app`. Each museum forwards
+`/sutradhar` to it, so staff reach it from the site they work on: from the admin's header and from the account's menu. The admin
+(`/admin`) stays as it is.
+
+| Part | How |
+|---|---|
+| What can be set | light, weather and time of day, walking, picture quality, sound, rooms, works, walks, the home page and the words of each language; for the museum, an exhibition, a room or a work where that makes sense. The one list is `src/museum/sutradhar/settings.ts` |
+| With nothing set | nothing is different: the pavilion is as it was made |
+| Drafts | `?preview=<token>` shows them to whoever holds a link that Sutradhar has signed |
+| Its window | `?review` lets Sutradhar show the pavilion beside its forms. Only `/gallery` may be framed, and only by the address named when the site is built |
+
+| Variable | Effect |
+|---|---|
+| `SUTRADHAR_URL` | read when the site is built: forwards `/sutradhar` and shows the links to staff |
+| `NEXT_PUBLIC_SUTRADHAR_ORIGIN` | read when the site is built: the address that may frame `/gallery` |
+| `SUTRADHAR_VALUES=1` | reads what has been set, from `sd_values` in the shared database |
+| `SUTRADHAR_PREVIEW_SECRET` | checks the signature of the links to drafts; the same as in Sutradhar |
+
+## Three museums, one database
+
+This app (the clay pavilion), [`virtual-walkthrough`](https://github.com/craftecosystem-ui/virtual-walkthrough) (hand block
+printing) and [`virtual-walkthrough-stone`](https://github.com/craftecosystem-ui/virtual-walkthrough-stone) (stone) are three
+Vercel projects that share one Supabase database and one S3 bucket. `src/site.ts` decides which museum a build is (`SITE.id`: `clay`
+here, `hand-block` and `stone` there). The table is about this app and the hand block museum, which began as one code base; the museum of
+stone keeps its files under `stone/`, has its own `LIVE_TOKEN_SECRET`, and adds two migrations for its Bazaar.
 
 | Concern | Rule |
 |---|---|
-| Site scoping | exhibitions, makers, media, visitor prints, comments, favourites, analytics events and heatmap, client errors, content revisions and the activity log carry `site` (`supabase/migrations/20261101000000_sites.sql`); every query filters by it, and every by-id admin route answers 404 for the other site's rows. Content items are scoped through their exhibition. Rows from before sites belong to `hand-block`. |
+| Site scoping | exhibitions, makers, media, visitor prints, comments, favourites, analytics events and heatmap, client errors, content revisions and the activity log carry `site` (`supabase/migrations/20261101000000_sites.sql`); every query filters by it, and every by-id admin route answers 404 for another site's rows. Content items are scoped through their exhibition. Rows from before sites belong to `hand-block`. |
 | Shared on purpose | users, sessions and the access list, so staff keep one login and one role; analytics batch markers and the migration ledger. |
 | Meta keys | prefixed by `metaKey()`: `clay:` here, none for hand-block; the content `version` is shared. |
 | Seeding | this app creates `clay-traditions` on its first start and seeds only into it; it never seeds, resets or deletes the other site's exhibitions. Exhibition slugs and maker ids are unique across both; a clash is a clear 409, so a new exhibition here must not reuse an id from the museum. |
@@ -315,14 +337,14 @@ Details: [infra/deploy-vercel.md](../infra/deploy-vercel.md) → *The second app
 | Path | How |
 |---|---|
 | Vercel | set the env vars from `infra/deploy-vercel.md` with the rules above. Uploads go browser → S3 with presigned URLs. |
-| GitHub Actions | `deploy.yml` on every push to `main`: typecheck, lint and unit tests, `npm run db:migrate -- --schema-only` with the `DATABASE_URL` secret, `vercel pull`, `vercel build --prod` and `vercel deploy --prebuilt --prod`, then a smoke test that `/api/health` reports `"db":"postgres"` and `/` and `/gallery` answer 200, against the `SITE_URL` repository variable (it falls back to the hand block address when unset). Pull requests get a preview deploy on the same database. Pushes that change only Markdown, `docs/` or the README check do not deploy, and `ignoreCommand` in `vercel.json` keeps Vercel's own Git integration from building. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL`. |
+| GitHub Actions | `deploy.yml` on every push to `main`: typecheck, lint and unit tests, a look whether the opening screen rests and opens at the first click, `npm run db:migrate -- --schema-only` with the `DATABASE_URL` secret, `vercel pull`, `vercel build --prod` and `vercel deploy --prebuilt --prod`, then a smoke test that `/api/health` reports `"db":"postgres"` and `/` and `/gallery` answer 200, against the `SITE_URL` repository variable (it falls back to the hand block address when unset). Pull requests get a preview deploy on the same database. Pushes that change only Markdown, `docs/` or the README check do not deploy, and `ignoreCommand` in `vercel.json` keeps Vercel's own Git integration from building. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL`. |
 | Repository link | deployments come from Actions as prebuilt CLI uploads, so the Vercel project shows no connected repository; to connect one without a second build see [infra/deploy-vercel.md](../infra/deploy-vercel.md) → *The repository link* |
 | One Node process | `npm run build && npm start` with `DATABASE_URL` (or SQLite on a persistent disk) and optionally `S3_BUCKET`, behind HTTPS (the session cookie is `Secure` in production; `COOKIE_SECURE=0` only for plain-HTTP tests). |
 
 | Resource | Value |
 |---|---|
-| Supabase project | `hand-block-museum`, ap-south-1, shared with the hand block museum |
-| S3 bucket | `hand-block-museum-media-626159998512`, ap-south-1, shared, with the CloudFront CDN in `S3_PUBLIC_BASE_URL` (`infra/cloudfront.md`) |
+| Supabase project | one, in ap-south-1, shared by all the museums |
+| S3 bucket | one, in ap-south-1, named in `S3_BUCKET`, shared, with the CloudFront CDN in `S3_PUBLIC_BASE_URL` (`infra/cloudfront.md`) |
 | Vercel | functions in `bom1` (`vercel.json`), production at `https://clay-traditions.vercel.app` |
 
 Setup guides (they create cloud resources; read them first): `infra/setup-supabase.md`, `infra/setup-s3.sh` with
