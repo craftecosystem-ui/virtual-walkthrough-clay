@@ -24,6 +24,7 @@ guide is for the code and the bundled defaults in `src/museum/config`.
 | [Validation scripts](#validation-scripts) | screenshots, interaction, load profile, visual regression |
 | [Packages held back](#packages-held-back) | what is not at its newest release, and why |
 | [Design assumptions](#design-assumptions) | what the drawings leave open |
+| [Looks that stay as they are](#looks-that-stay-as-they-are) | differences from the code's colours that are approved |
 
 ## Controls and URL parameters
 
@@ -444,6 +445,17 @@ The drawings are concept sketches without a dimension grid. What they leave open
 | Mood boards | each one is a room: the eroded formations, the lotus under the oculus, the round red room of shelves, the spiral round a sphere, the wine-red hallway, the white niche wall, the planted walks |
 | Palette | terracotta, rose clay and ochre from the inspiration page, with oxblood walls, lime bands and warm-to-neutral pools of light |
 | Content | the podium row holds the workshop team's own pieces, with the workshop's captions; Gallery C's photograph and the island's teapot are real Longpi pieces from open sources, credited; the Wine Hall's scans are documented objects from other places, credited to their museums; every other piece is a stand-in until the workshop confirms it, and nothing is passed off as a documented object |
+
+## Looks that stay as they are
+
+These differ from the colours written in the code. They were looked at and approved on 25 December 2026 and are to stay: do not mend them in passing.
+
+| What | Where | What is seen |
+|---|---|---|
+| Furniture wood | `src/museum/models/textures.ts:449`, `woodTexture` | the grain is painted with linear colour numbers into an sRGB picture, so teak, oak and dark timber are darker and redder than the tones named in `src/museum/models/modelMaterials.ts` (teak `#86654a` shows as about `#3d2111`) |
+| Floor of carved letters | `src/museum/exhibits/carvedText.ts:288-290`, `carvedMaps` | the same mix of linear and sRGB: the letters of the title wall, the room plaques and the label cards are nearly black instead of dark brown, which reads better |
+| Glow in the brick joints | `src/museum/materials/brickTextures.ts:161`, `jointMap`, used in `src/museum/architecture/Satellites.tsx:245` | the mask of the glow is marked as an sRGB colour picture; it is black and white, so at most its soft edges are a little darker |
+| Pressed tablet at the stamp post | `src/museum/models/stampPost.tsx:54`, `motifBump`, used as a colour map in lines 127 and 137 | a colour picture without a colour space: the hollows of the impression are a little paler than their tone, seen only from close by |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">

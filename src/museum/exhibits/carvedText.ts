@@ -314,8 +314,8 @@ export async function inlayMaps(
   col.height = g.H
   const ctx = col.getContext('2d')!
   const img = ctx.createImageData(g.W, g.H)
-  const gr = new THREE.Color(o.ground)
-  const br = new THREE.Color(o.brass ?? '#c8a265')
+  const gr = new THREE.Color(o.ground).convertLinearToSRGB()
+  const br = new THREE.Color(o.brass ?? '#c8a265').convertLinearToSRGB()
   const mr = document.createElement('canvas')
   mr.width = g.W
   mr.height = g.H
