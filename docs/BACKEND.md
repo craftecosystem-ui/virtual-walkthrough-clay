@@ -201,7 +201,7 @@ start and its password is re-synchronised on every cold start. In production no 
 the server verifies it against Google's JWKS with `jose` (signature, issuer, audience, expiry, `email_verified`),
 finds or creates the user, sets the session cookie and applies the access list.
 
-1. Use the hand block museum's OAuth client, so staff keep one Google sign-in across both apps.
+1. Use the hand block museum's OAuth client, so staff keep one Google sign-in across all the museums.
 2. Google Cloud Console → *APIs & Services* → *Credentials* → that **Web application** client.
 3. *Authorised JavaScript origins*: add `https://clay-traditions.vercel.app` and, for local work, the dev origin.
    No redirect URIs (popup flow).
@@ -306,7 +306,7 @@ stone keeps its files under `stone/`, has its own `LIVE_TOKEN_SECRET`, and adds 
 | Site scoping | exhibitions, makers, media, visitor prints, comments, favourites, analytics events and heatmap, client errors, content revisions and the activity log carry `site` (`supabase/migrations/20261101000000_sites.sql`); every query filters by it, and every by-id admin route answers 404 for another site's rows. Content items are scoped through their exhibition. Rows from before sites belong to `hand-block`. |
 | Shared on purpose | users, sessions and the access list, so staff keep one login and one role; analytics batch markers and the migration ledger. |
 | Meta keys | prefixed by `metaKey()`: `clay:` here, none for hand-block; the content `version` is shared. |
-| Seeding | this app creates `clay-traditions` on its first start and seeds only into it; it never seeds, resets or deletes the other site's exhibitions. Exhibition slugs and maker ids are unique across both; a clash is a clear 409, so a new exhibition here must not reuse an id from the museum. |
+| Seeding | this app creates `clay-traditions` on its first start and seeds only into it; it never seeds, resets or deletes another site's exhibitions. Exhibition slugs and maker ids are unique across both; a clash is a clear 409, so a new exhibition here must not reuse an id from the museum. |
 | Identical env vars | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MASTER_ADMIN_EMAILS`, `LIVE_TOKEN_SECRET`, `S3_PREFIX`, `DATABASE_URL`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL`, `AWS_REGION`. Different admin values make each cold start undo the other app; a different `S3_PREFIX` breaks every media address the other app stored. |
 | Different env vars | `NEXT_PUBLIC_LIVE_ROOM` (leave it unset and this app uses `clay-pavilion`), `NEXT_PUBLIC_SITE_URL`, and the Google OAuth origins. |
 | Migrations | byte-identical in both repos, SQLite mirror too. The runner records each file's sha256, refuses to start on a changed file, warns when the database has a migration this build lacks, and serialises on a Postgres advisory lock. Every migration is additive, with constant defaults, and never changes a constraint an `ON CONFLICT` names. |

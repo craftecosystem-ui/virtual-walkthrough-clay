@@ -92,3 +92,10 @@ level `medium`. `--verify` renders source and output side by side, textured, fro
 visible difference. `optimize-assets.mjs` skips `team/`. The pieces stand on the podium row
 (`config/objects.ts` `TEAM_PIECES`); the museum loads them in full before the entry screen offers Enter
 (`src/museum/models/teamPiece.tsx`) and resizes their textures to the tier's texture size (512 px) on the Low tier only.
+
+## 6. Scans from museums and libraries (`sourced/`)
+
+`sourced/<slug>/` holds 111 open scans and models in two levels of detail (`<slug>.glb` and `<slug>.lod1.glb`), written by
+`node scripts/optimize-sourced.mjs --src <dir of the originals>` from `scripts/sourced-models.json`, and checked by
+`node scripts/verify-sourced.mjs`. The originals are not kept in the repository. Every credit and licence is in
+**`sourced/CREDITS.json`**; only CC0, CC BY 4.0 and public-domain models are taken.
