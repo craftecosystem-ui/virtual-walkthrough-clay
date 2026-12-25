@@ -14,10 +14,10 @@
     "items": [
       { "icon": "map", "tag": "Walk", "title": "Fifteen spaces, one rotunda", "body": "Forecourt, Earth Room, the court under the dome, Galleries A to C, the Parikrama, Red Room and Sphere Well." },
       { "icon": "landmark", "tag": "Traditions", "title": "Twenty-one ways with clay", "body": "Bankura, Molela and Longpi in the galleries, and eighteen more in the Red Room's five regional bays." },
-      { "icon": "sparkles", "tag": "Light", "title": "Sun through the oculus", "body": "Five times of day, a sun dial on your own time, monsoon rain, diyas at dusk and four quality tiers." },
+      { "icon": "sparkles", "tag": "Light", "title": "Sun through the oculus", "body": "The sun of your own clock and place, five times of day, monsoon rain, diyas at dusk, four quality tiers." },
       { "icon": "compass", "tag": "Rides", "title": "To the dome, into the well", "body": "Rail rides to the balcony, to the Sky Rim 20 m above the lotus, and round the Sphere Well's spiral." },
       { "icon": "radio-tower", "tag": "Live", "title": "Tours, guided or live", "body": "A 21-stop guided tour, signed docent tours with chat and raised hands, a clay passport, and VR." },
-      { "icon": "notebook-pen", "tag": "Curate", "title": "An admin for curators", "body": "Exhibitions, makers, media, deep zoom and scan import, history with restore, trash and an activity log." }
+      { "icon": "notebook-pen", "tag": "Curate", "title": "An admin for curators", "body": "Exhibitions, makers, media, deep zoom and scans, history with restore. Sutradhar serves all the museums." }
     ]
   },
   "pipeline": {
@@ -43,23 +43,23 @@
     ]
   },
   "stats": {
-    "label": "At a glance: fifteen spaces, twenty-one clay traditions, a 32 metre dome, three languages",
+    "label": "At a glance: fifteen spaces, twenty-one clay traditions, a 32 metre dome, twenty-three languages",
     "tiles": [
       { "icon": "building-2", "kicker": "Spaces", "value": "15", "label": "From forecourt to Sphere Well" },
       { "icon": "landmark", "kicker": "Traditions", "value": "21", "label": "Three galleries, eighteen more" },
       { "icon": "globe", "kicker": "Dome", "value": "32", "unit": "m", "label": "Across, open to the sky" },
-      { "icon": "languages", "kicker": "Languages", "value": "3", "label": "English, Hindi and Bengali" }
+      { "icon": "languages", "kicker": "Languages", "value": "23", "label": "English and India's twenty-two" }
     ]
   },
   "timeline": {
-    "label": "The pavilion so far: forked from the hand block museum on 31 October, raised into a domed rotunda on 1 November, every room and the landing page finished on 2 November, the workshop's confirmation next",
+    "label": "The pavilion so far: forked from the hand block museum on 31 October, raised into a domed rotunda on 1 November, every room finished on 2 November, the workshop's sixteen pieces on 20 November, twenty-two languages and the visitor's own sun on 24 December, Sutradhar on 25 December, the workshop's confirmation next",
     "items": [
       { "date": "31 Oct", "title": "Forked", "sub": "From the hand block museum" },
-      { "date": "31 Oct", "title": "Shared backend", "sub": "One database, site clay" },
       { "date": "1 Nov", "title": "The rotunda", "sub": "Dome and 21 traditions" },
-      { "date": "1 Nov", "title": "Direct uploads", "sub": "Clay origins in S3 CORS" },
       { "date": "2 Nov", "title": "Every room", "sub": "Kiln film, atlas, herd" },
-      { "date": "2 Nov", "title": "Landing", "sub": "Real frames, hero film", "now": true },
+      { "date": "20 Nov", "title": "Workshop pieces", "sub": "Sixteen, on the podiums" },
+      { "date": "24 Dec", "title": "Languages", "sub": "Twenty-two, and your own sun" },
+      { "date": "25 Dec", "title": "Sutradhar", "sub": "One office, every museum", "now": true },
       { "date": "Next", "title": "Confirmed", "sub": "Workshop names and pieces" }
     ]
   },
