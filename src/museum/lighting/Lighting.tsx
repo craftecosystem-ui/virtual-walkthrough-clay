@@ -13,6 +13,8 @@
  * Plus a light-former environment for PBR reflections and a low global fill, and the colour
  * choreography (atmosphere/choreography.ts) that gives every room its temperature and exposure.
  */
+import { glide } from '../sutradhar/glide'
+import { setting } from '../sutradhar/settings'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -84,6 +86,8 @@ const HEMI_GROUND = '#d3a18b'
 const LOW_SUN_SKY = new THREE.Color('#c9d2ee')
 const LOW_SUN_GROUND = new THREE.Color('#aaa49e')
 
+const fillShare = glide(() => setting('light', 'fill'))
+
 /**
  * Global fill (hemisphere + environment) follows the room the visitor is in — the theatre is
  * dark, the Haat bright — through the colour choreography's eased `grade` (no shader changes,
@@ -94,7 +98,8 @@ function ZoneAmbience({ base }: { base: number }) {
   const scene = useThree((s) => s.scene)
   const sky = useMemo(() => new THREE.Color(HEMI_SKY), [])
   const ground = useMemo(() => new THREE.Color(HEMI_GROUND), [])
-  useFrame(() => {
+  useFrame((_, dt) => {
+    const share = fillShare(Math.min(dt, 0.1))
     // How much fill survives at night: open-air zones go dark, interiors keep a little lamp
     // bounce (NIGHT_BOUNCE of the room's floor), so the lamps, diyas and spots make pools
     const floor = grade.nightFloor * NIGHT_BOUNCE
@@ -102,7 +107,7 @@ function ZoneAmbience({ base }: { base: number }) {
     const l = ref.current
     if (l) {
       // the hemisphere is the flattest light of all: it falls faster than the fill (fill²)
-      l.intensity = base * grade.fill * Math.min(1, grade.fill) * tod
+      l.intensity = base * share * grade.fill * Math.min(1, grade.fill) * tod
       // L/M: the room's colour rides on the fill (H+ adds the grade pass)
       l.color.copy(sky).lerp(tmp.copy(sky).multiply(grade.tint), TINT_FILL)
       l.groundColor.copy(ground).lerp(tmp.copy(ground).multiply(grade.tint), TINT_FILL)
@@ -117,7 +122,7 @@ function ZoneAmbience({ base }: { base: number }) {
     // Per-zone probes (ZoneProbes) already carry each room's real brightness and time of day.
     // The environment is the most even light of all, so a dim room (fill < 1) loses it fastest:
     // that is what lets the drum fall into pools of light rather than a flat haze.
-    scene.environmentIntensity = LIGHTING.ambient.environmentIntensity * (probeState.active ? probeState.zoneGain : grade.fill * Math.min(1, grade.fill) * tod)
+    scene.environmentIntensity = LIGHTING.ambient.environmentIntensity * (probeState.active ? probeState.zoneGain : grade.fill * Math.min(1, grade.fill) * tod) * share
   })
   return <hemisphereLight ref={ref} args={[HEMI_SKY, HEMI_GROUND, base]} />
 }

@@ -26,6 +26,7 @@ import { visitor } from '../../state/visitor'
 import { sunState } from '../timeOfDayState'
 import { weatherNow } from '../weather/weatherState'
 import { poolLit, spotModifiers, type SpotRequest } from '../SpotPool'
+import { lampShare, warm } from '../../sutradhar/lamps'
 import { accentProgramSlots, ATMOS } from './inject'
 
 /** Master gain the moments may set (1 = as designed). */
@@ -47,6 +48,8 @@ const smoothstep = (e0: number, e1: number, x: number) => {
 }
 /** An accent that lights all the way to the floor. */
 const NO_CUT = -1e4
+
+const tinted = new THREE.Color()
 
 interface Prepared {
   a: Accent
@@ -77,7 +80,7 @@ function prepare(a: Accent): Prepared {
     color,
     range: throwM * 2.4 + 2.5,
     e: a.intensity / Math.max(0.05, throwM * throwM),
-    req: { position: a.pos, target: a.target, intensity: a.intensity, angle: a.beamDeg * DEG, penumbra: 1, color: '#ffffff', tag: `accent-${a.id}` },
+    req: { position: a.pos, target: a.target, intensity: a.intensity, angle: a.beamDeg * DEG, penumbra: 1, color: '#ffffff', tag: `accent-${a.id}`, works: a.works },
   }
 }
 
@@ -85,12 +88,12 @@ function prepare(a: Accent): Prepared {
  * Fraction of an accent already lit by a real SpotPool light (0 … 1): the real light's weight, as
  * far as it gives the piece the accent's own light (a dim fill under it does not stand the cone down).
  */
-function pooled(p: Prepared): number {
+function pooled(p: Prepared, share: number): number {
   let w = 0
   const [tx, ty, tz] = p.a.target
   for (const l of poolLit) {
     if (l.w <= 0) continue
-    if (Math.abs(l.x - tx) < SAME_TARGET && Math.abs(l.z - tz) < SAME_TARGET && Math.abs(l.y - ty) < 1.2) w = Math.max(w, l.w * Math.min(1, l.e / p.e))
+    if (Math.abs(l.x - tx) < SAME_TARGET && Math.abs(l.z - tz) < SAME_TARGET && Math.abs(l.y - ty) < 1.2) w = Math.max(w, l.w * Math.min(1, l.e / (p.e * Math.max(0.01, share))))
   }
   return w
 }
@@ -146,13 +149,15 @@ export function AccentField() {
       if (s.weight === 0 && !keep) s.p = pending.shift() ?? null
       if (!s.p) continue
       const p = s.p
-      let gain = s.weight * accentMaster.gain * (1 - pooled(p))
+      const own = lampShare(p.req, dt)
+      let gain = s.weight * accentMaster.gain * own.strength * (1 - pooled(p, own.strength))
       for (const m of spotModifiers) gain *= m(p.req)
       if (gain <= 0.001) continue
       const I = p.a.intensity * gain
+      const c = own.warmth === 0 ? p.color : warm(tinted.copy(p.color), own.warmth)
       U.uAtmosAccentPos.value[n].set(p.a.pos[0], p.a.pos[1], p.a.pos[2], p.a.cutY ?? NO_CUT)
-      U.uAtmosAccentDir.value[n].set(p.dir.x, p.dir.y, p.dir.z, p.cosOuter)
-      U.uAtmosAccentCol.value[n].set(p.color.r * I, p.color.g * I, p.color.b * I, p.range)
+      U.uAtmosAccentDir.value[n].set(p.dir.x, p.dir.y, p.dir.z, own.width === 1 ? p.cosOuter : Math.cos(Math.min(1.5, p.a.beamDeg * DEG * own.width)))
+      U.uAtmosAccentCol.value[n].set(c.r * I, c.g * I, c.b * I, p.range)
       n++
     }
     // the golden hour's crescent (GRAND §6.2 #5): while the sun is low, a broad warm cone from the

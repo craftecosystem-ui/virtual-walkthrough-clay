@@ -24,6 +24,7 @@ import { ATMOS } from './atmosphere/inject'
 import { weatherNow } from './weather/weatherState'
 import { isWebGPU, makeWebGPUSky } from '../utils/renderer'
 import { VR_MODE } from '../utils/vr'
+import { glide } from '../sutradhar/glide'
 import { setting } from '../sutradhar/settings'
 
 const DEG = Math.PI / 180
@@ -115,6 +116,8 @@ function useSky() {
   }, [])
 }
 
+const sunShare = glide(() => setting('light', 'sun'))
+
 export function SkyAndSun() {
   const sky = useSky()
   const tier = useMuseum((s) => s.tier)
@@ -160,7 +163,7 @@ export function SkyAndSun() {
   // same light is the moon (dayCurve.ts); the sky keeps the real, set sun for its afterglow.
   const color = useMemo(() => new THREE.Color(), [])
   const last = useRef({ el: 999, az: 999, at: 0 })
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const c = sunState.curve
     dir.copy(sunDirection(c.lightElevationDeg, c.lightAzimuthDeg))
     const u = (sky.material as THREE.ShaderMaterial).uniforms
@@ -177,7 +180,7 @@ export function SkyAndSun() {
     const l = light.current
     if (l) {
       // cloud takes most of the direct light; the oculus shaft and the patch fade with it
-      l.intensity = c.intensity * setting('light', 'sun') * (1 - 0.88 * o)
+      l.intensity = c.intensity * sunShare(Math.min(dt, 0.1)) * (1 - 0.88 * o)
       l.color.copy(color.set(kelvinToHex(c.colorK)))
       l.position.copy(dir).multiplyScalar(SUN_DIST).add(target.position)
     }

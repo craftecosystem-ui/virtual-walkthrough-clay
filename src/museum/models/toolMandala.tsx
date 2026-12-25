@@ -278,8 +278,8 @@ export function ToolMandala({ config }: ModelProps) {
     const w = (lx: number, ly: number, lz: number): [number, number, number] => [px + lx * Math.cos(rot) + lz * Math.sin(rot), ly, pz - lx * Math.sin(rot) + lz * Math.cos(rot)]
     const from = w(0, CENTRE_Y + 1.7, 1.9)
     const d = Math.hypot(1.7, 1.9)
-    return registerSpot({ position: from, target: w(0, CENTRE_Y, 0), intensity: LIGHTING.track.artworkIntensity * 1.1 * (d / 2.2) ** 2, angle: Math.atan((size * 0.62) / d), penumbra: 0.55, color: TRACK_COLOR, tag: 'tool-mandala' })
-  }, [config.position, config.rotationDeg, size])
+    return registerSpot({ position: from, target: w(0, CENTRE_Y, 0), intensity: LIGHTING.track.artworkIntensity * 1.1 * (d / 2.2) ** 2, angle: Math.atan((size * 0.62) / d), penumbra: 0.55, color: TRACK_COLOR, tag: 'tool-mandala', works: [{ type: 'objects', id: config.id }] })
+  }, [config.position, config.rotationDeg, size, config.id])
   const spin = sp.mode === 'full' && sp.caps.spin && spinSec > 0
   useFrame((_, dt) => {
     if (!spin) return

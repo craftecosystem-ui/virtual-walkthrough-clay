@@ -13,6 +13,7 @@
  * podium photo), a track head on the balcony soffit or a ceiling, a picture light over a niche,
  * or none where the source is concealed (the springing ledge's long throws, the light-well).
  */
+import { EXHIBITS } from './exhibits'
 import { PODIUM, PODIUM_SLOTS, SURFACES, surfacePoint, type SurfaceId, type ZoneId } from './layout'
 import { DEG, KEY, MUSEUM, polar, type Vec3 } from './museum'
 import { SCONCE } from './lighting'
@@ -45,6 +46,8 @@ export interface Accent {
    * field has no shadows). Omitted = the beam reaches the floor (a pool round a floor piece).
    */
   cutY?: number
+  /** The works it lights: curators may set their lamp (sutradhar/lamps.ts). */
+  works?: readonly { type: string; id: string }[]
 }
 
 /** AccentField cones per tier (GRAND §10). */
@@ -74,6 +77,16 @@ const PIECE_GAIN = 4.05
 
 export { SCONCE }
 
+/** What stands on a podium: a piece of the collection, or a model placed on it. */
+export function worksOnPodium(id: string): { type: string; id: string }[] {
+  const p = PODIUM_SLOTS.find((s) => s.id === id)
+  if (!p) return []
+  return [
+    ...EXHIBITS.filter((e) => (e as { podium?: unknown }).podium === id).map((e) => ({ type: 'exhibits', id: e.id })),
+    ...SCENE_OBJECTS.filter((o) => Math.hypot(o.position[0] - p.x, o.position[2] - p.z) < PODIUM.size / 2).map((o) => ({ type: 'objects', id: o.id })),
+  ]
+}
+
 function podiumAccents(): Accent[] {
   return PODIUM_SLOTS.map((p) => {
     const [x, z] = polar(KEY.ringR - SCONCE.setOff, p.angleDeg)
@@ -81,6 +94,7 @@ function podiumAccents(): Accent[] {
     const target: Vec3 = [p.x, PODIUM.height + 0.22, p.z]
     const d = len(sub(target, pos))
     return {
+      works: worksOnPodium(p.id),
       id: `podium-${p.id}`,
       zone: p.zone,
       pos,
@@ -358,6 +372,7 @@ export function objectAccent(o: SceneObjectConfig): Accent | null {
   const beam = clampBeam((Math.atan((Math.max(foot, h) * 0.55 + 0.15) / d) / DEG) * 1.15)
   const big = h > 2.5 || foot > 2.5
   return {
+    works: [{ type: 'objects', id: o.id }],
     id: `obj-${o.id}`,
     zone: o.zone,
     pos,
@@ -419,23 +434,25 @@ export function buildAccents(objects: readonly SceneObjectConfig[] = SCENE_OBJEC
   const stages = objects.filter((o) => STAGE_KINDS.has(o.kind)).map((o) => ({ o, r: stageRadius(o) }))
   const stageOf = (o: SceneObjectConfig) =>
     STAGE_KINDS.has(o.kind) ? undefined : stages.find((s) => s.o.zone === o.zone && o.position[1] > 0.1 && Math.hypot(o.position[0] - s.o.position[0], o.position[2] - s.o.position[2]) < s.r + 0.1)
-  const held = new Map<string, number>()
+  const held = new Map<string, string[]>()
   const pieces = objects.filter((o) => {
     const s = stageOf(o)
-    if (s) held.set(s.o.id, (held.get(s.o.id) ?? 0) + 1)
+    if (s) held.set(s.o.id, [...(held.get(s.o.id) ?? []), o.id])
     return !s
   })
   const fromObjects = pieces
     .map((o) => {
       const a = objectAccent(o)
-      const n = held.get(o.id)
-      if (!a || !n) return a
+      const on = held.get(o.id)
+      if (!a || !on) return a
+      const n = on.length
       const r = stageRadius(o)
       const d = len(sub(a.target, a.pos))
       // the beam stops at the stage's top: the pieces glow on it, no warm ring spills on the floor
       const top = o.position[1] + Number(o.height ?? 0)
       return {
         ...a,
+        works: [...(a.works ?? []), ...on.map((id) => ({ type: 'objects', id }))],
         beamDeg: clampBeam((Math.atan((r + 0.1) / d) / DEG) * 1.05),
         intensity: a.intensity * 3,
         weight: Math.min(8, a.weight + n * 0.5),
@@ -480,6 +497,7 @@ function herdKey(objects: readonly SceneObjectConfig[]): Accent[] {
   // the stand-ins and the workshop team's two horses on the Herd (objects.ts TEAM_PIECES)
   const herd = objects.filter((o) => o.id.startsWith('craft-bankura-herd-') || o.id === 'team-bankura-horse' || o.id === 'team-horse-figurine')
   if (!herd.length) return []
+  const works = herd.map((o) => ({ type: 'objects', id: o.id }))
   const cx = herd.reduce((s, o) => s + o.position[0], 0) / herd.length
   const cz = herd.reduce((s, o) => s + o.position[2], 0) / herd.length
   const a = Math.atan2(cz, cx) / DEG
@@ -500,8 +518,8 @@ function herdKey(objects: readonly SceneObjectConfig[]): Accent[] {
   const ftarget: Vec3 = [cx, 2.0, cz]
   const fd = len(sub(ftarget, fpos))
   return [
-    { id: 'herd-key', zone: 'ring-a', pos, target, beamDeg: 24, colorK: 2900, intensity: 6.5 * PIECE_GAIN * d * d, weight: 9, fixture: 'track', stemTo: soffit + 0.12 },
-    { id: 'herd-front', zone: 'ring-a', pos: fpos, target: ftarget, beamDeg: 22, colorK: 3000, intensity: 7 * PIECE_GAIN * fd * fd, weight: 8.5, fixture: 'concealed' },
+    { works, id: 'herd-key', zone: 'ring-a', pos, target, beamDeg: 24, colorK: 2900, intensity: 6.5 * PIECE_GAIN * d * d, weight: 9, fixture: 'track', stemTo: soffit + 0.12 },
+    { works, id: 'herd-front', zone: 'ring-a', pos: fpos, target: ftarget, beamDeg: 22, colorK: 3000, intensity: 7 * PIECE_GAIN * fd * fd, weight: 8.5, fixture: 'concealed' },
   ]
 }
 
@@ -525,6 +543,7 @@ function islandBeam(objects: readonly SceneObjectConfig[]): Accent[] {
   const pos: Vec3 = [x * 0.99, top + 0.15 + d, z * 0.99]
   return [
     {
+      works: [{ type: 'objects', id: island.id }],
       id: 'c-island-beam',
       zone: 'ring-c',
       pos,
@@ -580,6 +599,7 @@ function merged(members: readonly Accent[], lead: Accent): Accent | null {
   const cuts = members.map((m) => m.cutY)
   return {
     ...lead,
+    works: members.flatMap((m) => m.works ?? []),
     target,
     beamDeg: clampBeam(need),
     intensity: lead.intensity * (d / dLead) ** 2,

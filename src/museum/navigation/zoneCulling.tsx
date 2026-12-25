@@ -9,6 +9,7 @@
  * sectors, polygons), and only zones visible from the current one count as "being entered",
  * so a zone behind a wall never leaks in.
  */
+import { stand } from '../sutradhar/settings'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
@@ -90,7 +91,10 @@ export function setCullingOverride(all: boolean) {
 
 export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
   const last = useRef('')
+  const stood = useRef<ZoneId | null>(null)
   useFrame(() => {
+    const here = perchZone() ?? zoneAt(visitor.x, visitor.z)?.id ?? nearestZone(visitor.x, visitor.z)
+    if (here && here !== stood.current) stand({ room: (stood.current = here) })
     if (!enabled || forceAll) {
       if (last.current !== 'all') {
         visible = new Set(ZONES.map((z) => z.id))
@@ -99,7 +103,6 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
       }
       return
     }
-    const here = perchZone() ?? zoneAt(visitor.x, visitor.z)?.id ?? nearestZone(visitor.x, visitor.z)
     if (here) current = here
     const set = new Set<ZoneId>()
     for (const id of current ? [current, ...nearbyZones(visitor.x, visitor.z, current)] : ZONES.map((z) => z.id)) {

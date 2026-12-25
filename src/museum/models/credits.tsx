@@ -334,6 +334,7 @@ function PartnersPanel({ config }: ModelProps) {
       color: kelvinToHex(4000),
       neutral: true,
       tag: `partners:${config.id}`,
+      works: [{ type: 'objects', id: config.id }],
     })
   }, [inScene, config, cy])
 

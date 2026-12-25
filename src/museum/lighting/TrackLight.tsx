@@ -13,6 +13,7 @@ import { useMaterials } from '../materials/materials'
 import type { Rail } from './tracks'
 import { isSconceMount, railAbove, railPoints } from './tracks'
 import { registerSpot } from './SpotPool'
+import type { Work } from '../sutradhar/lamps'
 
 const headGeo = new THREE.CylinderGeometry(0.032, 0.036, 0.13, 20, 1, false)
 headGeo.rotateX(Math.PI / 2) // axis along z
@@ -68,13 +69,16 @@ interface TrackSpotProps {
   color?: string
   /** Render the light itself (false = fixture only, e.g. on low quality). */
   lit?: boolean
+  /** The works it lights. */
+  works?: readonly Work[]
 }
 
-export function TrackSpot({ position, target, intensity, angle, penumbra = LIGHTING.track.penumbra, color = TRACK_COLOR, lit = true }: TrackSpotProps) {
+export function TrackSpot({ position, target, intensity, angle, penumbra = LIGHTING.track.penumbra, color = TRACK_COLOR, lit = true, works }: TrackSpotProps) {
   const m = useMaterials()
   const head = useRef<THREE.Group>(null)
   const [px, py, pz] = position
   const [tx, ty, tz] = target
+  const lights = JSON.stringify(works ?? [])
 
   useLayoutEffect(() => {
     head.current?.lookAt(new THREE.Vector3(tx, ty, tz))
@@ -83,8 +87,8 @@ export function TrackSpot({ position, target, intensity, angle, penumbra = LIGHT
   // The actual light comes from the shared SpotPool (see SpotPool.tsx).
   useEffect(() => {
     if (!lit) return
-    return registerSpot({ position: [px, py, pz], target: [tx, ty, tz], intensity, angle, penumbra, color })
-  }, [lit, px, py, pz, tx, ty, tz, intensity, angle, penumbra, color])
+    return registerSpot({ position: [px, py, pz], target: [tx, ty, tz], intensity, angle, penumbra, color, works: JSON.parse(lights) as Work[] })
+  }, [lights, lit, px, py, pz, tx, ty, tz, intensity, angle, penumbra, color])
 
   // Heads hang from the rail above them (the balcony soffit, the slab), else on a short monopoint stem.
   const railTop = railAbove(px, pz, py)

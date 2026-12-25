@@ -360,15 +360,15 @@ export function lod0Radius(tier: QualityTier, height: number): number {
 }
 
 /* What the curators take back, on every tier (sutradhar/settings.ts). Read while this module loads: it is part of the scene. */
-for (const p of Object.values(QUALITY_PRESETS)) {
-  if (!setting('quality', 'shadows')) p.shadows = false
-  if (!setting('quality', 'mirrors')) {
+for (const [quality, p] of Object.entries(QUALITY_PRESETS)) {
+  if (!setting('quality', 'shadows', { quality })) p.shadows = false
+  if (!setting('quality', 'mirrors', { quality })) {
     p.floorReflections = false
     p.spectacle.poolMirror = false
     p.spectacle.waterMirrorPx = 0
   }
-  if (!setting('quality', 'glow')) p.bloom = false
-  const finest = setting('quality', 'finest')
+  if (!setting('quality', 'glow', { quality })) p.bloom = false
+  const finest = setting('quality', 'finest', { quality })
   p.dpr = [Math.min(p.dpr[0], finest), Math.min(p.dpr[1], finest)]
 }
 

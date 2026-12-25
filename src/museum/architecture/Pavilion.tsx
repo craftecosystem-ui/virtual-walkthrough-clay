@@ -10,6 +10,7 @@
  * architecture — they always collide (layout.ts PODIUM_SLOTS) — so all of them are built
  * here, each with its own top light; the pieces standing on them are scene objects.
  */
+import { worksOnPodium } from '../config/accents'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
@@ -175,7 +176,7 @@ function PodiumLights() {
         const mount = mountForPodium(p.id)
         const target: Vec3 = [p.x, PODIUM.height + 0.18, p.z]
         const dist = Math.hypot(mount[0] - target[0], mount[1] - target[1], mount[2] - target[2])
-        return { id: p.id, zone: p.zone, mount, target, angle: coverAngle(0.42, 0.62, dist), intensity: LIGHTING.track.tableIntensity * 1.15 * (dist / 3.4) ** 2 }
+        return { id: p.id, works: worksOnPodium(p.id), zone: p.zone, mount, target, angle: coverAngle(0.42, 0.62, dist), intensity: LIGHTING.track.tableIntensity * 1.15 * (dist / 3.4) ** 2 }
       }),
     [],
   )
@@ -183,7 +184,7 @@ function PodiumLights() {
     <group name="podium-lights">
       {spots.map((s) => (
         <ZoneGroup key={s.id} zones={[s.zone, 'inner']}>
-          <TrackSpot position={s.mount} target={s.target} angle={s.angle} intensity={s.intensity} lit={lit} />
+          <TrackSpot position={s.mount} target={s.target} angle={s.angle} intensity={s.intensity} lit={lit} works={s.works} />
         </ZoneGroup>
       ))}
     </group>

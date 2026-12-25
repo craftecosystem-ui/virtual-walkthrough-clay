@@ -172,8 +172,8 @@ export function ProgrammeBoard({ config }: ModelProps) {
     if (!inScene) return
     const fx = Math.sin(rot)
     const fz = Math.cos(rot)
-    return registerSpot({ position: [px + fx * 1.1, 2.6, pz + fz * 1.1], target: [px, SLATE.y, pz], intensity: LIGHTING.track.artworkIntensity * 0.6, angle: 0.32, penumbra: 0.7, color: '#ffd29a', tag: 'theatre-programme' })
-  }, [inScene, px, pz, rot])
+    return registerSpot({ position: [px + fx * 1.1, 2.6, pz + fz * 1.1], target: [px, SLATE.y, pz], intensity: LIGHTING.track.artworkIntensity * 0.6, angle: 0.32, penumbra: 0.7, color: '#ffd29a', tag: 'theatre-programme', works: [{ type: 'objects', id: config.id }] })
+  }, [inScene, px, pz, rot, config.id])
   return (
     <group>
       <Parts parts={parts} materials={{ teak: m.teak, slate: slateMat, chalk: chalkMat, brass: m.brass, lamp: lampMat }} />
