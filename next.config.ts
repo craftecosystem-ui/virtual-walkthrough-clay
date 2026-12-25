@@ -28,7 +28,8 @@ const nextConfig: NextConfig = {
   // otherwise /deepzoom/* is proxied, which keeps it same-origin for OpenSeadragon.
   async rewrites() {
     const origin = process.env.DEEPZOOM_ORIGIN ?? 'https://d3rtt6mxyznwx8.cloudfront.net'
-    return { beforeFiles: office ? [{ source: '/sutradhar/:path*', destination: `${office}/sutradhar/:path*` }] : [], afterFiles: [], fallback: [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] }
+    // two rules: with one of `:path*` Vercel asks for /sutradhar/ where nothing follows, and Sutradhar sends that back to /sutradhar, for ever
+    return { beforeFiles: office ? [{ source: '/sutradhar', destination: `${office}/sutradhar` }, { source: '/sutradhar/:path+', destination: `${office}/sutradhar/:path+` }] : [], afterFiles: [], fallback: [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] }
   },
   async headers() {
     const security = [
