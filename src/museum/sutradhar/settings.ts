@@ -128,6 +128,8 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'sound.steps': ['room'],
   'sound.echo': ['room'],
   'sound.pace': ['lang'],
+  'search.title': ['lang'],
+  'search.description': ['lang'],
 }
 
 /** Every line by its key. */
