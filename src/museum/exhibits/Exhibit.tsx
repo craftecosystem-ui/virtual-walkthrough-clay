@@ -23,6 +23,8 @@ import { loc, translate, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
+import { setting } from '../sutradhar/settings'
+import { workOf } from '../sutradhar/works'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { Artifact3D } from './Artifact3D'
@@ -56,6 +58,7 @@ function ExhibitLabel({ exhibit, onPodium }: { exhibit: ExhibitConfig; onPodium:
   const lang = useLang()
   const w = onPodium ? 0.22 : 0.16
   const h = onPodium ? 0.09 : 0.07
+  const size = setting('works', 'labelSize', workOf('exhibit', exhibit.id))
   const tex = useAsyncTexture(
     () =>
       createLabelTexture(
@@ -72,7 +75,7 @@ function ExhibitLabel({ exhibit, onPodium }: { exhibit: ExhibitConfig; onPodium:
   if (!tex) return null
   const pos: Vec3 = onPodium ? [0, PODIUM.height - 0.16, PODIUM.size / 2 + 0.002] : [0.28, T.height + 0.003, T.depth / 2 - 0.07]
   return (
-    <mesh position={pos} rotation={onPodium ? [0, 0, 0] : [-Math.PI / 2 + 0.35, 0, 0]}>
+    <mesh scale={[size, size, 1]} position={pos} rotation={onPodium ? [0, 0, 0] : [-Math.PI / 2 + 0.35, 0, 0]}>
       <boxGeometry args={[w, h, 0.003]} />
       <meshStandardMaterial map={tex} roughness={0.85} />
     </mesh>

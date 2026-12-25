@@ -808,7 +808,16 @@
   "place.neverUp": "The sun does not rise today.",
   "place.offer": "Shall the sun stand here as it does where you are? Your location stays on this device.",
   "place.notNow": "Not now",
-  "place.nightOffer": "It’s night where you are. See it by day?"
+  "place.nightOffer": "It’s night where you are. See it by day?",
+  "walk.children": "Walk for children",
+  "walk.short": "A short walk",
+  "walk.scholars": "Walk for scholars",
+  "rooms.closed": "{room}: closed at present",
+  "info.seeAlso": "See also",
+  "info.buy": "Buy",
+  "said.commentsClosed": "Comments are closed at present",
+  "said.commentLong": "This comment is too long",
+  "said.printsClosed": "Nothing can be handed in at present"
  },
  "more": {
   "home.skip": "Skip to content",

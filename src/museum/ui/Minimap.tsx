@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMuseum } from '../state/store'
+import { arrival, isClosed } from '../sutradhar/rooms'
 import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { FLOOR_PLAN } from '../config/plan'
@@ -9,6 +10,7 @@ import { IconMap, IconMinus } from './icons'
 import { translate, useLang, useT, type Lang } from '../i18n'
 import { zoneName } from '../i18n/content'
 import { perchZone, usePerch } from '../navigation/perch'
+import { setting } from '../sutradhar/settings'
 
 /* ------------------------------------------------------------------ */
 /* Travel fade (shared by minimap "go to" and HUD reset)               */
@@ -120,6 +122,9 @@ export function Minimap() {
   const markerRef = useRef<SVGGElement>(null)
   const t = useT()
   const lang = useLang()
+  const size = setting('map', 'size')
+  const floor = setting('map', 'floor')
+  const here = setting('map', 'here')
   const [current, setCurrent] = useState<ZoneId | undefined>(undefined)
   // on a perch (the Sky Rim, the balcony, the Sphere Well) the plan shows a badge at its place
   const perchOn = usePerch((s) => s.perch?.zone ?? null)
@@ -179,7 +184,9 @@ export function Minimap() {
   if (phase !== 'entered') return null
 
   const go = (z: Zone) => {
-    travel(() => teleport(z.spawn.x, z.spawn.z, z.spawn.yawDeg))
+    if (isClosed(z.id)) return
+    const a = arrival(z)
+    travel(() => teleport(a.x, a.z, a.yawDeg))
     if (narrow) setMapOpen(false)
   }
 
@@ -189,7 +196,7 @@ export function Minimap() {
   return (
     <div className="ui-map" style={hiddenForSheet ? { opacity: 0, pointerEvents: 'none' } : undefined}>
       {mapOpen ? (
-        <div className="ui-map__card ui-panel ui-interactive">
+        <div className="ui-map__card ui-panel ui-interactive" style={size === 1 ? undefined : { zoom: size }}>
           <div className="ui-map__head">
             <span className="ui-kicker">{t('map.title')}</span>
             <button type="button" className="ui-icon-btn" aria-label={t('map.hide')} onClick={() => setMapOpen(false)}>
@@ -205,7 +212,7 @@ export function Minimap() {
             </defs>
 
             {FLOOR_PLAN.zones.map((z) => (
-              <path key={`f-${z.id}`} className={`ui-map__floor ui-map__floor--${z.id}`} d={z.d} />
+              <path key={`f-${z.id}`} className={`ui-map__floor ui-map__floor--${z.id}`} d={z.d} style={floor ? { fill: floor } : undefined} />
             ))}
             <circle className="ui-map__oculus" cx={0} cy={0} r={MUSEUM.oculus.r} />
 
@@ -225,8 +232,9 @@ export function Minimap() {
                     d={pz.d}
                     role="button"
                     tabIndex={0}
-                    aria-label={t('map.goTo', { room: zoneName(z.id, lang) })}
+                    aria-label={t(isClosed(z.id) ? 'rooms.closed' : 'map.goTo', { room: zoneName(z.id, lang) })}
                     aria-current={isCur ? 'location' : undefined}
+                    aria-disabled={isClosed(z.id) || undefined}
                     onClick={() => go(z)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -235,11 +243,11 @@ export function Minimap() {
                       }
                     }}
                   >
-                    <title>{t('map.goTo', { room: zoneName(z.id, lang) })}</title>
+                    <title>{t(isClosed(z.id) ? 'rooms.closed' : 'map.goTo', { room: zoneName(z.id, lang) })}</title>
                   </path>
                   {l.big ? (
                     <>
-                      <text className="ui-map__label" x={cx} y={cy - 1.75 * K} style={{ fontSize: l.size }}>
+                      <text className="ui-map__label" x={cx} y={cy - 1.75 * K} style={{ fontSize: l.size * setting('map', 'letters') }}>
                         {l.small}
                       </text>
                       <text className="ui-map__label ui-map__label--big" x={cx} y={cy + 0.35 * K}>
@@ -247,7 +255,7 @@ export function Minimap() {
                       </text>
                     </>
                   ) : (
-                    <text className={`ui-map__label${l.size >= 1 ? ' ui-map__label--room' : ''}`} x={cx} y={cy} dominantBaseline="middle" style={{ fontSize: l.size }}>
+                    <text className={`ui-map__label${l.size >= 1 ? ' ui-map__label--room' : ''}`} x={cx} y={cy} dominantBaseline="middle" style={{ fontSize: l.size * setting('map', 'letters') }}>
                       {l.small}
                     </text>
                   )}
@@ -263,7 +271,7 @@ export function Minimap() {
 
             <g ref={markerRef} style={{ pointerEvents: 'none' }}>
               <path className="ui-map__cone" d={CONE_PATH} />
-              <circle className="ui-map__dot" r={0.5 * K} />
+              <circle className="ui-map__dot" r={0.5 * K} style={here ? { fill: here } : undefined} />
             </g>
 
             <g transform={`translate(${B.minX + 1.6} ${B.minZ + 1.8}) scale(2.2)`} aria-hidden="true">

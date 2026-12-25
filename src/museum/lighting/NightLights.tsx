@@ -27,12 +27,11 @@ import type { LatLon } from './solar'
 import { grade } from './atmosphere/choreography'
 import { weatherNow } from './weather/weatherState'
 import { spectacleSettings } from '../spectacle/settings'
-import { nightSkyUniforms } from './nightSky'
+import { curatedSky, nightSkyUniforms } from './nightSky'
 import { registerSpot, type SpotRequest } from './SpotPool'
 import { glide } from '../sutradhar/glide'
 import { setting } from '../sutradhar/settings'
 
-const GLIDE_S = 1.6
 const clock = { from: 12, to: 12, place: getPlace() as LatLon, fromPlace: getPlace() as LatLon, at: -Infinity, init: false }
 /** Signed hour difference wrapped to (−12, 12]. */
 const wrap = (d: number) => d - 24 * Math.round(d / 24)
@@ -49,6 +48,8 @@ const bucketTimer = { t: 0 }
 const brightness = glide(() => setting('light', 'brightness'))
 /** Eyes that got used to the dark: only at night. */
 const nightEyes = glide(() => setting('light', 'night') - 1)
+const cloudShare = glide(() => setting('sky', 'clouds'))
+const sunset = glide(() => setting('sky', 'sunset'))
 const FACADE_GLOW = new THREE.Color('#ffc27a')
 const glassScan = { t: 0, k: 0, mats: [] as THREE.MeshPhysicalMaterial[] }
 
@@ -65,7 +66,7 @@ export function TimeOfDayController() {
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     // Glide the rendered clock toward the store's (the short way round the dial, eased over
-    // GLIDE_S of wall time), so the sun patch sweeps across the floor; Still form: jump. Small
+    // sky.dayLength of wall time), so the sun patch sweeps across the floor; Still form: jump. Small
     // moves (the live clock, a dial drag) follow at once.
     const day = today()
     const target = clockTarget()
@@ -82,7 +83,7 @@ export function TimeOfDayController() {
       g.at = still || !g.init || (!moved && Math.abs(wrap(target - sunState.hours)) < 0.35) ? -Infinity : now
       g.init = true
     } else g.to = target
-    const p = Math.min(1, (now - g.at) / GLIDE_S)
+    const p = Math.min(1, (now - g.at) / Math.max(setting('sky', 'dayLength'), 1e-3))
     const e = p * p * (3 - 2 * p)
     const h = p >= 1 ? g.to : g.from + wrap(g.to - g.from) * e
     const from = p >= 1 ? place : between(g.fromPlace, place, e)
@@ -104,17 +105,20 @@ export function TimeOfDayController() {
     ambience.exposure = curve.exposure
     ambience.daylight = curve.daylight * (1 - 0.45 * weatherNow.overcast)
     gl.toneMappingExposure = LIGHTING.exposure * brightness(dt) * (1 + nightEyes(dt) * ambience.night) * ambience.exposure * grade.exposure
+    const evening = sunset(dt)
+    const clouds = cloudShare(dt)
     for (const u of nightSkyUniforms) {
+      curatedSky(u, evening, dt)
       u.nightMix.value = ambience.night * ambience.night
       u.twilightMix.value = ambience.twilight
-      u.sunsetMix.value = curve.sunset * (1 - weatherNow.overcast)
+      u.sunsetMix.value = Math.min(1, curve.sunset * evening) * (1 - weatherNow.overcast)
     }
     // Thinner cloud at night so the stars read (clouds are unlit and would just be black).
     const sky = scene.children.find((o) => (o as THREE.Mesh & { isSky?: boolean }).isSky) as THREE.Mesh | undefined
     const cu = (sky?.material as THREE.ShaderMaterial | undefined)?.uniforms?.cloudCoverage
     // Under the monsoon the grey deck (nightSky.ts museumStorm) is the cloud: the bright fair-weather
     // clouds are drawn over it otherwise, and the oculus holds a blown-out white disc.
-    if (cu && LIGHTING.sky.clouds.enabled) cu.value = LIGHTING.sky.clouds.coverage * (1 - 0.55 * ambience.night) * (1 - weatherNow.overcast)
+    if (cu && LIGHTING.sky.clouds.enabled) cu.value = Math.min(1, LIGHTING.sky.clouds.coverage * clouds) * (1 - 0.55 * ambience.night) * (1 - weatherNow.overcast)
 
     // Glowing facade: seen from OUTSIDE at night (arrival flight, forecourt) the glazing — atrium
     // facade and roof lights — carries the warm interior glow. From inside it stays clear glass.

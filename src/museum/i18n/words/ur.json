@@ -808,7 +808,16 @@
   "place.neverUp": "آج سورج طلوع نہیں ہوتا۔",
   "place.offer": "کیا سورج یہاں ویسے ہی ہو جیسے آپ کے ہاں ہے؟ آپ کا مقام اسی آلے پر رہتا ہے۔",
   "place.notNow": "ابھی نہیں",
-  "place.nightOffer": "آپ کے ہاں رات ہے۔ اسے دن کی روشنی میں دیکھیں گے؟"
+  "place.nightOffer": "آپ کے ہاں رات ہے۔ اسے دن کی روشنی میں دیکھیں گے؟",
+  "walk.children": "بچوں کے لیے سیر",
+  "walk.short": "ایک مختصر سیر",
+  "walk.scholars": "محققین کے لیے سیر",
+  "rooms.closed": "{room}: اس وقت بند ہے",
+  "info.seeAlso": "یہ بھی دیکھیں",
+  "info.buy": "خریدیں",
+  "said.commentsClosed": "اس وقت تبصرے بند ہیں",
+  "said.commentLong": "یہ تبصرہ بہت لمبا ہے",
+  "said.printsClosed": "اس وقت کچھ جمع نہیں کرایا جا سکتا"
  },
  "more": {
   "home.skip": "سیدھے مواد پر جائیں",

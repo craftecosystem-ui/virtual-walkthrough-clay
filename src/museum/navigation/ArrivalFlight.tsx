@@ -31,6 +31,7 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { useTour } from '../tour/engine'
 import { setCullingOverride } from './zoneCulling'
+import { setting } from '../sutradhar/settings'
 
 /** Full flight (s); Lite / `arrival: 'short'`; the Still form's three held views. */
 export const ARRIVAL_SECONDS = 13
@@ -103,7 +104,7 @@ function flightSeconds(still: boolean) {
   if (still) return ARRIVAL_STILL_SECONDS
   const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
   const lite = spectacleSettings().mode === 'lite' || coarse
-  return lite || arrivalSetting() === 'short' ? ARRIVAL_SHORT_SECONDS : ARRIVAL_SECONDS
+  return lite || arrivalSetting() === 'short' ? ARRIVAL_SHORT_SECONDS : setting('walking', 'filmLength')
 }
 
 function begin() {

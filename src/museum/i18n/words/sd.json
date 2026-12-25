@@ -808,7 +808,16 @@
   "place.neverUp": "اڄ سج نه اڀرندو.",
   "place.offer": "ڇا سج هتي ائين بيهي جيئن توهان وٽ آهي؟ توهان جو هنڌ هن ئي ڊوائيس تي رهي ٿو.",
   "place.notNow": "هاڻي نه",
-  "place.nightOffer": "توهان وٽ رات آهي. ڏينهن ۾ ڏسندا؟"
+  "place.nightOffer": "توهان وٽ رات آهي. ڏينهن ۾ ڏسندا؟",
+  "walk.children": "ٻارن لاءِ سير",
+  "walk.short": "ننڍو سير",
+  "walk.scholars": "محققن لاءِ سير",
+  "rooms.closed": "{room}: هن وقت بند آهي",
+  "info.seeAlso": "هي پڻ ڏسو",
+  "info.buy": "خريد ڪريو",
+  "said.commentsClosed": "هن وقت لکت موڪلڻ بند آهي",
+  "said.commentLong": "هيءَ لکت تمام ڊگهي آهي",
+  "said.printsClosed": "هن وقت ڪجهه به موڪلي نٿو سگهجي"
  },
  "more": {
   "home.skip": "سڌو مواد ڏانهن",

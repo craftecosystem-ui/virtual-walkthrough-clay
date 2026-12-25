@@ -7,6 +7,7 @@
  * under `clay.place.v1` and goes nowhere: tests/unit/clay-place.test.ts names every module that may
  * read it. `forgetPlace` takes it away again.
  */
+import { setting } from '../sutradhar/settings'
 import type { LatLon } from './solar'
 import { OLD_NAMES, ZONES } from './zones.generated'
 
@@ -51,7 +52,14 @@ function stored(): Place | null {
 let place: Place = stored() ?? placeOf()
 const subs = new Set<(now: Place, was: Place) => void>()
 
-export const getPlace = () => place
+/** The place the curators chose for everybody, while they want that. */
+let chosen: Place = { lat: 0, lon: 0, name: '', exact: false }
+export function getPlace(): Place {
+  if (setting('sky', 'place') === 'visitor') return place
+  const lat = setting('sky', 'lat'), lon = setting('sky', 'lon')
+  if (chosen.lat !== lat || chosen.lon !== lon) chosen = { ...chosen, lat, lon }
+  return chosen
+}
 export function onPlace(f: (now: Place, was: Place) => void) {
   subs.add(f)
   return () => void subs.delete(f)

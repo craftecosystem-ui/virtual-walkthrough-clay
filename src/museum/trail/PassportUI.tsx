@@ -16,6 +16,7 @@ import { useClayStudio } from '../studio/clayStore'
 import { useMuseum } from '../state/store'
 import { STAMPS, STAMP_TOTAL, stampCount, stampDef, usePassport, type StampDef } from './passport'
 import { motif } from './stampMotifs'
+import { setting } from '../sutradhar/settings'
 
 const CSS = `
 .ui-pass-btn { position: relative; }
@@ -138,6 +139,7 @@ export function PassportButton() {
   const open = usePassport((s) => s.open)
   const setOpen = usePassport((s) => s.setOpen)
   const x = useXT()
+  if (!setting('games', 'passport')) return null
   const label = `${x('xp.passportOpen')} — ${x('xp.passportCount', { n, total: STAMP_TOTAL })}`
   return (
     <button type="button" className="ui-icon-btn ui-pass-btn" aria-label={label} data-tip={label} aria-pressed={open} onClick={() => setOpen(!open)}>

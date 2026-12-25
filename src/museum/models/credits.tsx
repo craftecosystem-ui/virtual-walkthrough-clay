@@ -37,6 +37,7 @@ import { box, Builder, Parts, rbox, useBuilt } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { geoKey, num, str, type ModelProps } from './types'
+import { setting } from '../sutradhar/settings'
 
 export function CreditsPanel({ config }: ModelProps) {
   return str(config, 'layout', 'credits') === 'partners' ? <PartnersPanel config={config} /> : <LimestoneCredits config={config} />
@@ -241,13 +242,24 @@ async function partnersGround(lang: Lang): Promise<THREE.CanvasTexture> {
  * A logo file as a texture, unmodified: PNGs load as they are; SVGs are rasterised at 6× their
  * intrinsic size (sharp at reading distance) onto a transparent canvas, aspect untouched.
  */
-function logoTexture(src: string, px: readonly [number, number]): Promise<THREE.Texture> {
+function logoTexture(own: string, px: readonly [number, number], chosen: string): Promise<THREE.Texture> {
+  const src = chosen || own
   return new Promise<THREE.Texture>((resolve, reject) => {
     const img = new Image()
     img.decoding = 'async'
     img.onload = () => {
       let t: THREE.Texture
-      if (src.endsWith('.svg')) {
+      if (chosen) {
+        // the curators' picture has its own shape: whole, in the middle of the space the first one had
+        const w = 1284
+        const cv = document.createElement('canvas')
+        cv.width = w
+        cv.height = Math.round((w * px[1]) / px[0])
+        const [iw, ih] = [img.naturalWidth || cv.width, img.naturalHeight || cv.height]
+        const k = Math.min(cv.width / iw, cv.height / ih)
+        cv.getContext('2d')!.drawImage(img, (cv.width - iw * k) / 2, (cv.height - ih * k) / 2, iw * k, ih * k)
+        t = new THREE.CanvasTexture(cv)
+      } else if (src.endsWith('.svg')) {
         const k = 6
         const cv = document.createElement('canvas')
         cv.width = px[0] * k
@@ -267,12 +279,14 @@ function logoTexture(src: string, px: readonly [number, number]): Promise<THREE.
       resolve(t)
     }
     img.onerror = () => reject(new Error(`logo ${src} failed to load`))
+    if (chosen) img.crossOrigin = 'anonymous'
     img.src = src
   })
 }
 
 function PartnerLogo({ src, px, width, y }: { src: string; px: readonly [number, number]; width: number; y: number }) {
-  const tex = useAsyncTexture(() => logoTexture(src, px), [src])
+  const chosen = src === PARTNER_LOGOS[0].src ? setting('look', 'logo') : setting('look', 'logoSecond')
+  const tex = useAsyncTexture(() => logoTexture(src, px, chosen), [src, chosen])
   const mat = useMemo(() => (tex ? new THREE.MeshBasicMaterial({ name: 'partnerLogo', map: tex, color: new THREE.Color(1, 1, 1), transparent: true, premultipliedAlpha: true, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) : null), [tex])
   const exact = useMemo(() => (mat ? exactTwin(mat) : null), [mat])
   useEffect(

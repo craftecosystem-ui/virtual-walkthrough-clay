@@ -114,6 +114,7 @@ function MomentsPanel() {
   const t = useT()
   const x = useXT()
   const [seen] = useState(seenMoments)
+  const only = setting('walks', 'moments')
   const [reset, setReset] = useState(false)
   return (
     <section className="ui-moments" aria-labelledby="ui-moments-title">
@@ -123,7 +124,7 @@ function MomentsPanel() {
       </h3>
       <p className="ui-moments__intro">{x('xp.momentsIntro')}</p>
       <ul className="ui-moments__list">
-        {MOMENTS.map((m) => {
+        {MOMENTS.filter((m) => !only.length || only.includes(m.id)).map((m) => {
           const name = x(`xp.moment.${m.id}` as XKey)
           return (
             <li key={m.id} className="ui-moments__item">

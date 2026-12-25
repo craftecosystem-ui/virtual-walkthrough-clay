@@ -65,10 +65,10 @@ function usePlaque(lines: string[], lang: Lang) {
 export function PerchDoor({ config }: ModelProps) {
   const m = useModelMaterials()
   const lang = useLang()
-  const enabled = useMemo(() => perchEnabled(), [])
   const perchProp = str(config, 'perch', 'sky-rim')
   const perch = isPerchId(perchProp) ? perchProp : 'sky-rim'
   const well = perch === 'sphere-well'
+  const enabled = useMemo(() => perchEnabled(perch), [perch])
   const D = well ? WELL : STAIR
   const label = str(config, 'label', '')
   const lines = well ? [xtIn(lang, 'xp.door.well'), xtIn(lang, 'xp.door.wellSub')] : [xtIn(lang, 'xp.door.stair'), xtIn(lang, 'xp.door.stairSub')]

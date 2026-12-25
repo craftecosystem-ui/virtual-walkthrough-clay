@@ -363,7 +363,7 @@ function RayTraceToggle() {
   const samples = useRayTrace((s) => s.samples)
   const total = useRayTrace((s) => s.target)
   const setEnabled = useRayTrace((s) => s.setEnabled)
-  if (status === 'unsupported') return null
+  if (status === 'unsupported' || !setting('quality', 'traced')) return null
   const on = choice ?? QUALITY_PRESETS[tier].pathTracing
   const label =
     !on || status === 'off'

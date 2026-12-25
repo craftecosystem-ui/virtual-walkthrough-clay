@@ -7,6 +7,8 @@
  * <TimeOfDayController> through `nightSkyUniforms`.
  */
 import * as THREE from 'three'
+import { glide } from '../sutradhar/glide'
+import { setting } from '../sutradhar/settings'
 
 export interface NightSkyUniforms {
   nightMix: { value: number }
@@ -15,6 +17,11 @@ export interface NightSkyUniforms {
   sunsetMix: { value: number }
   moonDir: { value: THREE.Vector3 }
   duskSunDir: { value: THREE.Vector3 }
+  /** Of the curators: brightness of the stars, glow of the evening, edges of the moon (cosines), its phase (0 new … 0.5 full … 1). */
+  starShare: { value: number }
+  eveningShare: { value: number }
+  moonEdge: { value: THREE.Vector2 }
+  moonPhase: { value: number }
   /** Monsoon cloud deck (0 … 1) and its one soft brightening (0 … 1). */
   overcastMix: { value: number }
   stormFlash: { value: number }
@@ -29,6 +36,10 @@ uniform float twilightMix;
 uniform float sunsetMix;
 uniform vec3 moonDir;
 uniform vec3 duskSunDir;
+uniform float starShare;
+uniform float eveningShare;
+uniform vec2 moonEdge;
+uniform float moonPhase;
 uniform float overcastMix;
 uniform float stormFlash;
 
@@ -88,6 +99,17 @@ vec3 museumSunset( vec3 base, vec3 dir ) {
   return mix( base, tinted, sunsetMix );
 }
 
+// the lit part of the moon's disc, as seen from India: waxing it is the right side
+float museumPhase( vec3 dir ) {
+  if ( moonPhase == 0.5 ) return 1.0;
+  vec3 m = normalize( moonDir );
+  vec3 right = normalize( cross( m, vec3( 0.0, 1.0, 0.0 ) ) );
+  vec2 p = vec2( dot( dir, right ), dot( dir, cross( right, m ) ) ) / sqrt( 2.0 * ( 1.0 - moonEdge.y ) );
+  float edge = cos( 6.2831853 * moonPhase ) * sqrt( max( 1.0 - p.y * p.y, 0.0 ) );
+  float lit = moonPhase < 0.5 ? p.x - edge : - p.x - edge;
+  return 0.02 + 0.98 * smoothstep( - 0.06, 0.06, lit );
+}
+
 vec3 museumTwilight( vec3 base, vec3 dir ) {
   base = museumSunset( base, dir );
   if ( twilightMix <= 0.0 && nightMix <= 0.0 ) return museumStorm( base, dir );
@@ -97,15 +119,15 @@ vec3 museumTwilight( vec3 base, vec3 dir ) {
   // blue hour: deep indigo zenith, lilac horizon, warm afterglow toward the set sun
   vec3 tw = mix( vec3( 0.075, 0.075, 0.13 ), vec3( 0.012, 0.026, 0.085 ), pow( h, 0.42 ) );
   float toward = max( dot( normalize( duskSunDir.xz + vec2( 1e-5 ) ), dd ), 0.0 );
-  tw += vec3( 0.34, 0.13, 0.045 ) * pow( toward, 3.0 ) * exp( - h * 10.0 );
+  tw += vec3( 0.34, 0.13, 0.045 ) * pow( toward, 3.0 ) * exp( - h * 10.0 ) * eveningShare;
   tw += vec3( 0.05, 0.03, 0.06 ) * exp( - h * 5.0 );
 
   // night: near-black blue, moon disc + halo, stars
   vec3 ng = mix( vec3( 0.007, 0.010, 0.020 ), vec3( 0.0012, 0.0022, 0.0068 ), pow( h, 0.5 ) );
   float md = dot( dir, normalize( moonDir ) );
   ng += vec3( 0.030, 0.040, 0.065 ) * pow( max( md, 0.0 ), 28.0 );
-  ng += vec3( 0.92, 0.94, 1.0 ) * 2.4 * smoothstep( 0.99984, 0.99991, md );
-  ng += museumStars( dir ) * smoothstep( 0.02, 0.22, dir.y ) * 0.32;
+  ng += vec3( 0.92, 0.94, 1.0 ) * 2.4 * smoothstep( moonEdge.x, moonEdge.y, md ) * museumPhase( dir );
+  ng += museumStars( dir ) * smoothstep( 0.02, 0.22, dir.y ) * 0.32 * starShare;
 
   vec3 sky = mix( base, tw, twilightMix );
   return museumStorm( mix( sky, ng, nightMix ), dir );
@@ -121,6 +143,10 @@ export function patchNightSky(mat: THREE.ShaderMaterial) {
     sunsetMix: { value: 0 },
     moonDir: { value: new THREE.Vector3(0.4, 0.7, 0.5).normalize() },
     duskSunDir: { value: new THREE.Vector3(-1, 0, 0) },
+    starShare: { value: 1 },
+    eveningShare: { value: 1 },
+    moonEdge: { value: new THREE.Vector2(0.99984, 0.99991) },
+    moonPhase: { value: 0.5 },
     overcastMix: { value: 0 },
     stormFlash: { value: 0 },
   }
@@ -181,4 +207,23 @@ export function patchSkyAntialias(mat: THREE.ShaderMaterial) {
       .replace('    vec3 p = dir * scale;\n', '    vec3 p = dir * scale;\n    // a star never smaller than about a pixel (its energy kept): sub-pixel cores twinkle as the view moves\n    float px = length( fwidth( p ) );\n    float s2 = max( 1.0 / 28.0, px * px * 0.36 );\n')
       .replace('exp( - d * d * 14.0 )', '( exp( - d * d / ( 2.0 * s2 ) ) * ( 1.0 / 28.0 ) / s2 )')
   mat.needsUpdate = true
+}
+
+const stars = glide(() => setting('sky', 'stars'))
+const moon = glide(() => setting('sky', 'moon'))
+const PHASES = { full: 0.5, half: 0.25, crescent: 0.12 } as const
+/** Share of the way from one new moon to the next (mean lunation; good to some hours). */
+export const phaseOf = (now: number) => ((((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000 / 29.530588853) % 1) + 1) % 1
+
+/** What the curators chose for stars, evening and moon; once a frame. */
+export function curatedSky(u: NightSkyUniforms, evening: number, dt: number) {
+  u.starShare.value = stars(dt)
+  u.eveningShare.value = evening
+  // the disc's radius grows as its size, and 1 − cosine as its square
+  const size = moon(dt)
+  if (size === 1) u.moonEdge.value.set(0.99984, 0.99991)
+  else u.moonEdge.value.set(1 - 0.00016 * size * size, 1 - 0.00009 * size * size)
+  const phase = setting('sky', 'moonPhase')
+  // a disc of exactly 0.5 is drawn whole
+  u.moonPhase.value = phase === 'real' ? phaseOf(Date.now()) : PHASES[phase]
 }

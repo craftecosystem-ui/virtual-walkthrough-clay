@@ -33,6 +33,7 @@ import { caption, setCaptionsOn, useCaptions } from '../captions'
 import { onCue, fireCue } from '../cues'
 import { isXKey, useXT, xt, type XKey } from '../experienceText'
 import { spectacleSettings } from '../settings'
+import { setting } from '../../sutradhar/settings'
 
 const CSS = `
 .ui-captions { position: fixed; left: 50%; bottom: calc(var(--edge) + var(--safe-b) + 110px); transform: translateX(-50%); z-index: 43;
@@ -134,7 +135,7 @@ function usePressEffects() {
           caption('caption.stamp' as DictKey, 2500)
           if (!still) {
             try {
-              navigator.vibrate?.(28)
+              if (setting('walking', 'buzz')) navigator.vibrate?.(28)
             } catch {
               /* no haptics */
             }

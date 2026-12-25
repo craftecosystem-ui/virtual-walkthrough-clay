@@ -200,7 +200,7 @@ export function SkyAndSun() {
   // The frustum follows the visitor between the drum and the outside (FRUSTA); it is
   // (re)applied when that changes. Re-rendered only on change.
   useFrame((_, dt) => {
-    if (!VR_MODE) (sky.material as THREE.ShaderMaterial).uniforms.time.value += dt
+    if (!VR_MODE) (sky.material as THREE.ShaderMaterial).uniforms.time.value += dt * setting('sky', 'cloudSpeed')
     const id = perchZone() ?? zoneAt(visitor.x, visitor.z)?.id ?? currentZone.current
     if (id && id !== currentZone.current) {
       currentZone.current = id

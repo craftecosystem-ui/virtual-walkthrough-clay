@@ -34,6 +34,7 @@ import type { ZoneId } from '../config/layout'
 import { DEG, MUSEUM, polar } from '../config/museum'
 import { EAST_STAIR, EAST_STAIR_FOOT_DEG, SKY_RIM, SPHERE_WELL } from '../config/satellites'
 import { SHELL, shellY } from '../architecture/domeShell'
+import { setting } from '../sutradhar/settings'
 
 export type PerchId = 'duplex' | 'sky-rim' | 'sphere-well'
 export const PERCH_IDS: readonly PerchId[] = ['duplex', 'sky-rim', 'sphere-well']
@@ -506,7 +507,6 @@ function at(r: Route, d: number): V3 {
 }
 
 /** Ride speed (m/s along the route) and its bounds (s). */
-const RIDE_SPEED = 4.2
 export const RIDE_MIN_SECONDS = 4.5
 export const RIDE_MAX_SECONDS = 12
 export const RIDE_STILL_SECONDS = 1.4
@@ -515,7 +515,7 @@ export const RIDE_SECONDS = RIDE_MIN_SECONDS
 
 /** How long a ride to (or from) `t` on a path plays (s), Full form; Lite plays it at 0.8×. */
 export function rideSeconds(path: PerchPath, t: number): number {
-  return Math.max(RIDE_MIN_SECONDS, Math.min(RIDE_MAX_SECONDS, route(path, t).length / RIDE_SPEED))
+  return Math.max(RIDE_MIN_SECONDS, Math.min(RIDE_MAX_SECONDS, route(path, t).length / setting('walking', 'ride')))
 }
 
 export interface RidePose {
@@ -570,8 +570,10 @@ export function rideMidpoint(path: PerchPath, t: number): { x: number; y: number
 const FLAG_KEY = 'clay.perch'
 
 /** The rides are offered (on unless `?perch=0` / `?perch=false`, remembered for the session). */
-export function perchEnabled(): boolean {
+export function perchEnabled(id?: PerchId): boolean {
   if (typeof window === 'undefined') return false
+  const closed = setting('walking', 'views')
+  if (id ? closed.includes(id) : PERCH_IDS.every((p) => closed.includes(p))) return false
   try {
     const q = new URLSearchParams(window.location.search)
     if (q.has('perch')) {

@@ -9,6 +9,7 @@
 import { useEffect } from 'react'
 import { kindProps } from '../spectacle/settings'
 import { useMuseum, type TimeOfDay } from '../state/store'
+import { offered } from '../sutradhar/hours'
 
 /** The named moments; their names are the keys `time.*`. */
 export const TIME_OPTIONS: { value: TimeOfDay }[] = [{ value: 'morning' }, { value: 'midday' }, { value: 'golden' }, { value: 'dusk' }, { value: 'night' }]
@@ -26,14 +27,18 @@ export function defaultTime(): 'live' | TimeOfDay {
 /** May the visitor change the time (the curator's `allowScrub`)? */
 export const timeScrubAllowed = () => kindProps('atmosphere').allowScrub !== false
 
+/** The named moments the curators offer, in the order of the day. */
+export const hoursOffered = () => offered(TIME_OPTIONS)
+
 /** T shortcut: live → morning → midday → golden hour → dusk → night → live. */
 export function cycleTimeOfDay() {
   if (!timeScrubAllowed()) return
   const s = useMuseum.getState()
-  if (s.timeMode === 'live') return s.setTimeOfDay(TIME_OPTIONS[0].value)
-  const i = TIME_OPTIONS.findIndex((o) => o.value === s.timeOfDay)
-  if (i === TIME_OPTIONS.length - 1) s.setTimeMode('live')
-  else s.setTimeOfDay(TIME_OPTIONS[(i + 1) % TIME_OPTIONS.length].value)
+  const hours = hoursOffered()
+  if (s.timeMode === 'live') return s.setTimeOfDay(hours[0].value)
+  const i = hours.findIndex((o) => o.value === s.timeOfDay)
+  if (i === hours.length - 1) s.setTimeMode('live')
+  else s.setTimeOfDay(hours[(i + 1) % hours.length].value)
 }
 
 function applyStart() {

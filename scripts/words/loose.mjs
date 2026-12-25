@@ -28,6 +28,7 @@ const OUT = [
 ]
 /** Words that stay, by file: names, keys of the keyboard, and what only the staff or a machine reads. */
 const STAYS = {
+  'src/museum/config/home.ts': ['The exhibition', 'What one can do', 'How to visit', 'For everyone', 'Presented by', 'The last picture'], // names of the sections, which only curators read
   'src/museum/content/artisans.ts': [/^Maker profile/], // stand-ins, never public
   'src/museum/exhibits/motifs.ts': [/./], // names of the drawings, not shown
   'src/museum/models/artisan.tsx': [/./], // the stand-in of a place that is not in the museum yet; a curator's text replaces it

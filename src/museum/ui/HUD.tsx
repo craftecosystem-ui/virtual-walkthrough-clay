@@ -11,6 +11,7 @@ import { requestAmbientStart } from './audio'
 import { AccountMenu } from './Social'
 import { isCoarsePointer } from './HelpOverlay'
 import { tour, useTour } from '../tour/engine'
+import { chooseWalk } from '../tour/walks'
 import { enterPhotoMode } from './PhotoMode'
 import { useLang, useLoc, useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
@@ -237,7 +238,12 @@ export function HUD() {
             aria-label={touring ? t('hud.tourEnd') : t('hud.tourStart')}
             data-tip={touring ? t('hud.tourEndTip') : t('hud.tourStartTip')}
             aria-pressed={touring}
-            onClick={() => (touring ? tour.exit() : tour.start(0))}
+            onClick={() => {
+              if (touring) return tour.exit()
+              // here the whole walk; the shorter ones are offered at the way in
+              chooseWalk()
+              tour.start(0)
+            }}
           >
             <IconTour />
           </button>

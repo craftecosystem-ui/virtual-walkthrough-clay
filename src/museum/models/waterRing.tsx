@@ -35,6 +35,7 @@ import { spectacleSettings, useSpectacle } from '../spectacle/settings'
 import { useMuseum } from '../state/store'
 import type { ModelProps } from './types'
 import { num, str } from './types'
+import { setting } from '../sutradhar/settings'
 
 const FULL = Math.PI * 2
 const noRaycast = () => null
@@ -317,7 +318,7 @@ export function WaterRing({ config }: ModelProps) {
     u.uRoom.value = 0.12 + 0.3 * ambience.daylight + 0.08 * ambience.night
     u.uRain.value = rainNow()
     // a still pool: the swells are a breath, so the reflected wall barely wavers (no white streaks)
-    u.uSwell.value = sp.mode === 'still' ? 0 : 0.4
+    u.uSwell.value = sp.mode === 'still' ? 0 : 0.4 * setting('rooms', 'water')
     const sun = findSun()
     if (sun) {
       sunScratch.copy(sun.position).sub(sun.target.position).normalize()

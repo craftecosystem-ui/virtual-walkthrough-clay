@@ -217,7 +217,16 @@
   "place.neverUp": "আজ সূর্য উঠবে না।",
   "place.offer": "আপনার ওখানে সূর্য যেমন আছে, এখানেও কি তেমনই থাকবে? আপনার অবস্থান এই ডিভাইসেই থাকে।",
   "place.notNow": "এখন নয়",
-  "place.nightOffer": "আপনার ওখানে এখন রাত। দিনের আলোয় দেখবেন?"
+  "place.nightOffer": "আপনার ওখানে এখন রাত। দিনের আলোয় দেখবেন?",
+  "walk.children": "শিশুদের জন্য ভ্রমণ",
+  "walk.short": "ছোট ভ্রমণ",
+  "walk.scholars": "গবেষকদের জন্য ভ্রমণ",
+  "rooms.closed": "{room}: এখন বন্ধ আছে",
+  "info.seeAlso": "আরও দেখুন",
+  "info.buy": "কিনুন",
+  "said.commentsClosed": "এখন মন্তব্য করা বন্ধ আছে",
+  "said.commentLong": "মন্তব্যটি খুব দীর্ঘ",
+  "said.printsClosed": "এখন কিছু জমা দেওয়া যাচ্ছে না"
  },
  "more": {
   "home.skip": "সরাসরি মূল অংশে যান",

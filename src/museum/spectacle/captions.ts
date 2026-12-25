@@ -55,7 +55,7 @@ function schedule(ms: number) {
 
 /** Show a sound caption (always recorded, shown only while captions are on). */
 export function caption(key: DictKey, durationMs = DEFAULT_MS) {
-  const until = now() + durationMs
+  const until = now() + durationMs * setting('sound', 'captionStay')
   const rest = useCaptions.getState().active.filter((c) => c.key !== key)
   const active = [...rest, { key, until }]
   useCaptions.setState({ active })

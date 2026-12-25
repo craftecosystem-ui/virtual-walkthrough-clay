@@ -14,8 +14,9 @@ import { kindProps } from '../spectacle/settings'
 import { useMuseum } from '../state/store'
 import { useAtmosText } from './atmosphereText'
 import { DayDial } from './DayDial'
+import { setting } from '../sutradhar/settings'
 import { PlaceRow } from './PlaceRow'
-import { TIME_OPTIONS, timeScrubAllowed } from './timeOfDay'
+import { TIME_OPTIONS, hoursOffered, timeScrubAllowed } from './timeOfDay'
 import './atmosphere.css'
 
 function IconSky({ kind }: { kind: 'sun' | 'moon' | 'rain' }) {
@@ -75,6 +76,7 @@ export function AtmosphereMenu() {
   const festival = useMuseum((s) => s.festival)
   const st = useMuseum.getState()
   const scrub = timeScrubAllowed()
+  const hours = hoursOffered()
   const weatherAllowed = kindProps('atmosphere').weather !== 'clear'
   const festOn = festival === 'on' || (festival === 'auto' && festivalActive())
   const icon = weather === 'monsoon' ? 'rain' : time === 'night' || time === 'dusk' ? 'moon' : 'sun'
@@ -115,10 +117,10 @@ export function AtmosphereMenu() {
               {t('spectacle.live')}
             </button>
           </div>
-          <DayDial disabled={!scrub} label={t('spectacle.dayDial')} />
-          <PlaceRow />
+          {hours.length === TIME_OPTIONS.length && <DayDial disabled={!scrub} label={t('spectacle.dayDial')} />}
+          {setting('sky', 'place') === 'visitor' && <PlaceRow />}
           <div className="ui-atmos__chips" role="group" aria-label={t('time.title')}>
-            {TIME_OPTIONS.map((o) => (
+            {hours.map((o) => (
               <button
                 key={o.value}
                 type="button"

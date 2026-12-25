@@ -27,6 +27,7 @@ import { kindProps } from '../../spectacle/settings'
 import { rainNow } from '../../lighting/weather/weatherState'
 import { createPanner } from '../audioEngine'
 import { Kit, burst, clamp, clayBell, ghatamStroke, hdist, nodeCount, noise, rand, randInt, releaseOnEnd, safe, tone, type Vec3 } from './synth'
+import { setting } from '../../sutradhar/settings'
 
 export { captionKey }
 
@@ -85,6 +86,8 @@ export interface CraftFrame {
 }
 
 interface Source {
+  /** Its line in Sutradhar. */
+  line: 'work' | 'water' | 'wind' | 'rain'
   id: string
   pos: Vec3
   /** Built within this plan distance (m). */
@@ -94,6 +97,14 @@ interface Source {
   build: (k: Kit, f: CraftFrame, p: PannerNode) => ((f: CraftFrame) => void) | void
   /** Caption key and the distance within which it is shown. */
   cap?: { key: DictKey | null; within: number; everySec: number }
+}
+
+/** The curators' share of each kind. */
+const SHARE: Record<Source['line'], () => number> = {
+  work: () => setting('sound', 'work'),
+  water: () => setting('sound', 'water'),
+  wind: () => setting('sound', 'wind'),
+  rain: () => setting('sound', 'rain'),
 }
 
 interface Live {
@@ -110,6 +121,7 @@ function pitSource(): Source | null {
   const pos: Vec3 = [o.position[0], 0.4, o.position[2]]
   return {
     id: 'pit',
+    line: 'work',
     pos,
     reach: 20,
     cap: { key: CAP.kiln, within: 7, everySec: 6 },
@@ -139,13 +151,14 @@ function dripSource(): Source | null {
   if (!o) return null
   return {
     id: 'drip',
+    line: 'water',
     pos: [o.position[0], 0.4, o.position[2]],
     // the pool under a 22 m dome carries: heard across the court (GRAND §6.2 #9)
     reach: 16,
     when: (f) => COURT_ZONES.has(f.zone ?? ''),
     cap: { key: CAP.drip, within: 5.5, everySec: 8 },
     build: (k, f, p) => {
-      p.connect(k.gain(0.5)).connect(f.send)
+      p.connect(k.gain(0.5 * SHARE.water())).connect(f.send)
       let next = 0
       return (fr) => {
         if (next < fr.now - 1) next = fr.now + rand(0.8, 3)
@@ -167,6 +180,7 @@ function wheelSource(): Source | null {
   if (!o) return null
   return {
     id: 'wheel',
+    line: 'work',
     pos: [o.position[0], 0.6, o.position[2]],
     reach: 9,
     when: (f) => COURT_ZONES.has(f.zone ?? ''),
@@ -183,6 +197,7 @@ function wheelSource(): Source | null {
 function windSource(): Source {
   return {
     id: 'oculus-wind',
+    line: 'wind',
     pos: [0, 5.6, 0],
     reach: 9,
     when: (f) => COURT_ZONES.has(f.zone ?? '') || f.perched,
@@ -200,6 +215,7 @@ function windSource(): Source {
 function rainSource(): Source {
   return {
     id: 'rain',
+    line: 'rain',
     pos: [0, 4, 0],
     reach: 40,
     when: () => rainNow() > 0.02,
@@ -242,7 +258,7 @@ function build(s: Source, f: CraftFrame): Live | null {
     const p = k.panner(s.pos, 1.6, 1.3, Math.max(8, s.reach))
     p.connect(out)
     const schedule = s.build(k, f, p) ?? null
-    out.gain.setTargetAtTime(1, f.now, 0.6)
+    out.gain.setTargetAtTime(SHARE[s.line](), f.now, 0.6)
     return { kit: k, schedule, out, awaySince: -1, lastCap: -1e9 }
   }, null)
 }
@@ -258,7 +274,7 @@ function release(id: string) {
 export function updateCraft(f: CraftFrame): boolean {
   for (const s of allSources()) {
     const d = f.perched ? (s.id === 'oculus-wind' || s.id === 'rain' ? 0 : 1e9) : hdist(f.x, f.z, s.pos)
-    const want = f.active && d < s.reach && (s.when ? s.when(f) : true)
+    const want = f.active && d < s.reach && SHARE[s.line]() > 0 && (s.when ? s.when(f) : true)
     let l = live.get(s.id)
     if (want && !l) {
       const b = build(s, f)
@@ -268,7 +284,7 @@ export function updateCraft(f: CraftFrame): boolean {
     if (want) {
       if (l.awaySince >= 0) {
         l.awaySince = -1
-        safe(() => l!.out.gain.setTargetAtTime(1, f.now, 0.6), undefined)
+        safe(() => l!.out.gain.setTargetAtTime(SHARE[s.line](), f.now, 0.6), undefined)
       }
       if (l.schedule) safe(() => l!.schedule!(f), undefined)
       if (s.cap?.key && d < s.cap.within && f.now - l.lastCap > s.cap.everySec) {
@@ -372,9 +388,10 @@ export function playKilnWhoosh(pos: Vec3) {
 }
 
 /** Ring one clay bell at `pos` (also used by the docent's "Ring the bell"). */
-export function playBell(pos: Vec3, level = 1) {
+export function playBell(pos: Vec3, made = 1) {
   const o = oneShotOut?.()
-  if (!o) return
+  const level = made * setting('sound', 'bells')
+  if (!o || level <= 0) return
   safe(() => {
     const t = o.ctx.currentTime + 0.005
     const dest = spot(o.ctx, o.out, o.send, pos, 0.3, t + 1.2)

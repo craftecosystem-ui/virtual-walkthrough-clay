@@ -21,6 +21,7 @@ import { useSpectacle } from '../spectacle/settings'
 import { planarWater } from './waterRing'
 import type { ModelProps } from './types'
 import { num } from './types'
+import { setting } from '../sutradhar/settings'
 
 const noRaycast = () => null
 const noBeforeRender = () => {}
@@ -89,7 +90,7 @@ export function WaterRill({ config }: ModelProps) {
     u.uNight.value = ambience.night
     u.uRoom.value = 0.4 + 0.6 * ambience.daylight
     // a calm surface: the wide channel holds the building as a mirror, barely stirred
-    u.uSwell.value = sp.mode === 'still' ? 0 : 0.22
+    u.uSwell.value = sp.mode === 'still' ? 0 : 0.22 * setting('rooms', 'water')
     // a slow drift towards the door (−z in world): the rill's local z is world z here
     u.uFlow.value.set(0, flowing ? -1.2 : 0)
     u.uSkyZenith.value.setRGB(0.12 + 0.2 * ambience.daylight, 0.28 + 0.3 * ambience.daylight, 0.62 + 0.25 * ambience.daylight).multiplyScalar(1 - 0.9 * ambience.night)

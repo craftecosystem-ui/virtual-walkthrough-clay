@@ -20,6 +20,8 @@
  */
 import { create } from 'zustand'
 import { TOUR, TOUR_STOPS, type TourChapter, type TourStop, type TourView } from '../config/tour'
+import { closedAt } from '../sutradhar/rooms'
+import { itemSummary } from '../ui/items'
 import { MUSEUM } from '../config/museum'
 import { useMuseum } from '../state/store'
 import { teleport, visitor, yawToRad, type WalkTarget } from '../state/visitor'
@@ -237,6 +239,22 @@ const UNTIL_MIN_MS = 6000
 
 const TIME_OF: Record<string, TimeOfDay> = { morning: 'morning', noon: 'midday', midday: 'midday', golden: 'golden', dusk: 'dusk', night: 'night' }
 
+/** The hour before the first stop that has one of its own: it comes back when the tour ends, unless the visitor chose another. */
+let hourBefore: { was: TimeOfDay; live: boolean; shown: TimeOfDay } | null = null
+function showHour(time: TimeOfDay) {
+  const m = useMuseum.getState()
+  if (m.timeOfDay === time) return
+  hourBefore = { was: hourBefore?.was ?? m.timeOfDay, live: hourBefore?.live ?? m.timeMode === 'live', shown: time }
+  m.setTimeOfDay(time)
+}
+function hourBack() {
+  const m = useMuseum.getState(), h = hourBefore
+  hourBefore = null
+  if (!h || m.timeMode === 'live' || m.timeOfDay !== h.shown) return
+  if (h.live) m.setTimeMode('live')
+  else m.setTimeOfDay(h.was)
+}
+
 /** Setting off for a stop: a new chapter, and the score stem that leads the walk. */
 function cueDeparture(stop: TourStop) {
   if (stop.chapter && stop.chapter !== get().chapter) {
@@ -255,7 +273,7 @@ function cueArrival(stop: TourStop) {
   if (c.light) fireCue(`light:${c.light}`, { source: 'tour', data })
   if (c.time) {
     const tod = TIME_OF[c.time]
-    if (tod && useMuseum.getState().timeOfDay !== tod) useMuseum.getState().setTimeOfDay(tod)
+    if (tod) showHour(tod)
     fireCue(`time:${c.time}`, { source: 'tour', data })
   }
   for (const id of c.fx ?? []) fireCue(id, { source: 'tour', data })
@@ -371,10 +389,12 @@ function groundView(stop: TourStop): TourView {
   return { x: d.stand[0], z: d.stand[1], yawDeg: (doorOutYaw(d) + 180) % 360, pitchDeg: 4 }
 }
 
+/** A stop in a room that is closed, or about a work that is not shown now, is passed over (sutradhar/settings.ts). */
+const passed = (s: TourStop) => closedAt(s.view.x, s.view.z) || (!!s.item && !itemSummary(s.item.kind, s.item.id))
 /** The next stop the tour can show from `i` on (perch stops only while the rides are offered). */
 function showable(i: number): number {
   let k = i
-  while (k < TOUR_STOPS.length && TOUR_STOPS[k].perch && !perchEnabled()) k++
+  while (k < TOUR_STOPS.length && ((TOUR_STOPS[k].perch && !perchEnabled(TOUR_STOPS[k].perch?.id)) || passed(TOUR_STOPS[k]))) k++
   return k
 }
 
@@ -566,6 +586,7 @@ export const tour = {
     stopSpeaking()
     clearWalk()
     clearUntil()
+    hourBack()
     run.view = null
     run.elapsed = 0
     set({ active: false, paused: false, pauseReason: null, phase: 'walking', progress: 0, chapter: null })
@@ -600,7 +621,7 @@ export const tour = {
     if (!s.active) return
     // back past any stop the tour cannot show
     let k = s.index - 1
-    while (k > 0 && TOUR_STOPS[k].perch && !perchEnabled()) k--
+    while (k > 0 && ((TOUR_STOPS[k].perch && !perchEnabled(TOUR_STOPS[k].perch?.id)) || passed(TOUR_STOPS[k]))) k--
     goStop(Math.max(0, k))
   },
   restart() {

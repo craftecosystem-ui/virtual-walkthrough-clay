@@ -8,6 +8,7 @@
  * `low` colliders (tables, benches, podiums, the oculus curb) stop the visitor but not the eye.
  */
 import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, WALLS } from '../config/layout'
+import type { Door } from '../config/doors'
 import { EXHIBITS } from '../config/exhibits'
 import { SCENE_OBJECTS } from '../config/objects'
 import { VIDEOS } from '../config/videos'
@@ -82,6 +83,17 @@ function build(): Collider[] {
 }
 
 export const COLLIDERS: Collider[] = build()
+
+const told = new Set<() => void>()
+/** For who keeps something reckoned from the colliders (navigation/way.ts). */
+export const whenGatesChange = (f: () => void) => void told.add(f)
+/** The doorways that are shut now (exhibits/ClosedRooms.tsx). */
+export function setGates(doors: readonly Door[]) {
+  const others = COLLIDERS.filter((c) => !c.id.startsWith('gate-'))
+  if (!doors.length && others.length === COLLIDERS.length) return
+  COLLIDERS.splice(0, COLLIDERS.length, ...others, ...doors.map((d) => obb(`gate-${d.x},${d.z}`, d.x, d.z, d.ux, d.uz, d.half, 0.06, true)))
+  told.forEach((f) => f())
+}
 
 /** Line-of-sight filter: skip colliders below eye level (tables, benches, podiums, the oculus curb). */
 export const ignoreLow = (c: Collider | { id: string; low?: boolean }) => !!c.low || c.id.startsWith('table-') || c.id.startsWith('bench')

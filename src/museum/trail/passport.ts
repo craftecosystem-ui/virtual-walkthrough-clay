@@ -22,6 +22,7 @@ import { create } from 'zustand'
 import type { ZoneId } from '../config/layout'
 import { GRAND_FLAGS } from '../config/museum'
 import type { MotifId } from './stampMotifs'
+import { setting } from '../sutradhar/settings'
 
 export const STAMP_IDS = ['arrival', 'atlas', 'a', 'b', 'c', 'oculus', 'hallway', 'parikrama', 'theatre', 'library', 'haat', 'pot', 'sky-rim', 'duplex', 'red-room', 'sphere-well'] as const
 export type StampId = (typeof STAMP_IDS)[number]
@@ -56,7 +57,8 @@ const ALL_STAMPS: readonly StampDef[] = [
 ]
 
 /** The stamps of this pavilion: "Made a pot" only while the clay studio is open. */
-export const STAMPS: readonly StampDef[] = ALL_STAMPS.filter((d) => d.how !== 'pot' || GRAND_FLAGS.clayStudio)
+const only = setting('games', 'stamps')
+export const STAMPS: readonly StampDef[] = ALL_STAMPS.filter((d) => (d.how !== 'pot' || GRAND_FLAGS.clayStudio) && (!only.length || only.includes(d.id)))
 
 export const STAMP_TOTAL = STAMPS.length
 export const isStampId = (v: unknown): v is StampId => typeof v === 'string' && (STAMP_IDS as readonly string[]).includes(v)

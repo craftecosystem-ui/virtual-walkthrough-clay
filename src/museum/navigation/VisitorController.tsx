@@ -225,7 +225,7 @@ export function VisitorController() {
     }
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
-    L.yaw += turn * TURN_SPEED * setting('walking', 'look') * dt
+    L.yaw += turn * TURN_SPEED * setting('walking', 'turnKeys') * setting('walking', 'look') * dt
 
     // ── Perch: the ride up / down, or walking the rail ───────────────
     const P = usePerch.getState()
@@ -272,7 +272,7 @@ export function VisitorController() {
         const q = pathPoint(path, t)
         vt = wx * q.tx + wz * q.tz
       }
-      const a = 1 - Math.exp(-V.acceleration * dt)
+      const a = 1 - Math.exp((-V.acceleration / setting('walking', 'soft')) * dt)
       perchVel.current += (vt - perchVel.current) * a
       if (Math.abs(perchVel.current) < 1e-4) perchVel.current = 0
       t = advance(path, t, perchVel.current * dt)
@@ -317,7 +317,7 @@ export function VisitorController() {
       const dz = (corner ?? t).z - visitor.z
       const dist = Math.hypot(dx, dz)
       if (corner) {
-        if (t.lead) L.yaw += angleTo(Math.atan2(-dx, -dz), L.yaw) * (1 - Math.exp(-LEAD_RATE * dt))
+        if (t.lead) L.yaw += angleTo(Math.atan2(-dx, -dz), L.yaw) * (1 - Math.exp((-LEAD_RATE / setting('walking', 'soft')) * dt))
       } else if (t.yaw !== undefined) {
         L.yaw += angleTo(t.yaw, L.yaw) * (1 - Math.exp(-4 * dt))
         if (t.pitch !== undefined) L.pitch += (t.pitch - L.pitch) * (1 - Math.exp(-4 * dt))
@@ -352,7 +352,7 @@ export function VisitorController() {
       stuck.current.d = Infinity
     }
 
-    const a = 1 - Math.exp(-V.acceleration * dt)
+    const a = 1 - Math.exp((-V.acceleration / setting('walking', 'soft')) * dt)
     visitor.vx += (tvx - visitor.vx) * a
     visitor.vz += (tvz - visitor.vz) * a
 

@@ -808,7 +808,16 @@
   "place.neverUp": "आइ सूर्योदय नहि होएत।",
   "place.offer": "की सूर्य एतए ओहिना रहए जेना अहाँक ठाम पर अछि? अहाँक स्थान एही डिवाइस पर रहैत अछि।",
   "place.notNow": "एखन नहि",
-  "place.nightOffer": "अहाँक ठाम पर एखन राति अछि। दिनक इजोत मे देखब?"
+  "place.nightOffer": "अहाँक ठाम पर एखन राति अछि। दिनक इजोत मे देखब?",
+  "walk.children": "बच्चा सभक लेल भ्रमण",
+  "walk.short": "छोट भ्रमण",
+  "walk.scholars": "शोधार्थी सभक लेल भ्रमण",
+  "rooms.closed": "{room}: एखन बन्द अछि",
+  "info.seeAlso": "इहो देखू",
+  "info.buy": "कीनू",
+  "said.commentsClosed": "एखन टिप्पणी बन्द अछि",
+  "said.commentLong": "ई टिप्पणी बहुत नमहर अछि",
+  "said.printsClosed": "एखन किछु जमा नहि कएल जा सकैत अछि"
  },
  "more": {
   "home.skip": "सोझे सामग्री पर जाउ",

@@ -8,7 +8,7 @@
  */
 import { MUSEUM } from '../config/museum'
 import { segmentClear, type P2 } from '../tour/pathing'
-import { COLLIDERS, pointDistance, resolveCircle, type Collider } from './collision'
+import { COLLIDERS, pointDistance, resolveCircle, whenGatesChange, type Collider } from './collision'
 
 export interface Way {
   /** The corners still to pass, the goal last (never empty). */
@@ -33,15 +33,21 @@ const key = (i: number, j: number) => (i + N / 2) * N + (j + N / 2)
 const BUCKET = 3
 const near = new Map<number, Collider[]>()
 const bucket = (v: number) => Math.floor(v / BUCKET)
-for (const c of COLLIDERS)
-  for (let i = bucket(c.minX - CLEAR); i <= bucket(c.maxX + CLEAR); i++)
-    for (let j = bucket(c.minZ - CLEAR); j <= bucket(c.maxZ + CLEAR); j++) {
-      const l = near.get(key(i, j))
-      if (l) l.push(c)
-      else near.set(key(i, j), [c])
-    }
-
 const known = new Map<number, boolean>()
+function sort() {
+  near.clear()
+  known.clear()
+  for (const c of COLLIDERS)
+    for (let i = bucket(c.minX - CLEAR); i <= bucket(c.maxX + CLEAR); i++)
+      for (let j = bucket(c.minZ - CLEAR); j <= bucket(c.maxZ + CLEAR); j++) {
+        const l = near.get(key(i, j))
+        if (l) l.push(c)
+        else near.set(key(i, j), [c])
+      }
+}
+sort()
+whenGatesChange(sort)
+
 /** Whether one can stand at the middle of a square. */
 function free(i: number, j: number): boolean {
   const k = key(i, j)

@@ -34,7 +34,7 @@ import {
   pathY,
   perchView,
   rideSeconds,
-  usePerch,
+  perchEnabled, usePerch,
   type PerchDoor,
   type PerchPath,
 } from './perch'
@@ -128,7 +128,9 @@ export function finishRide() {
 /** The door the visitor stands close enough to for a ride (null on a perch or away from both). */
 export function nearPerchDoor(): PerchDoor | null {
   if (usePerch.getState().perch) return null
-  return doorNear(visitor.x, visitor.z)
+  const door = doorNear(visitor.x, visitor.z)
+  const perches = door?.perches.filter((p) => perchEnabled(p)) ?? []
+  return door && perches.length ? (perches.length === door.perches.length ? door : { ...door, perches }) : null
 }
 
 /** Floor height of the visitor's perch right now (0 on the ground). */
