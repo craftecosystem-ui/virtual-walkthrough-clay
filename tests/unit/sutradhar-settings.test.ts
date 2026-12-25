@@ -160,3 +160,17 @@ it('draws the sun of the chosen season where the visitor is; festivals keep the 
   assert.ok(noonElevation(today(now, south), south) < 35)
   assert.equal(monthDay(now), '12-25')
 })
+
+it('gives the curators’ title and description to the English page, and their picture to every language', async () => {
+  const { linkCard, wordsIn } = await import('../../app/linkCard')
+  const { spoken } = await import('../../src/museum/i18n/page')
+  const { LANGS } = await import('../../src/museum/i18n/core')
+  const set = { title: 'A title of theirs', description: 'A description of theirs', picture: '/brand/theirs.jpg' }
+  assert.equal(LANGS.length, 23)
+  for (const { id } of LANGS) {
+    const s = await spoken(Promise.resolve({ lang: id })), w = wordsIn(s, set), card = linkCard(w, s).openGraph as { title: string; description: string; images: { url: string }[] }
+    assert.equal(card.title, id === 'en' ? set.title : s.t('site.title'), id)
+    assert.equal(card.description === set.description, id === 'en', id)
+    assert.equal(card.images[0].url, set.picture, id)
+  }
+})
