@@ -1,5 +1,8 @@
 # Films (`public/videos/`)
 
+> The pavilion shows no film yet: `VIDEOS` is empty. The four files here, and the table below, are the hand block museum's,
+> kept from the shared code base. The rest of this page holds for the pavilion's own films when they come.
+
 Every screen in the museum is data-driven from `src/museum/config/videos.ts` (`VIDEOS`).
 The files here are **generated placeholders** (`node scripts/generate-placeholder-videos.mjs`)
 for layout, lighting and audio calibration only. Replace them with the workshop's footage.

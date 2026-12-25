@@ -13,8 +13,8 @@ viewpoints (`VIEWS` in the script), hides the DOM overlays and screenshots the c
 
 ```bash
 npm run test:visual -- http://localhost:3000                              # compare
-npm run test:visual:update -- https://hand-block-museum.vercel.app        # (re)create baselines
-npm run test:visual -- https://… --only=reception,theatre                 # a subset
+npm run test:visual:update -- https://clay-traditions.vercel.app          # (re)create baselines
+npm run test:visual -- https://… --only=<view>,<view>                     # a subset
 ```
 
 ## Baselines

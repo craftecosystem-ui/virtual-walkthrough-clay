@@ -1,16 +1,17 @@
 # Artwork images
 
-The pavilion hangs the nine `clay-*.jpg` studies in this folder (`src/museum/config/artworks.ts`). They are
-**placeholders**: procedurally drawn reliefs, plaques and pots in the manner of each tradition, used for layout
+The pavilion hangs one picture: `clay-c-01-longpi-kettle.jpg`, a photograph of a real Longpi kettle (Wikimedia Commons,
+CC BY-SA 4.0, cropped), in Gallery C (`src/museum/config/artworks.ts`). The nine `clay-*.jpg` studies in this folder hang no longer.
+They are **placeholders**: procedurally drawn reliefs, plaques and pots in the manner of each tradition, used for layout
 and lighting calibration. They depict no documented object and make no cultural or historical claim. Replace them
 with the workshop's photographs. (The other files here are the hand block museum's stand-ins, kept from the shared
 code base; the pavilion does not use them.)
 
-| File | Gallery | Surface |
-|---|---|---|
-| `clay-a-01` · `clay-a-02` · `clay-a-03` | A — Bankura terracotta | `a-outer-1` (eye level), `a-outer-3`, `a-outer-2` (upper register) |
-| `clay-b-01` · `clay-b-02` · `clay-b-03` | B — Molela plaques | `b-outer-2`, `b-outer-3`, `b-outer-4` (upper register) |
-| `clay-c-01` · `clay-c-02` · `clay-c-03` | C — Longpi pottery | `c-south-1`, `c-south-2`, `c-south-3` (eye level) |
+| Studies | Tradition |
+|---|---|
+| `clay-a-01` · `clay-a-02` · `clay-a-03` | Bankura terracotta |
+| `clay-b-01` · `clay-b-02` · `clay-b-03` | Molela plaques |
+| `clay-c-01` · `clay-c-02` · `clay-c-03` | Longpi pottery |
 
 ## Replacing an image
 

@@ -32,7 +32,7 @@ The admin's **Checklist** page lists, per item, what is still missing and export
 | Confirmation of the twenty-one traditions, their names, places and captions (`src/museum/content/crafts.ts`), then `CRAFTS_CONFIRMED = true` in `content/review.ts` | every piece's description, the Red Room's bays, the Parikrama niches | form titles and the region bay headers; names and captions only in curator review (`/gallery?review`) |
 | Confirmation of the three gallery traditions (Bankura terracotta, Molela clay plaques, Longpi pottery) | Galleries A, B, C, the *Three traditions of clay* panel, the landing page, the tour | the working titles |
 | Craft-cluster locations for the India map | Clay Atlas | the map without pins; pins are drawn only for confirmed places |
-| Native-speaker review of the Hindi and Bengali captions | everywhere | working translations |
+| A fluent reader for each of the twenty-two languages beside English | everywhere (`src/museum/i18n/words/<language>.json`) | drafts, and the pavilion says so |
 
 ## The pieces
 

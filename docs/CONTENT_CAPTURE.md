@@ -130,8 +130,8 @@ information-panel image and the fallback when 3D is not possible.
 
 ## 3. Writing the curatorial text
 
-Each work and piece has these fields (all optional except the title). Write in plain English; Hindi and Bengali
-have their own fields (*Translations* group in the Content editor).
+Each work and piece has these fields (all optional except the title). Write in plain English; every other
+language of the pavilion has its own fields (*Translations* group in the Content editor).
 
 | Field | Guidance |
 |---|---|
@@ -151,7 +151,7 @@ The wall panels need the same reading: *Three traditions of clay* on the descrip
 panels (`tradition-a`, `tradition-b`, `tradition-c`), the five making panels in the Wine Hall (`process-prepare`,
 `process-form`, `process-dry`, `process-fire`, `process-finish`) and the statement *Earth, water, hand and fire*.
 They were written from general sources. The twenty-one tradition captions in `src/museum/content/crafts.ts` are the
-researcher's, with Hindi and Bengali working translations, and show only in curator review (`/gallery?review`) until
+researcher's, with draft translations, and show only in curator review (`/gallery?review`) until
 the list is confirmed. When the real text and image are in, untick **Needs content from the workshop**.
 
 ---

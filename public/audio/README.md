@@ -15,6 +15,9 @@ when the tab is hidden, and the ducking while a film plays apply to them too.
 A looped bed that replaces that zone's synthesised ambience and events. Make it quiet and
 seamlessly loopable; it plays at about 0.26 gain, non-positional.
 
+The table names the hand block museum's zones. In the pavilion the annex, the entry ways, the three galleries, the hallway and the
+oculus court share the hushed gallery tone, with the low hum of a potter's wheel; its zone ids are in `src/museum/config/layout.ts`.
+
 | zoneId | Synthesised default |
 | --- | --- |
 | `workshop` | soft wooden block-thumps at each printing table, occasional cloth rustle, room tone |
