@@ -7,6 +7,7 @@ import { FLOOR_PLAN } from '../config/plan'
 import { MUSEUM } from '../config/museum'
 import { SCENE_OBJECTS } from '../config/objects'
 import { IconMap, IconMinus } from './icons'
+import { RoomName } from './RoomName'
 import { translate, useLang, useT, type Lang } from '../i18n'
 import { zoneName } from '../i18n/content'
 import { perchZone, usePerch } from '../navigation/perch'
@@ -255,9 +256,7 @@ export function Minimap() {
                       </text>
                     </>
                   ) : (
-                    <text className={`ui-map__label${l.size >= 1 ? ' ui-map__label--room' : ''}`} x={cx} y={cy} dominantBaseline="middle" style={{ fontSize: l.size * setting('map', 'letters') }}>
-                      {l.small}
-                    </text>
+                    <RoomName text={l.small} size={l.size * setting('map', 'letters')} x={cx} y={cy} className={`ui-map__label${l.size >= 1 ? ' ui-map__label--room' : ''}`} />
                   )}
                 </g>
               )
