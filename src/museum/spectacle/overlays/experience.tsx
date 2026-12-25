@@ -42,7 +42,7 @@ const CSS = `
 .a11y-large .ui-captions__line { font-size: 17px; }
 @keyframes ui-cap-in { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
 .ui-xp-prompt { cursor: pointer; }
-.ui-xp-note { position: fixed; left: 50%; top: calc(var(--edge) + var(--safe-t) + 70px); transform: translate(-50%, -6px); z-index: 43;
+.ui-xp-note { position: fixed; left: 50%; top: calc(var(--edge) + var(--safe-t) + 84px); transform: translate(-50%, -6px); z-index: 43;
   padding: 10px 18px; border-radius: 999px; font: 500 13px/1.35 var(--font-ui); color: var(--ink); opacity: 0; pointer-events: none;
   transition: opacity 420ms var(--ease), transform 420ms var(--ease); text-align: center; max-width: calc(100vw - 32px); }
 .ui-xp-note.is-on { opacity: 1; transform: translate(-50%, 0); }

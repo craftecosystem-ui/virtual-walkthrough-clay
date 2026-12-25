@@ -152,15 +152,11 @@ export function DayDial({ disabled = false, label }: { disabled?: boolean; label
             <title>{tx(e.name)}</title>
           </g>
         ))}
-        {still && (
-          <text x={W / 2} y={HORIZON + 18} textAnchor="middle" className="ui-daydial__label">
-            {t(still)}
-          </text>
-        )}
         {/* the sun (or, below the horizon, the moon's cue: a hollow disc) */}
         <circle cx={sx} cy={sy} r={up ? 10 : 7} className={up ? 'ui-daydial__halo' : 'ui-daydial__halo ui-daydial__halo--night'} />
         <circle cx={sx} cy={sy} r={up ? 5.5 : 4.5} className={up ? 'ui-daydial__sun' : 'ui-daydial__sun ui-daydial__sun--night'} />
       </svg>
+      {still && <p className="ui-daydial__still">{t(still)}</p>}
       <p id="ui-daydial-help" className="ui-sr">
         {tx('dialHelp')}
       </p>

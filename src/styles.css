@@ -526,12 +526,39 @@ button {
 }
 
 @media (max-width: 720px) {
+  /* beside the row of tools (166 px) and the account's button */
   .ui-hud__title {
-    padding: 8px 12px 9px;
-    max-width: calc(100vw - 2 * var(--edge) - 56px);
+    padding: 6px 10px 7px;
+    max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r) - 330px);
   }
   .ui-hud__name {
     font-size: 17px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html:not(:lang(en)) .ui-hud__name {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  /* a room's name is never shortened: two lines hold the longest of every language */
+  .ui-hud__zone {
+    display: block;
+    margin-top: 3px;
+    font-size: 10px;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  html:not(:lang(en)) .ui-hud__zone {
+    font-size: 10.5px;
+  }
+  .ui-hud__zone::before {
+    display: none;
+  }
+  .ui-hud__zone span {
+    overflow: visible;
   }
   .ui-quality__label {
     display: none;
@@ -544,13 +571,10 @@ button {
 }
 
 /*
- * Phones: one short row — tour, map, sound, more — so the view stays clear; everything else
+ * Phones (≤ 720 px): one short row — tour, map, sound, more — so the view stays clear; everything else
  * folds into a small grid panel under it that "more" opens.
  */
-@media (max-width: 600px) {
-  .ui-hud__title {
-    max-width: calc(100vw - 2 * var(--edge) - 186px);
-  }
+@media (max-width: 720px) {
   .ui-hud__actions {
     gap: 0;
   }
@@ -710,7 +734,7 @@ button {
 
 .ui-info__facts {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: 18px;
   row-gap: 0;
   margin: 0 0 18px;
@@ -735,6 +759,7 @@ button {
 
 .ui-info__facts dd {
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .ui-info__facts > :nth-last-child(-n + 2) {
@@ -1306,6 +1331,11 @@ button {
   height: 13px;
 }
 
+/* it does not shine through an open menu, the day dial or a work's panel */
+body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
+  visibility: hidden;
+}
+
 /* below this the centred hint would run under the HUD's toolbar (≈ 540 px wide): it sits above the prompts */
 @media (max-width: 1600px) {
   .ui-hint {
@@ -1318,7 +1348,7 @@ button {
 
 @media (max-width: 640px) {
   .ui-hint {
-    top: calc(var(--edge) + var(--safe-t) + 70px);
+    top: calc(var(--edge) + var(--safe-t) + 84px);
     bottom: auto;
     inset-inline-start: calc(var(--edge) + var(--safe-l));
     max-width: calc(100vw - 2 * var(--edge) - 56px - var(--safe-l) - var(--safe-r));
@@ -1411,7 +1441,7 @@ button {
 
 @media (max-width: 640px) {
   .ui-prompt {
-    top: calc(var(--edge) + var(--safe-t) + 70px);
+    top: calc(var(--edge) + var(--safe-t) + 84px);
     bottom: auto;
     inset-inline-start: calc(var(--edge) + var(--safe-l));
     max-width: calc(100vw - 2 * var(--edge) - 56px - var(--safe-l) - var(--safe-r));
@@ -1808,6 +1838,9 @@ a.ui-account__opt {
 }
 
 @media (max-width: 520px) {
+  .ui-hud__title {
+    max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r) - 178px);
+  }
   .ui-hud__right {
     flex-direction: column;
     align-items: flex-end;

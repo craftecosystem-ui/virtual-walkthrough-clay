@@ -172,7 +172,7 @@ function QualityMenu() {
 }
 
 /**
- * Phones (≤ 600 px): the bar keeps four controls — tour, map, sound and "more" — in one row
+ * Phones (≤ 720 px): the bar keeps four controls — tour, map, sound and "more" — in one row
  * beside the title; the rest fold into a panel that "more" opens (on wider screens the fold is
  * `display: contents`, so the bar is unchanged). See styles.css `.ui-hud__fold`.
  */

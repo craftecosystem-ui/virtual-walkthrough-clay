@@ -264,6 +264,15 @@ body.ui-atmos-open .ui-hud {
   font-variant-numeric: tabular-nums;
 }
 
+/* no sunrise or sunset today: said under the curve */
+.ui-daydial__still {
+  margin: 4px 0 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--muted);
+}
+
 .ui-daydial__halo {
   fill: #e0a06a;
   opacity: 0.28;
@@ -304,6 +313,16 @@ body.ui-atmos-open .ui-hud {
   background: var(--panel-solid);
   animation: ui-atmos-rise 0.4s var(--ease) both;
   z-index: 30;
+}
+/* up to this width the hint stands below it (styles.css) */
+@media (min-width: 641px) and (max-width: 1600px) {
+  .ui-atmos-toast {
+    bottom: calc(var(--edge) + var(--safe-b) + 148px);
+  }
+}
+/* clear of the joystick */
+body:has(.ui-joy) .ui-atmos-toast {
+  bottom: calc(var(--edge) + var(--safe-b) + 164px);
 }
 
 .ui-atmos-toast__actions {
@@ -355,6 +374,13 @@ body.ui-atmos-open .ui-hud {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* the sheet of a work fills the lower half: the offer waits behind it */
+  body:has(.ui-info.is-open) .ui-atmos-toast {
+    visibility: hidden;
   }
 }
 
