@@ -14,6 +14,7 @@ import { useMuseum } from '../state/store'
 import { TRAIL_TOTAL, useTrail } from './trail'
 import { SITE } from '../../site'
 import '../amenities/amenities.css'
+import { setting } from '../sutradhar/settings'
 
 function IconMotif() {
   return (
@@ -104,6 +105,7 @@ export function TrailButton() {
 export function TrailStartCard() {
   const active = useTrail((s) => s.active)
   const found = useTrail((s) => s.found.length)
+  if (!setting('visit', 'trail')) return null
   return (
     <section className="ui-trail-card" aria-labelledby="ui-trail-card-title">
       <h3 className="ui-kicker" id="ui-trail-card-title">
@@ -132,6 +134,7 @@ export function TrailStartCard() {
 }
 
 export function TrailEntryLink({ onStart, disabled }: { onStart: () => void; disabled?: boolean }) {
+  if (!setting('visit', 'trail')) return null
   return (
     <button
       type="button"

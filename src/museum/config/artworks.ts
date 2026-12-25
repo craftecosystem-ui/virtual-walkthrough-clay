@@ -26,7 +26,7 @@
 import type { FrameConfig, FrameStyleId } from './frames'
 import { SURFACES, type SurfaceId } from './layout'
 import { polar } from './museum'
-import type { ContentI18n } from '../i18n/core'
+import type { AltLang, ContentI18n } from '../i18n/core'
 
 export interface ArtworkConfig {
   id: string
@@ -81,6 +81,8 @@ export interface ArtworkConfig {
   /** Alternative text describing the image (guide, screen readers). Falls back to the title. */
   alt?: string
   /** Optional Hindi / Bengali overrides of the text fields (UI falls back to English). */
+  /** The spoken guide's recording for each language (ui/Listen.tsx). */
+  narrationAudio?: Partial<Record<'en' | AltLang, string>>
   i18n?: ContentI18n<'title' | 'tradition' | 'artisan' | 'region' | 'material' | 'technique' | 'description' | 'context' | 'alt'>
 }
 

@@ -41,6 +41,10 @@ import { applyPbr, pbrTint, type PbrSetId } from '../materials/pbrSets'
 import { annulusFace, circlePoints, mergeAll, outlineSides, planFace } from './shellGeometry'
 import { useClayPaving } from './clayPaving'
 import { withHaze } from './exteriorHaze'
+import { setting } from '../sutradhar/settings'
+
+/** A click on the floor walks there. */
+const CLICK = setting('walking', 'click')
 
 /** Height of the landscape plinth above the surrounding ground. */
 export const PLINTH_RISE = 0.18
@@ -211,14 +215,14 @@ export function Floor() {
     const c = cursor.current
     if (!c) return
     const first = isFirstHit(e)
-    c.userData.visible = first && e.pointerType === 'mouse'
+    c.userData.visible = CLICK && first && e.pointerType === 'mouse'
     if (first) c.position.set(e.point.x, e.point.y + 0.004, e.point.z)
   }
   const onOut = () => {
     if (cursor.current) cursor.current.userData.visible = false
   }
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || !isFirstHit(e)) return
+    if (!CLICK || e.delta > 6 || !isFirstHit(e)) return
     if (useMuseum.getState().phase !== 'entered') return
     walkTo(e.point.x, e.point.z, e.point.y)
   }

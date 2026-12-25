@@ -6,6 +6,7 @@ import { resolveCircle } from './collision'
 import { usePerch } from './perch'
 import { markGoal } from './goalMark'
 import { findWay } from './way'
+import { setting } from '../sutradhar/settings'
 
 /** Sets off for a target, round whatever stands in between; without a way it goes straight and slides, as far as it gets. */
 export function setOff(target: WalkTarget) {
@@ -26,6 +27,10 @@ export function setOff(target: WalkTarget) {
 export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) {
   const item = getItem(kind, id)
   if (!item) return false
+  if (!setting('works', 'approach')) {
+    if (onArrive) window.setTimeout(onArrive, 0)
+    return true
+  }
   const [cx, cy, cz] = item.center
   const [nx, , nz] = item.normal
   const [w, h] = item.size

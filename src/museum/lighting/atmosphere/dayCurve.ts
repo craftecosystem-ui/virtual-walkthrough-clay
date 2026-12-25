@@ -13,6 +13,7 @@
  * ever jumps.
  */
 import { KHARAGPUR, kharagpurTime, sunPosition } from '../solar'
+import { seasonDay } from '../../sutradhar/season'
 
 export type DayPreset = 'morning' | 'midday' | 'golden' | 'dusk' | 'night'
 
@@ -190,14 +191,19 @@ export function istHoursNow(now: Date = new Date()): number {
 }
 
 /** The IST calendar date now (a Date at UTC midnight of that date, as kharagpurTime expects). */
-export function istDay(now: Date = new Date()): Date {
+export function istDate(now: Date = new Date()): Date {
   const ist = new Date(now.getTime() + KHARAGPUR.tzHours * 3600000)
   return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()))
 }
 
+/** The day the sun is drawn for: today, unless the curators chose a season. Festivals go by the real date. */
+export function istDay(now: Date = new Date()): Date {
+  return seasonDay(istDate(now))
+}
+
 /** "MM-DD" of the IST date (festival windows). */
 export function istMonthDay(now: Date = new Date()): string {
-  const d = istDay(now)
+  const d = istDate(now)
   return `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
 }
 

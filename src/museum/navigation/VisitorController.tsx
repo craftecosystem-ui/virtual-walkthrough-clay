@@ -19,6 +19,7 @@ import { resolveCircle, segmentBlocked } from './collision'
 import { advance, pathPoint, pathY, projectOnPath, ridePose, usePerch } from './perch'
 import { finishRide, leavePerch } from './perchActions'
 import { useFovOverride } from './fovOverride'
+import { setting } from '../sutradhar/settings'
 
 const V = MUSEUM.visitor
 const PITCH_LIMIT = (V.pitchLimitDeg * Math.PI) / 180
@@ -224,7 +225,7 @@ export function VisitorController() {
     }
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
-    L.yaw += turn * TURN_SPEED * dt
+    L.yaw += turn * TURN_SPEED * setting('walking', 'look') * dt
 
     // ── Perch: the ride up / down, or walking the rail ───────────────
     const P = usePerch.getState()

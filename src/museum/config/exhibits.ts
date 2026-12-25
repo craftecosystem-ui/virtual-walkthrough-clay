@@ -9,7 +9,7 @@
  */
 
 import type { SurfaceId } from './layout'
-import type { ContentI18n } from '../i18n/core'
+import type { AltLang, ContentI18n } from '../i18n/core'
 
 export type MotifId = 'rosette' | 'teardrop' | 'star-lattice' | 'leaf-trail' | 'diamond'
 
@@ -45,6 +45,8 @@ export interface ExhibitConfig {
   /** Alternative text describing the block (guide, screen readers). */
   alt?: string
   /** Optional Hindi / Bengali overrides of the text fields. */
+  /** The spoken guide's recording for each language (ui/Listen.tsx). */
+  narrationAudio?: Partial<Record<'en' | AltLang, string>>
   i18n?: ContentI18n<'title' | 'tradition' | 'artisan' | 'region' | 'material' | 'technique' | 'description' | 'alt'>
 }
 

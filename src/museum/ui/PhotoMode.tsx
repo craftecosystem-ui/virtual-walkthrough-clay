@@ -28,6 +28,7 @@ import { spectacleSettings } from '../spectacle/settings'
 import { teleport } from '../state/visitor'
 import { track } from '../analytics/tracker'
 import { travel } from './Minimap'
+import { setting } from '../sutradhar/settings'
 
 export const CAPTION = SITE.name
 
@@ -42,7 +43,7 @@ export const usePhoto = create<{
 
 export function enterPhotoMode() {
   const m = useMuseum.getState()
-  if (m.phase !== 'entered' || m.inspecting || usePhoto.getState().on) return
+  if (!setting('visit', 'photo') || m.phase !== 'entered' || m.inspecting || usePhoto.getState().on) return
   m.select(null)
   m.setHelpOpen(false)
   m.setDrawer(null)

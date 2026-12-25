@@ -16,6 +16,7 @@ import { SURFACES } from '../layout'
 import { KEY, MUSEUM } from '../museum'
 import { WATER_RING } from '../diyas'
 import type { SceneObjectConfig } from '../objects'
+import { seasonDay } from '../../sutradhar/season'
 
 
 /** The rill: on the entrance axis from the forecourt's far edge to the portal's sill (SPECTACLE F2, GRAND §2.7). */
@@ -157,5 +158,5 @@ export function sunPatch(date: Date, minElevationDeg = 8): [number, number] | nu
 /** The IST calendar day of `now`, as UTC midnight of that date. */
 export function istDay(now = new Date()): Date {
   const ist = new Date(now.getTime() + KHARAGPUR.tzHours * 3600000)
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()))
+  return seasonDay(new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())))
 }

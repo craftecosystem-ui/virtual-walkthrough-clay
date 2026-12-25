@@ -10,12 +10,8 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '../src/styles.css'
 import '../src/museum/a11y/a11y.css'
+import { linkCard } from './linkCard'
 import { ServiceWorkerRegistration } from '../src/museum/pwa/ServiceWorkerRegistration'
-
-const SHARE_TITLE = 'Clay Traditions — Virtual Pavilion'
-const SHARE_DESCRIPTION =
-  'Earth, water, hand and fire — walk through a virtual pavilion of three Indian clay traditions, in your browser.'
-const SHARE_IMAGE = { url: '/brand/og-image.jpg', width: 1200, height: 630, alt: 'Clay Traditions — Virtual Pavilion' }
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
@@ -23,19 +19,7 @@ export const metadata: Metadata = {
   description: 'Clay Traditions — a virtual walk through a pavilion of Bankura terracotta, Molela plaques and Longpi black pottery.',
   icons: { icon: '/favicon.svg', apple: '/brand/icon-512.png' },
   manifest: '/manifest.webmanifest',
-  openGraph: {
-    type: 'website',
-    siteName: 'Clay Traditions',
-    title: SHARE_TITLE,
-    description: SHARE_DESCRIPTION,
-    images: [SHARE_IMAGE],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: SHARE_TITLE,
-    description: SHARE_DESCRIPTION,
-    images: [SHARE_IMAGE.url],
-  },
+  ...linkCard(),
 }
 
 export const viewport: Viewport = {

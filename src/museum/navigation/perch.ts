@@ -91,7 +91,8 @@ export function perchZone(): ZoneId | null {
   return usePerch.getState().perch?.zone ?? null
 }
 
-const EYE = MUSEUM.visitor.eyeHeight
+/** Read when it is used: this module is imported before the curators’ values are there. */
+const eye = () => MUSEUM.visitor.eyeHeight
 
 /* ------------------------------------------------------------------ */
 /* Doors                                                               */
@@ -178,7 +179,7 @@ export const SKY_RIM_PATH: PerchPath = { id: 'sky-rim', kind: 'arc', zone: 'sky-
  */
 const SPIRAL = { r0: 4.6, r1: 6.1, turns: 1.25, rise: SW.terraceTopY - SW.floorY }
 /** Top of the perch on the spiral: the eye 0.3 m under the lowest terrace (y −2.6) at the treads' outer half. */
-const SPIRAL_TOP_Y = SW.terraceTopY - EYE - 0.3
+const SPIRAL_TOP_Y = SW.terraceTopY - eye() - 0.3
 const SPIRAL_SWEEP = SPIRAL.turns * 360 * ((SPIRAL_TOP_Y - SW.floorY) / SPIRAL.rise)
 /** The perch's top lies 60° clockwise of the gate, so the descent from the rim spirals one way only. */
 const SPIRAL_TOP_DEG = WELL_GATE_DEG - 60
@@ -478,7 +479,7 @@ export function route(path: PerchPath, t: number): Route {
   const end = pts[pts.length - 1]
   const look: V3 = [
     end[0] + Math.sin(v.yawDeg * DEG) * Math.cos(v.pitchDeg * DEG) * 6,
-    end[1] + EYE + Math.sin(v.pitchDeg * DEG) * 6,
+    end[1] + eye() + Math.sin(v.pitchDeg * DEG) * 6,
     end[2] - Math.cos(v.yawDeg * DEG) * Math.cos(v.pitchDeg * DEG) * 6,
   ]
   const r: Route = { pts, s, length: s[s.length - 1], look }
@@ -549,10 +550,10 @@ export function ridePose(u: number, t: number, path: PerchPath = SKY_RIM_PATH): 
   const k = smooth(Math.max(0, Math.min(1, (d - (r.length - SETTLE)) / SETTLE)))
   const climb = Math.max(-0.6, Math.min(0.6, (ahead[1] - p[1]) / LOOK_AHEAD))
   const lx = ahead[0] * (1 - k) + r.look[0] * k
-  const ly = (ahead[1] + EYE + 0.35 * climb) * (1 - k) + r.look[1] * k
+  const ly = (ahead[1] + eye() + 0.35 * climb) * (1 - k) + r.look[1] * k
   const lz = ahead[2] * (1 - k) + r.look[2] * k
   const below = path.id === 'sphere-well' ? Math.max(0, Math.min(1, -p[1] / 3)) : 0
-  return { x: p[0], y: p[1] + EYE, z: p[2], lx, ly, lz, shade: Math.max(0.55 * below, 0.25 * Math.sin(Math.PI * u)) }
+  return { x: p[0], y: p[1] + eye(), z: p[2], lx, ly, lz, shade: Math.max(0.55 * below, 0.25 * Math.sin(Math.PI * u)) }
 }
 
 /** Feet position at the route's middle (VR's first teleport step). */

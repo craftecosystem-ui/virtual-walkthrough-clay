@@ -13,7 +13,7 @@
  */
 import { COURT_CENTER, PODIUM_SLOTS, podiumStandY, type ZoneId } from './layout'
 import { DEG, GRAND_FLAGS, KEY, MUSEUM, polar, type Vec3 } from './museum'
-import type { ContentI18n } from '../i18n/core'
+import type { AltLang, ContentI18n } from '../i18n/core'
 import { AMENITY_OBJECTS } from './amenities'
 import { ROOM_OBJECTS } from './spectacleObjects/rooms'
 import { COURT_OBJECTS } from './spectacleObjects/court'
@@ -275,6 +275,8 @@ export interface SceneObjectConfig {
   /** Alternative text describing the object (guide, screen readers). */
   alt?: string
   /** Optional Hindi / Bengali overrides of the text fields. */
+  /** The spoken guide's recording for each language (ui/Listen.tsx). */
+  narrationAudio?: Partial<Record<'en' | AltLang, string>>
   i18n?: ContentI18n<'title' | 'description' | 'alt'>
   /** "Meet the maker" profile (src/museum/content/artisans.ts), e.g. for shop products. */
   artisanId?: string

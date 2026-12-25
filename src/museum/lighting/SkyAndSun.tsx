@@ -24,6 +24,7 @@ import { ATMOS } from './atmosphere/inject'
 import { weatherNow } from './weather/weatherState'
 import { isWebGPU, makeWebGPUSky } from '../utils/renderer'
 import { VR_MODE } from '../utils/vr'
+import { setting } from '../sutradhar/settings'
 
 const DEG = Math.PI / 180
 /** Sky saturation: a desaturated haze-blue by day, the full colour at sunset and by night. */
@@ -176,7 +177,7 @@ export function SkyAndSun() {
     const l = light.current
     if (l) {
       // cloud takes most of the direct light; the oculus shaft and the patch fade with it
-      l.intensity = c.intensity * (1 - 0.88 * o)
+      l.intensity = c.intensity * setting('light', 'sun') * (1 - 0.88 * o)
       l.color.copy(color.set(kelvinToHex(c.colorK)))
       l.position.copy(dir).multiplyScalar(SUN_DIST).add(target.position)
     }

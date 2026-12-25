@@ -7,6 +7,8 @@
  * tier and steps down if the frame rate stays low.
  */
 
+import { setting } from '../sutradhar/settings'
+
 export type QualityTier = 'low' | 'medium' | 'high' | 'ultra'
 export type QualitySetting = QualityTier | 'auto'
 
@@ -357,6 +359,19 @@ export function lod0Radius(tier: QualityTier, height: number): number {
   return r === 0 ? 0 : Math.max(r, Math.min(20, (r * height) / 0.5))
 }
 
+/* What the curators take back, on every tier (sutradhar/settings.ts). Read while this module loads: it is part of the scene. */
+for (const p of Object.values(QUALITY_PRESETS)) {
+  if (!setting('quality', 'shadows')) p.shadows = false
+  if (!setting('quality', 'mirrors')) {
+    p.floorReflections = false
+    p.spectacle.poolMirror = false
+    p.spectacle.waterMirrorPx = 0
+  }
+  if (!setting('quality', 'glow')) p.bloom = false
+  const finest = setting('quality', 'finest')
+  p.dpr = [Math.min(p.dpr[0], finest), Math.min(p.dpr[1], finest)]
+}
+
 export const QUALITY_ORDER: QualityTier[] = ['low', 'medium', 'high', 'ultra']
 
 /** Pick a starting tier for "auto" from coarse device signals. */
@@ -369,6 +384,15 @@ export function detectInitialTier(): QualityTier {
 }
 
 function detectDeviceTier(): QualityTier {
+  const own = ownTier(), wish = setting('quality', 'start')
+  if (wish === 'auto') return own
+  // never above what the device can hold: a touch device stays at its own tier, others may climb as far as Auto may
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches
+  const most = coarse ? own : autoCeiling()
+  return QUALITY_ORDER[Math.min(QUALITY_ORDER.indexOf(wish), QUALITY_ORDER.indexOf(most))]
+}
+
+function ownTier(): QualityTier {
   const coarse = window.matchMedia?.('(pointer: coarse)').matches
   const small = Math.min(window.screen.width, window.screen.height) < 820
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory

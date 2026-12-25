@@ -16,6 +16,7 @@ import { visitor } from '../state/visitor'
 import { useLang, useT } from '../i18n'
 import { itemAlt, itemTitle, zoneName } from '../i18n/content'
 import { isCoarsePointer } from '../ui/HelpOverlay'
+import { setting } from '../sutradhar/settings'
 
 /** Something for screen readers to say (polite). Repeating the same words still re-announces them. */
 const useAnnounce = create<{ text: string; n: number }>(() => ({ text: '', n: 0 }))
@@ -47,7 +48,7 @@ function useSystemReducedMotion() {
       } catch {
         /* ignore */
       }
-      if (!stored) useMuseum.setState({ reducedMotion: mq.matches })
+      if (!stored) useMuseum.setState({ reducedMotion: mq.matches || setting('ease', 'calm') })
     }
     mq.addEventListener?.('change', on)
     return () => mq.removeEventListener?.('change', on)

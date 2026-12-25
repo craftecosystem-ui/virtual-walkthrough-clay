@@ -20,6 +20,7 @@ import { TrailButton } from '../trail/TrailUI'
 import { LiveHudButton } from '../live/LivePanel'
 import { StaffHudButton } from '../staff/StaffGate'
 import { VRHudButton } from '../xr/XRButtons'
+import { setting } from '../sutradhar/settings'
 import { AtmosphereMenu } from './AtmosphereMenu'
 import { ExperienceButtons } from './ExperienceButtons'
 import {
@@ -229,16 +230,18 @@ export function HUD() {
       <div className="ui-hud__right">
       <AccountMenu />
       <nav className="ui-hud__actions ui-panel ui-interactive" aria-label={t('hud.controls')}>
-        <button
-          type="button"
-          className="ui-icon-btn ui-hud__primary"
-          aria-label={touring ? t('hud.tourEnd') : t('hud.tourStart')}
-          data-tip={touring ? t('hud.tourEndTip') : t('hud.tourStartTip')}
-          aria-pressed={touring}
-          onClick={() => (touring ? tour.exit() : tour.start(0))}
-        >
-          <IconTour />
-        </button>
+        {(touring || setting('visit', 'tour')) && (
+          <button
+            type="button"
+            className="ui-icon-btn ui-hud__primary"
+            aria-label={touring ? t('hud.tourEnd') : t('hud.tourStart')}
+            data-tip={touring ? t('hud.tourEndTip') : t('hud.tourStartTip')}
+            aria-pressed={touring}
+            onClick={() => (touring ? tour.exit() : tour.start(0))}
+          >
+            <IconTour />
+          </button>
+        )}
         <button
           type="button"
           className="ui-icon-btn ui-hud__primary ui-hud__phone-only"
@@ -288,9 +291,11 @@ export function HUD() {
           </button>
         )}
         <AtmosphereMenu />
-        <button type="button" className="ui-icon-btn" aria-label={t('hud.photo')} data-tip={t('hud.photoTip')} onClick={enterPhotoMode}>
-          <IconCamera />
-        </button>
+        {setting('visit', 'photo') && (
+          <button type="button" className="ui-icon-btn" aria-label={t('hud.photo')} data-tip={t('hud.photoTip')} onClick={enterPhotoMode}>
+            <IconCamera />
+          </button>
+        )}
         <button
           type="button"
           className="ui-icon-btn"
@@ -314,7 +319,7 @@ export function HUD() {
         >
           {soundOn ? <IconSoundOn /> : <IconSoundOff />}
         </button>
-        {fs.supported && (
+        {fs.supported && setting('visit', 'whole') && (
           <button
             type="button"
             className="ui-icon-btn"

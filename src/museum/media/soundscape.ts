@@ -60,6 +60,7 @@ import { Kit, burst, clamp, hdist, nodeCount, noise, pick, rand, randInt, releas
 import { perchZone } from '../navigation/perch'
 import { kindProps } from '../spectacle/settings'
 import { sunState } from '../lighting/timeOfDayState'
+import { setting } from '../sutradhar/settings'
 
 export type { FloorMaterial, SoundscapeDebug }
 
@@ -129,6 +130,8 @@ const reverbFor = (z: ZoneId | null) => (z ? (GRAND_REVERB[z] ?? ZONE_REVERB[z] 
 /** Footstep room-reverb send per zone (the dome is the big stone hall). */
 const STEP_REVERB: Partial<Record<string, number>> = { 'entrance-court': 0.04, inner: 0.24, 'ring-a': 0.2, 'ring-b': 0.2, 'ring-c': 0.2, annex: 0.16, 'sphere-well': 0.22 }
 const STEP_REVERB_DEFAULT = 0.1
+/** The curators' share of the echo. */
+const ECHO = setting('sound', 'echo')
 
 /** The serpentine's red walls answer each step: a short slap echo between them (2.7 m apart). */
 const SLAP = { delay: 0.019, level: 0.42, zones: new Set<string>(['parikrama-west', 'parikrama-east']) }
@@ -144,7 +147,7 @@ const CROSSFADE_TC = 0.55 // setTargetAtTime constant → ≈95 % after 1.65 s, 
 const EVENT_RADIUS = 25 // m
 const DISPOSE_AFTER = 4 // s silent before a channel's nodes are released
 const FILE_LEVEL = 0.26
-const FOOT_LEVEL = 0.75
+const FOOT_LEVEL = 0.75 * setting('sound', 'steps')
 const MIN_STEP_SPEED = 0.25 // m/s
 
 /* ------------------------------------------------------------------ */
@@ -417,7 +420,7 @@ function ensureGraph(ctx: AudioContext): Graph | null {
     const stepOut = ctx.createGain()
     stepOut.connect(out)
     const stepSend = ctx.createGain()
-    stepSend.gain.value = STEP_REVERB_DEFAULT
+    stepSend.gain.value = STEP_REVERB_DEFAULT * ECHO
     const revIn = ctx.createGain()
     stepOut.connect(stepSend).connect(revIn)
     // the slap: delayed, a little duller, off until the serpentine
@@ -581,6 +584,7 @@ function cadence(speed: number) {
 }
 
 function playStep(g: Graph, t: number, m: FloorMaterial, left: boolean, intensity: number) {
+  if (FOOT_LEVEL <= 0) return // a ramp cannot start from silence
   const { ctx } = g
   let dest: AudioNode = g.stepOut
   let pan: StereoPannerNode | null = null
@@ -705,8 +709,8 @@ function tick() {
   if (want !== currentChannel) {
     currentChannel = want
     debug.channel = want
-    if (z) safe(() => g.stepSend.gain.setTargetAtTime(STEP_REVERB[z] ?? STEP_REVERB_DEFAULT, now, 0.4), undefined)
-    safe(() => g.slap.gain.setTargetAtTime(z && SLAP.zones.has(z) ? SLAP.level : 0, now, 0.3), undefined)
+    if (z) safe(() => g.stepSend.gain.setTargetAtTime((STEP_REVERB[z] ?? STEP_REVERB_DEFAULT) * ECHO, now, 0.4), undefined)
+    safe(() => g.slap.gain.setTargetAtTime(z && SLAP.zones.has(z) ? SLAP.level * ECHO : 0, now, 0.3), undefined)
   }
   if (want && !channels.has(want)) createChannel(g, want)
 

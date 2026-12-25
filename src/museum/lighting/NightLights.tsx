@@ -27,6 +27,7 @@ import { weatherNow } from './weather/weatherState'
 import { spectacleSettings } from '../spectacle/settings'
 import { nightSkyUniforms } from './nightSky'
 import { registerSpot, type SpotRequest } from './SpotPool'
+import { setting } from '../sutradhar/settings'
 
 const GLIDE_S = 1.6
 const glide = { from: 12, to: 12, at: -Infinity, init: false }
@@ -40,6 +41,9 @@ function clockTarget() {
 }
 const bucketTimer = { t: 0 }
 
+const BRIGHTNESS = setting('light', 'brightness')
+/** Eyes that got used to the dark: only at night. */
+const NIGHT_EYES = setting('light', 'night') - 1
 const FACADE_GLOW = new THREE.Color('#ffc27a')
 const glassScan = { t: 0, k: 0, mats: [] as THREE.MeshPhysicalMaterial[] }
 
@@ -89,7 +93,7 @@ export function TimeOfDayController() {
     ambience.twilight = curve.twilight
     ambience.exposure = curve.exposure
     ambience.daylight = curve.daylight * (1 - 0.45 * weatherNow.overcast)
-    gl.toneMappingExposure = LIGHTING.exposure * ambience.exposure * grade.exposure
+    gl.toneMappingExposure = LIGHTING.exposure * BRIGHTNESS * (1 + NIGHT_EYES * ambience.night) * ambience.exposure * grade.exposure
     for (const u of nightSkyUniforms) {
       u.nightMix.value = ambience.night * ambience.night
       u.twilightMix.value = ambience.twilight

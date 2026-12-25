@@ -10,6 +10,7 @@
  */
 import { create } from 'zustand'
 import type { DictKey } from '../i18n/en'
+import { setting } from '../sutradhar/settings'
 
 export interface ActiveCaption {
   key: DictKey
@@ -27,9 +28,10 @@ const DEFAULT_MS = 4000
 
 function initialOn(): boolean {
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(STORE_KEY) === '1'
+    const chosen = typeof localStorage !== 'undefined' ? localStorage.getItem(STORE_KEY) : null
+    return chosen === null ? setting('ease', 'captions') : chosen === '1'
   } catch {
-    return false
+    return setting('ease', 'captions')
   }
 }
 

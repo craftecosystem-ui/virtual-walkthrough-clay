@@ -8,6 +8,7 @@ import { useRef } from 'react'
 import * as THREE from 'three'
 import { useMuseum } from '../state/store'
 import { floorMark, goingToMark, RING, ripple } from './goalMark'
+import { setting } from '../sutradhar/settings'
 
 const LIFT = 0.005
 
@@ -26,7 +27,7 @@ export function FloorMark() {
     }
     const mat = ring.material as THREE.MeshBasicMaterial
     show(ring, mat.opacity + ((goingToMark() ? 0.75 : 0) - mat.opacity) * (1 - Math.exp(-10 * dt)))
-    const still = useMuseum.getState().reducedMotion
+    const still = useMuseum.getState().reducedMotion || !setting('walking', 'ripple')
     ;[first, second].forEach((m, i) => {
       const [r, o] = still ? [RING.outer, 0] : ripple(floorMark.since, i === 1)
       m.scale.setScalar(r / RING.outer)

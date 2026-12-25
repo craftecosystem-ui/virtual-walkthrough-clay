@@ -14,6 +14,12 @@ import type { Vec3 } from '../config/museum'
 import { ignoreLow, segmentBlocked } from '../navigation/collision'
 import { visitor } from '../state/visitor'
 import { requestShadowRefresh } from './SkyAndSun'
+import { setting } from '../sutradhar/settings'
+
+/** The curators' share: how strong the lamps are, and a tint, whiter below 0 and more golden above. */
+const LAMPS = setting('light', 'lamps')
+const WARMTH = setting('light', 'warmth')
+const LAMP_TINT = WARMTH >= 0 ? new THREE.Color(1, 1 - 0.1 * WARMTH, 1 - 0.34 * WARMTH) : new THREE.Color(1 + 0.14 * WARMTH, 1 + 0.05 * WARMTH, 1)
 
 export interface SpotRequest {
   position: Vec3
@@ -156,8 +162,9 @@ export function SpotPool({ size, shadows = 0 }: { size: number; shadows?: number
         s.light.angle = r.angle
         s.light.penumbra = r.penumbra
         s.light.color.set(r.color)
+        if (WARMTH !== 0) s.light.color.multiply(LAMP_TINT)
         if (!r.neutral && spotTint.amount > 0) s.light.color.lerp(tinted.copy(s.light.color).multiply(spotTint.color), spotTint.amount)
-        let gain = 1
+        let gain: number = LAMPS
         for (const m of spotModifiers) gain *= m(r)
         s.light.intensity = r.intensity * s.weight * gain
         // illuminance on the target at full weight (candela / d²), so an accent can tell a real pool from a glimmer
