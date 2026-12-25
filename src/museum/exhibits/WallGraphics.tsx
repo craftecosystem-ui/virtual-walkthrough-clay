@@ -29,12 +29,14 @@ import { LIGHTING } from '../config/lighting'
 import { ARCH, DEG, KEY, MUSEUM, type Vec3 } from '../config/museum'
 import { SAT_WALL, SATELLITES } from '../config/satellites'
 import { loc, translate, useLang, type Lang } from '../i18n'
-import { plinthLabels, type PlinthLabel } from './plinthLabels'
+import { PLINTH_RAIL, plinthLabels, type PlinthLabel } from './plinthLabels'
 import { exhibitionText, zoneName } from '../i18n/content'
+import { lined } from '../i18n/paint'
 import { registerItem } from '../interaction/registry'
 import { coverAngle, TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
 import { useMaterials } from '../materials/materials'
+import { printedMaterial } from '../materials/print'
 import { createInfographicTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { ZoneGroup } from '../navigation/zoneCulling'
@@ -91,6 +93,12 @@ function sectorSlab(r0: number, r1: number, a0: number, a1: number, y0: number, 
   g.translate(0, y1, 0)
   g.computeVertexNormals()
   return g
+}
+
+function useCard(maps: Maps | null) {
+  const mat = useMemo(() => (maps ? printedMaterial(maps.map, 'card') : null), [maps])
+  useEffect(() => () => mat?.dispose(), [mat])
+  return mat
 }
 
 /** A material that takes carved or inlaid maps once they are drawn. */
@@ -337,7 +345,7 @@ export function LabelRail({ title, body, credit, position, rotationY, width = LA
     () => carvedMaps({ lang, width, height: R.depth, pad: 0.012, valign: 'top', pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
     [lines, width, lang],
   )
-  const card = useMapped(maps, { color: '#ffffff', roughness: 0.75 })
+  const card = useCard(maps)
   // the card's top edge at R.top, sloping down towards the reader
   const cy = R.top - (R.depth / 2) * Math.sin(tilt)
   return (
@@ -345,7 +353,7 @@ export function LabelRail({ title, body, credit, position, rotationY, width = LA
       <mesh position={[0, cy - 0.006, -0.002]} rotation={[-(Math.PI / 2 - tilt), 0, 0]} material={m.brass}>
         <boxGeometry args={[width + 0.016, R.depth + 0.016, 0.008]} />
       </mesh>
-      {maps && (
+      {card && (
         <mesh position={[0, cy, 0]} rotation={[-(Math.PI / 2 - tilt), 0, 0]} material={card}>
           <planeGeometry args={[width, R.depth]} />
         </mesh>
@@ -357,9 +365,6 @@ export function LabelRail({ title, body, credit, position, rotationY, width = LA
 /* ------------------------------------------------------------------ */
 /* Plinth labels (the Wine Hall)                                       */
 /* ------------------------------------------------------------------ */
-
-/** models/winePlinth.tsx's rail: top, tilt, depth up the slope and its distance in front of the plinth. */
-const PLINTH_RAIL = { top: 0.95, tiltDeg: 15, depth: 0.11, offset: 0.16 } as const
 
 /** "Title — author, via source (CC BY 4.0)": the registry's line, else one made from the object's credit. */
 function attribution(o: SceneObjectConfig, lang: Lang): string | null {
@@ -375,26 +380,26 @@ function PlinthCard({ label }: { label: PlinthLabel }) {
   const R = PLINTH_RAIL
   const tilt = R.tiltDeg * DEG
   const lines = useMemo(() => {
-    const titles = label.pieces.map((o) => (loc(o, 'title', lang) ?? o.title))
-    const out: CarvedLine[] = [{ text: titles.join('  ·  '), cap: 0.0078, face: 'serif', weight: 600, wrap: 1.5 }]
-    const credits = label.pieces.map((o) => attribution(o, lang)).filter((x): x is string => !!x)
-    credits.forEach((text, i) => out.push({ text, cap: 0.0042, face: 'sans', weight: 500, wrap: 1.45, before: i ? 0.002 : 0.005 }))
+    const titles = label.pieces.map((o) => lined(loc(o, 'title', lang) ?? o.title, lang))
+    const out: CarvedLine[] = [{ text: titles.join('  ·  '), cap: 0.0115, face: 'serif', weight: 600, wrap: 1.2 }]
+    const credits = label.pieces.map((o) => attribution(o, lang)).filter((x): x is string => !!x).map((x) => lined(x, lang))
+    if (credits.length) out.push({ text: credits.join('  ·  '), cap: 0.0096, face: 'sans', weight: 600, wrap: 1.35, before: 0.0125 })
     return out
   }, [label, lang])
   const maps = useMaps(
-    () => carvedMaps({ lang, width: label.width, height: R.depth - 0.012, pad: 0.008, valign: 'top', pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
-    [lines, label.width, lang],
+    () => carvedMaps({ lang, width: label.width, height: label.plate - 0.012, pad: 0.01, valign: 'top', grow: 1.2, pxPerM: 4000, lines }, { ground: '#efe6d6', floor: '#2e2a26', grain: 0, depth: 0.0004, wall: 0.0004 }),
+    [lines, label.width, label.plate, lang],
   )
-  const card = useMapped(maps, { color: '#ffffff', roughness: 0.75 })
-  if (!maps) return null
+  const card = useCard(maps)
+  if (!card) return null
   // on the plate's top face (its centre plus half its 8 mm thickness along the plate's normal)
   const D = label.depth
-  const plateY = R.top - (R.depth / 2) * Math.sin(tilt)
+  const plateY = R.top - (label.plate / 2) * Math.sin(tilt)
   const lift = 0.0055
   return (
     <group position={label.position} rotation={[0, label.rotationY, 0]}>
       <mesh position={[0, plateY + lift * Math.cos(tilt), D / 2 + R.offset + lift * Math.sin(tilt)]} rotation={[-(Math.PI / 2 - tilt), 0, 0]} material={card} raycast={() => null}>
-        <planeGeometry args={[label.width, R.depth - 0.012]} />
+        <planeGeometry args={[label.width, label.plate - 0.012]} />
       </mesh>
     </group>
   )

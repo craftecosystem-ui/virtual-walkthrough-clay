@@ -50,6 +50,7 @@ export function WinePlinth({ config }: ModelProps) {
   const W = Math.max(0.3, num(config, 'width', 2.4))
   const D = Math.max(0.3, num(config, 'depth', 0.9))
   const H = Math.max(0.2, num(config, 'height', 1.1))
+  const plate = num(config, 'plate', LABEL_RAIL.depth)
   const vitrine = config.props?.vitrine === true || config.props?.vitrine === 'true'
 
   const parts = useMemo(() => {
@@ -68,9 +69,9 @@ export function WinePlinth({ config }: ModelProps) {
     const rw = Math.min(0.9, W * 0.6)
     const tilt = (R.tiltDeg * Math.PI) / 180
     const zr = D / 2 + R.offset
-    const plateY = R.top - (R.depth / 2) * Math.sin(tilt)
+    const plateY = R.top - (plate / 2) * Math.sin(tilt)
     for (const sx of [-1, 1]) b.add('brass', box(0.018, plateY - 0.01, 0.018), { p: [sx * (rw / 2 - 0.06), (plateY - 0.01) / 2, zr] })
-    b.add('brass', box(rw, 0.008, R.depth), { p: [0, plateY, zr], r: [tilt, 0, 0] })
+    b.add('brass', box(rw, 0.008, plate), { p: [0, plateY, zr], r: [tilt, 0, 0] })
     b.add('brass', box(rw * 0.55, 0.012, 0.1), { p: [0, 0.006, zr] })
     if (vitrine) {
       const y0 = tops[0].y
@@ -91,7 +92,7 @@ export function WinePlinth({ config }: ModelProps) {
       b.add('frame', box(gw + f, f, f), { p: [0, y0 + f / 2, gd / 2] })
     }
     return b.build()
-  }, [steps, W, D, H, vitrine])
+  }, [steps, W, D, H, plate, vitrine])
   useEffect(() => () => parts.forEach((p) => p.geometry.dispose()), [parts])
 
   const mats: Record<string, THREE.Material> = { body: wine(core.oxbloodLacquer), gap: core.shadowGap, brass: core.brass, glass: glassMat(), frame: core.brass }

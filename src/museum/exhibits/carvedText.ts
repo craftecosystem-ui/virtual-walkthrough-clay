@@ -53,6 +53,7 @@ export interface CarvedLayout {
   pxPerM?: number
   /** Vertical placement of the block in the panel. */
   valign?: 'top' | 'middle'
+  grow?: number
 }
 
 export interface CarvedMaps {
@@ -85,6 +86,15 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
     if (line) out.push(line)
   }
   return out
+}
+
+function isolated(rows: string[]): string[] {
+  let open = 0
+  return rows.map((row) => {
+    const before = open
+    for (const c of row) open = c === '\u2068' ? open + 1 : c === '\u2069' ? Math.max(0, open - 1) : open
+    return '\u2068'.repeat(before) + row + '\u2069'.repeat(open)
+  })
 }
 
 /** Lay the lines out and draw their coverage (white on black). */
@@ -131,11 +141,16 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
           setFont(ctx, ...font)
         }
       }
-      const rows = line.wrap ? wrapText(ctx, text, innerW * s) : [text]
+      const wrapped = line.wrap ? wrapText(ctx, text, innerW * s) : [text]
+      const rows = L.grow ? isolated(wrapped) : wrapped
       const box = ctx.measureText(rows[0] ?? '')
-      y += (first ? 0 : (line.before ?? line.cap * 0.9) * k) + (en ? line.cap : hang + Math.max(line.cap * k, box.actualBoundingBoxAscent / s))
+      y += (first ? 0 : (line.before ?? line.cap * 0.9) * k) + (en ? line.cap * k : hang + Math.max(line.cap * k, box.actualBoundingBoxAscent / s))
       for (let i = 0; i < rows.length; i++) {
-        if (i > 0) y += em * (line.wrap ?? 1.5) * (face === 'serif' ? airy(L.lang) : 1)
+        if (i > 0) {
+          const pitch = em * (line.wrap ?? 1.5) * (face === 'serif' ? airy(L.lang) : 1)
+          const clear = L.grow && !en ? (ctx.measureText(rows[i - 1]).actualBoundingBoxDescent + ctx.measureText(rows[i]).actualBoundingBoxAscent) / s + em * 0.1 : 0
+          y += Math.max(pitch, clear)
+        }
         laid.push({ text: rows[i], y, font })
       }
       hang = en ? 0 : Math.max(0, ctx.measureText(rows[rows.length - 1] ?? '').actualBoundingBoxDescent / s - line.cap * k * 0.3)
@@ -143,9 +158,9 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
     }
     return { laid, blockH: y + hang }
   }
-  let k = 1
+  let k = L.grow ?? 1
   let { laid, blockH } = lay(k)
-  while (!en && blockH > L.height - pad * 2 && k > 0.4) ({ laid, blockH } = lay((k *= 0.95)))
+  while ((!en || L.grow) && blockH > L.height - pad * 2 && k > 0.4) ({ laid, blockH } = lay((k = L.grow ? k - 0.05 : k * 0.95)))
   const top = (L.valign ?? 'middle') === 'top' ? pad : Math.max(pad, (L.height - blockH) / 2)
   for (const l of laid) {
     setFont(ctx, ...l.font)

@@ -241,7 +241,7 @@ const DW = MUSEUM.hallwayWall
  * lamps glow in the gap behind them.
  */
 /** Two treads, the top at eye-level display height (1.3 m), under glass: small scans read there (p08l). */
-const WINE = { depth: 0.9, width: 2.4, height: 1.3, steps: 2, railDepth: 0.1 }
+const WINE = { depth: 0.9, width: 2.4, height: 1.3, steps: 2, railDepth: 0.1, plate: 0.18 }
 const WINE_LAMPS = KEY.lobeR - 0.22
 const WINE_R = WINE_LAMPS - 0.06 - (WINE.depth + WINE.railDepth * 2) / 2
 /**
@@ -274,7 +274,7 @@ const wineHall: SceneObjectConfig[] = [
     // the plinth and its label rail in front
     footprint: [WINE.width, WINE.depth + WINE.railDepth * 2],
     height: WINE.height,
-    props: { steps: WINE.steps, width: WINE.width, depth: WINE.depth, height: WINE.height, vitrine: WINE_VITRINES.has(i) },
+    props: { steps: WINE.steps, width: WINE.width, depth: WINE.depth, height: WINE.height, plate: WINE.plate, vitrine: WINE_VITRINES.has(i) },
     zone: 'hallway-d',
     alt: WINE_VITRINES.has(i) ? 'A stepped plinth in deep wine-red lacquer under a glass hood, with a brass label rail in front.' : 'An open stepped plinth in deep wine-red lacquer, with a brass label rail in front.',
   })),
