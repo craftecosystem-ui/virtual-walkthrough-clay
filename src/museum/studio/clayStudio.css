@@ -165,7 +165,9 @@
   color: var(--cs-paper);
   font-size: 12px;
   pointer-events: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
 }
 
 /* ---- wheel view ---- */
@@ -391,12 +393,15 @@
   background: #fcf8f3;
 }
 .cs-seg > button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 32px;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
   border: 0;
   background: none;
   color: var(--cs-ink);
-  font: 500 12px/1 var(--font-ui, sans-serif);
+  font: 500 12px/1.25 var(--font-ui, sans-serif);
   cursor: pointer;
 }
 .cs-seg > button + button { border-inline-start: 1px solid var(--cs-line); }

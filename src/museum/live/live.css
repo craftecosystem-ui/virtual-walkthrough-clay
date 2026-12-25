@@ -56,7 +56,8 @@
   gap: 10px;
   padding-block: 8px;
   padding-inline: 14px 10px;
-  max-width: calc(100vw - 2 * var(--edge));
+  width: max-content;
+  max-width: min(calc(100vw - 2 * var(--edge)), clamp(560px, 50vw, 760px));
   font-size: 13px;
   animation: live-in 0.4s var(--ease);
 }
@@ -73,9 +74,13 @@
 }
 
 .live-invite__text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.live-invite .live-btn {
+  flex: none;
 }
 
 @keyframes live-in {
@@ -86,7 +91,7 @@
 /* ---- toasts ---------------------------------------------------------- */
 .live-toasts {
   position: fixed;
-  top: calc(var(--edge) + var(--safe-t) + 116px);
+  top: calc(var(--edge) + var(--safe-t) + 140px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -144,9 +149,7 @@
 
 .live-panel__title strong {
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .live-panel__title small {
@@ -287,9 +290,17 @@
   /* docked at the bottom, clear of the controls at the top (LivePanel waits for a first move) */
   .live-invite {
     top: auto;
-    bottom: calc(var(--edge) + var(--safe-b) + 72px);
+    bottom: calc(var(--edge) + var(--safe-b) + 150px);
+    flex-wrap: wrap;
     width: calc(100vw - 2 * var(--edge));
+    max-width: none;
     font-size: 12px;
+  }
+  .live-invite__text {
+    flex: 1 1 calc(100% - 20px);
+  }
+  .live-invite .live-btn {
+    flex: 0 1 auto;
   }
   .live-invite--folded {
     width: auto;
