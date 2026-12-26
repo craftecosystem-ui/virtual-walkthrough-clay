@@ -17,6 +17,7 @@ import { interactiveItems } from '../interaction/registry'
 import { useMuseum, type SelectionKind } from '../state/store'
 import { visitor, type WalkTarget } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
+import { inSteps } from './pace'
 import { advance, pathPoint, pathY, projectOnPath, ridePose, usePerch } from './perch'
 import { finishRide, leavePerch } from './perchActions'
 import { useFovOverride } from './fovOverride'
@@ -195,10 +196,7 @@ export function VisitorController() {
     [],
   )
 
-  useFrame((_, rawDt) => {
-    // In WebXR the headset owns the camera; src/museum/xr/VRRig.tsx drives `visitor` instead.
-    if (gl.xr.isPresenting) return
-    const dt = Math.min(rawDt, 0.05)
+  const step = (dt: number) => {
     const st = useMuseum.getState()
     const L = look.current
     const frozen = visitor.frozen || st.inspecting !== null || st.phase !== 'entered'
@@ -232,7 +230,7 @@ export function VisitorController() {
     const P = usePerch.getState()
     if (P.ride) {
       const r = P.ride
-      r.elapsed += Math.min(rawDt, 0.05) * 1000
+      r.elapsed += dt * 1000
       const u = Math.min(1, r.elapsed / r.dur)
       // Still form: hold the start, cut to the end behind the overlay's dip to black
       const k01 = r.still ? (u < 0.5 ? 0 : 1) : u
@@ -405,6 +403,12 @@ export function VisitorController() {
       const cur = st.nearby
       if ((cur?.id ?? null) !== (best?.id ?? null) || cur?.kind !== best?.kind) st.setNearby(best)
     }
+  }
+
+  useFrame((_, passed) => {
+    // In WebXR the headset owns the camera; src/museum/xr/VRRig.tsx drives `visitor` instead.
+    if (gl.xr.isPresenting) return
+    inSteps(passed, step)
   })
 
   return null
