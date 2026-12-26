@@ -453,7 +453,7 @@ These differ from the colours written in the code. They were looked at and appro
 | What | Where | What is seen |
 |---|---|---|
 | Furniture wood | `src/museum/models/textures.ts:449`, `woodTexture` | the grain is painted with linear colour numbers into an sRGB picture, so teak, oak and dark timber are darker and redder than the tones named in `src/museum/models/modelMaterials.ts` (teak `#86654a` shows as about `#3d2111`) |
-| Floor of carved letters | `src/museum/exhibits/carvedText.ts:288-290`, `carvedMaps` | the same mix of linear and sRGB: the letters of the title wall, the room plaques and the label cards are nearly black instead of dark brown, which reads better |
+| Floor of carved letters | `src/museum/exhibits/carvedText.ts:300-302`, `carvedMaps` | the same mix of linear and sRGB: the letters of the title wall, the room plaques and the label cards are nearly black instead of dark brown, which reads better |
 | Glow in the brick joints | `src/museum/materials/brickTextures.ts:161`, `jointMap`, used in `src/museum/architecture/Satellites.tsx:245` | the mask of the glow is marked as an sRGB colour picture; it is black and white, so at most its soft edges are a little darker |
 | Pressed tablet at the stamp post | `src/museum/models/stampPost.tsx:54`, `motifBump`, used as a colour map in lines 127 and 137 | a colour picture without a colour space: the hollows of the impression are a little paler than their tone, seen only from close by |
 

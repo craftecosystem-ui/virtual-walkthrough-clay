@@ -38,6 +38,7 @@ export interface CarvedLine {
   before?: number
   /** Running text: wrap to the block width with this line height (× cap / CAP). */
   wrap?: number
+  swell?: number
 }
 
 export interface CarvedLayout {
@@ -54,6 +55,7 @@ export interface CarvedLayout {
   /** Vertical placement of the block in the panel. */
   valign?: 'top' | 'middle'
   grow?: number
+  level?: boolean
 }
 
 export interface CarvedMaps {
@@ -120,7 +122,7 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
   const x = centre ? (L.width / 2) * s : from(pad * s, W)
 
   // lay out (baselines in metres from the top), then shift the block to its vertical place
-  type Laid = { text: string; y: number; font: [number, number, string, number] }
+  type Laid = { text: string; y: number; font: [number, number, string, number]; swell: number }
   const lay = (k: number) => {
     const laid: Laid[] = []
     let y = 0
@@ -151,7 +153,7 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
           const clear = L.grow && !en ? (ctx.measureText(rows[i - 1]).actualBoundingBoxDescent + ctx.measureText(rows[i]).actualBoundingBoxAscent) / s + em * 0.1 : 0
           y += Math.max(pitch, clear)
         }
-        laid.push({ text: rows[i], y, font })
+        laid.push({ text: rows[i], y, font, swell: line.swell ?? 0 })
       }
       hang = en ? 0 : Math.max(0, ctx.measureText(rows[rows.length - 1] ?? '').actualBoundingBoxDescent / s - line.cap * k * 0.3)
       first = false
@@ -164,7 +166,17 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
   const top = (L.valign ?? 'middle') === 'top' ? pad : Math.max(pad, (L.height - blockH) / 2)
   for (const l of laid) {
     setFont(ctx, ...l.font)
+    if (L.level && laid.length === 1) {
+      const box = ctx.measureText(l.text)
+      l.y = (L.height + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / s) / 2 - top
+    }
     ctx.fillText(l.text, x, (top + l.y) * s)
+    if (l.swell > 0) {
+      ctx.strokeStyle = '#fff'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = l.swell * l.font[1]
+      ctx.strokeText(l.text, x, (top + l.y) * s)
+    }
   }
   return { mask: canvas, m: 1 / s, W, H }
 }
@@ -306,7 +318,7 @@ export async function inlayMaps(
   L: CarvedLayout,
   o: { ground: string; brass?: string },
 ): Promise<{ map: THREE.CanvasTexture; metalnessMap: THREE.CanvasTexture; normalMap: THREE.CanvasTexture }> {
-  const g = await glyphMask(L)
+  const g = await glyphMask({ ...L, level: true })
   const mctx = g.mask.getContext('2d')!
   const md = mctx.getImageData(0, 0, g.W, g.H).data
   const col = document.createElement('canvas')

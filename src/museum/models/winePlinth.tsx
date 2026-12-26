@@ -4,7 +4,7 @@
  *
  *   steps     `steps` treads rising to the back, `width` × `depth`, `height` at the back; the
  *             pieces stand on the treads (`winePlinthTops` gives their heights and depths)
- *   rail      a brass label rail in front on two slender posts, tilted 15°, its top at 0.95 m
+ *   rail      a brass label rail in front on two slender posts, tilted 15°, its top at 0.95 m (0.91 m before the large plinths)
  *             (the label text is drawn by the label system from each piece's record)
  *   vitrine   a low-iron glass hood over the treads with a fine bronze frame
  *
@@ -51,6 +51,8 @@ export function WinePlinth({ config }: ModelProps) {
   const D = Math.max(0.3, num(config, 'depth', 0.9))
   const H = Math.max(0.2, num(config, 'height', 1.1))
   const plate = num(config, 'plate', LABEL_RAIL.depth)
+  const railTop = num(config, 'railTop', LABEL_RAIL.top)
+  const railOffset = num(config, 'railOffset', LABEL_RAIL.offset)
   const vitrine = config.props?.vitrine === true || config.props?.vitrine === 'true'
 
   const parts = useMemo(() => {
@@ -68,8 +70,8 @@ export function WinePlinth({ config }: ModelProps) {
     const R = LABEL_RAIL
     const rw = Math.min(0.9, W * 0.6)
     const tilt = (R.tiltDeg * Math.PI) / 180
-    const zr = D / 2 + R.offset
-    const plateY = R.top - (plate / 2) * Math.sin(tilt)
+    const zr = D / 2 + railOffset
+    const plateY = railTop - (plate / 2) * Math.sin(tilt)
     for (const sx of [-1, 1]) b.add('brass', box(0.018, plateY - 0.01, 0.018), { p: [sx * (rw / 2 - 0.06), (plateY - 0.01) / 2, zr] })
     b.add('brass', box(rw, 0.008, plate), { p: [0, plateY, zr], r: [tilt, 0, 0] })
     b.add('brass', box(rw * 0.55, 0.012, 0.1), { p: [0, 0.006, zr] })
@@ -92,7 +94,7 @@ export function WinePlinth({ config }: ModelProps) {
       b.add('frame', box(gw + f, f, f), { p: [0, y0 + f / 2, gd / 2] })
     }
     return b.build()
-  }, [steps, W, D, H, plate, vitrine])
+  }, [steps, W, D, H, plate, railTop, railOffset, vitrine])
   useEffect(() => () => parts.forEach((p) => p.geometry.dispose()), [parts])
 
   const mats: Record<string, THREE.Material> = { body: wine(core.oxbloodLacquer), gap: core.shadowGap, brass: core.brass, glass: glassMat(), frame: core.brass }

@@ -31,7 +31,7 @@ import { SAT_WALL, SATELLITES } from '../config/satellites'
 import { loc, translate, useLang, type Lang } from '../i18n'
 import { PLINTH_RAIL, plinthLabels, type PlinthLabel } from './plinthLabels'
 import { exhibitionText, zoneName } from '../i18n/content'
-import { lined } from '../i18n/paint'
+import { airy, lined } from '../i18n/paint'
 import { registerItem } from '../interaction/registry'
 import { coverAngle, TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
@@ -231,7 +231,7 @@ function LintelBand({ text, lang, r, aDeg, inward }: { text: string; lang: Lang;
   const geo = useMemo(() => curvedStrip(r, aDeg * DEG, B.width, B.height, LINTEL_Y - B.height / 2, inward), [r, aDeg, inward, B.width, B.height])
   useEffect(() => () => geo.dispose(), [geo])
   const maps = useMaps(
-    () => inlayMaps({ lang, width: B.width, height: B.height, pad: 0.1, align: 'center', pxPerM: 700, lines: [{ text, cap: 0.22, face: 'serif', weight: 600, tracking: 0.12, upper: true }] }, { ground: '#3a1512' }),
+    () => inlayMaps({ lang, width: B.width, height: B.height, pad: 0.1, align: 'center', pxPerM: 700, lines: [{ text, cap: 0.25, face: 'serif', weight: 600, tracking: 0.12, upper: true }] }, { ground: '#24100c', brass: '#ebcb8e' }),
     [text, lang],
   )
   // a faint glow from the letters keeps the name readable high up in a dim arch
@@ -381,7 +381,7 @@ function PlinthCard({ label }: { label: PlinthLabel }) {
   const tilt = R.tiltDeg * DEG
   const lines = useMemo(() => {
     const titles = label.pieces.map((o) => lined(loc(o, 'title', lang) ?? o.title, lang))
-    const out: CarvedLine[] = [{ text: titles.join('  ·  '), cap: 0.0115, face: 'serif', weight: 600, wrap: 1.2 }]
+    const out: CarvedLine[] = [{ text: titles.join('  ·  '), cap: 0.0115, face: 'serif', weight: 600, wrap: 1.2, swell: lang === 'en' ? 0 : airy(lang) > 1.5 ? 0.045 : 0.02 }]
     const credits = label.pieces.map((o) => attribution(o, lang)).filter((x): x is string => !!x).map((x) => lined(x, lang))
     if (credits.length) out.push({ text: credits.join('  ·  '), cap: 0.0096, face: 'sans', weight: 600, wrap: 1.35, before: 0.0125 })
     return out
@@ -394,11 +394,11 @@ function PlinthCard({ label }: { label: PlinthLabel }) {
   if (!card) return null
   // on the plate's top face (its centre plus half its 8 mm thickness along the plate's normal)
   const D = label.depth
-  const plateY = R.top - (label.plate / 2) * Math.sin(tilt)
+  const plateY = label.top - (label.plate / 2) * Math.sin(tilt)
   const lift = 0.0055
   return (
     <group position={label.position} rotation={[0, label.rotationY, 0]}>
-      <mesh position={[0, plateY + lift * Math.cos(tilt), D / 2 + R.offset + lift * Math.sin(tilt)]} rotation={[-(Math.PI / 2 - tilt), 0, 0]} material={card} raycast={() => null}>
+      <mesh position={[0, plateY + lift * Math.cos(tilt), D / 2 + label.offset + lift * Math.sin(tilt)]} rotation={[-(Math.PI / 2 - tilt), 0, 0]} material={card} raycast={() => null}>
         <planeGeometry args={[label.width, label.plate - 0.012]} />
       </mesh>
     </group>
