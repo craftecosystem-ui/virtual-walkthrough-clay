@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { LIGHTING } from './museum/config/lighting'
 import { MUSEUM } from './museum/config/museum'
-import { dprFloor, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
+import { autoBounds, dprFloor, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
@@ -77,7 +77,7 @@ function AdaptiveQuality() {
     <PerformanceMonitor
       ms={400}
       iterations={6}
-      bounds={(refresh) => [Math.min(34, refresh * 0.55), Math.max(55, refresh * 0.95)]}
+      bounds={autoBounds}
       flipflops={4}
       // starts at the top of the range: factor 1 → the device's DPR (≤ the tier's), factor 0 → the floor
       factor={1}
