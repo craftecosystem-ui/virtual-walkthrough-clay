@@ -120,6 +120,7 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
   const centre = (L.align ?? 'left') === 'center'
   ctx.textAlign = centre ? 'center' : 'start'
   const x = centre ? (L.width / 2) * s : from(pad * s, W)
+  const trail = ([, px, , apart]: [number, number, string, number]) => (centre && en ? (px * apart) / 2 : 0)
 
   // lay out (baselines in metres from the top), then shift the block to its vertical place
   type Laid = { text: string; y: number; font: [number, number, string, number]; swell: number }
@@ -170,12 +171,12 @@ export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
       const box = ctx.measureText(l.text)
       l.y = (L.height + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / s) / 2 - top
     }
-    ctx.fillText(l.text, x, (top + l.y) * s)
+    ctx.fillText(l.text, x + trail(l.font), (top + l.y) * s)
     if (l.swell > 0) {
       ctx.strokeStyle = '#fff'
       ctx.lineJoin = 'round'
       ctx.lineWidth = l.swell * l.font[1]
-      ctx.strokeText(l.text, x, (top + l.y) * s)
+      ctx.strokeText(l.text, x + trail(l.font), (top + l.y) * s)
     }
   }
   return { mask: canvas, m: 1 / s, W, H }
