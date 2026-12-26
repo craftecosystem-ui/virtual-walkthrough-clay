@@ -28,6 +28,7 @@ import { box, Builder, lathe, Parts, rbox, useBuilt } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { fp, geoKey, num, str, type ModelProps } from './types'
+import { pictured } from '../utils/again'
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers                                                      */
@@ -270,17 +271,6 @@ function nameTag(g: CanvasRenderingContext2D, x: number, y: number, name: string
   g.restore()
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.decoding = 'async'
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error(`failed to load ${url}`))
-    img.src = url
-  })
-}
-
 export function VisitorsWall({ config }: ModelProps) {
   const m = useModelMaterials()
   const lang = useLang()
@@ -334,7 +324,7 @@ export function VisitorsWall({ config }: ModelProps) {
     void Promise.all(
       prints.map(async (p, i) => {
         try {
-          const img = await loadImage(p.url)
+          const img = await pictured(p.url)
           if (!alive) return
           filled.add(i)
           const x = (i % cols) * CELL_PX

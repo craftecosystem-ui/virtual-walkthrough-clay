@@ -38,6 +38,7 @@ import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { geoKey, num, str, type ModelProps } from './types'
 import { setting } from '../sutradhar/settings'
+import { pictured } from '../utils/again'
 
 export function CreditsPanel({ config }: ModelProps) {
   return str(config, 'layout', 'credits') === 'partners' ? <PartnersPanel config={config} /> : <LimestoneCredits config={config} />
@@ -244,43 +245,36 @@ async function partnersGround(lang: Lang): Promise<THREE.CanvasTexture> {
  */
 function logoTexture(own: string, px: readonly [number, number], chosen: string): Promise<THREE.Texture> {
   const src = chosen || own
-  return new Promise<THREE.Texture>((resolve, reject) => {
-    const img = new Image()
-    img.decoding = 'async'
-    img.onload = () => {
-      let t: THREE.Texture
-      if (chosen) {
-        // the curators' picture has its own shape: whole, in the middle of the space the first one had
-        const w = 1284
-        const cv = document.createElement('canvas')
-        cv.width = w
-        cv.height = Math.round((w * px[1]) / px[0])
-        const [iw, ih] = [img.naturalWidth || cv.width, img.naturalHeight || cv.height]
-        const k = Math.min(cv.width / iw, cv.height / ih)
-        cv.getContext('2d')!.drawImage(img, (cv.width - iw * k) / 2, (cv.height - ih * k) / 2, iw * k, ih * k)
-        t = new THREE.CanvasTexture(cv)
-      } else if (src.endsWith('.svg')) {
-        const k = 6
-        const cv = document.createElement('canvas')
-        cv.width = px[0] * k
-        cv.height = px[1] * k
-        cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height)
-        t = new THREE.CanvasTexture(cv)
-      } else {
-        t = new THREE.Texture(img)
-      }
-      t.colorSpace = THREE.SRGBColorSpace
-      t.anisotropy = 8
-      // premultiplied, so the mipmaps never bleed the transparent pixels' colour into the edges
-      t.premultiplyAlpha = true
-      t.generateMipmaps = true
-      t.minFilter = THREE.LinearMipmapLinearFilter
-      t.needsUpdate = true
-      resolve(t)
+  return pictured(src).then((img) => {
+    let t: THREE.Texture
+    if (chosen) {
+      // the curators' picture has its own shape: whole, in the middle of the space the first one had
+      const w = 1284
+      const cv = document.createElement('canvas')
+      cv.width = w
+      cv.height = Math.round((w * px[1]) / px[0])
+      const [iw, ih] = [img.naturalWidth || cv.width, img.naturalHeight || cv.height]
+      const k = Math.min(cv.width / iw, cv.height / ih)
+      cv.getContext('2d')!.drawImage(img, (cv.width - iw * k) / 2, (cv.height - ih * k) / 2, iw * k, ih * k)
+      t = new THREE.CanvasTexture(cv)
+    } else if (src.endsWith('.svg')) {
+      const k = 6
+      const cv = document.createElement('canvas')
+      cv.width = px[0] * k
+      cv.height = px[1] * k
+      cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height)
+      t = new THREE.CanvasTexture(cv)
+    } else {
+      t = new THREE.Texture(img)
     }
-    img.onerror = () => reject(new Error(`logo ${src} failed to load`))
-    if (chosen) img.crossOrigin = 'anonymous'
-    img.src = src
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    // premultiplied, so the mipmaps never bleed the transparent pixels' colour into the edges
+    t.premultiplyAlpha = true
+    t.generateMipmaps = true
+    t.minFilter = THREE.LinearMipmapLinearFilter
+    t.needsUpdate = true
+    return t
   })
 }
 

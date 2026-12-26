@@ -4,6 +4,7 @@
  * Only called after audio unlock (the caller passes the live context).
  */
 import { debug } from './debug'
+import { fetched } from '../../utils/again'
 
 const cache = new Map<string, Promise<AudioBuffer | null>>()
 
@@ -47,9 +48,8 @@ export function loadFile(ctx: AudioContext, url: string): Promise<AudioBuffer | 
     try {
       if (typeof fetch !== 'function') return null
       if (!(await listed(url))) return null
-      const res = await fetch(url, { cache: 'force-cache' })
-      if (!res.ok) return null
-      if ((res.headers.get('content-type') ?? '').includes('text/html')) return null
+      const res = await fetched(url, { cache: 'force-cache' })
+      if (res.type.includes('text/html')) return null
       const ab = await res.arrayBuffer()
       return await new Promise<AudioBuffer | null>((resolve) => {
         try {
