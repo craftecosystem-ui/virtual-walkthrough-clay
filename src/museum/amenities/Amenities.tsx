@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { compassVec, SIGNS, TRAIL, TRAIL_SIZE, type Compass, type SignConfig, type TrailMedallion } from '../config/amenities'
 import { useLang } from '../i18n'
+import { printedMaterial, type PRINT } from '../materials/print'
 import { useModelMaterials } from '../models/modelMaterials'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
@@ -47,11 +48,18 @@ export function facingOf(f: Faced, flip = false): { n: [number, number]; rot: nu
 const PLAQUE = { w: 0.46, h: 0.2 }
 const TOTEM = { w: 0.5, h: 1.95, d: 0.14, face: 1.3 }
 
+function usePrint(tex: THREE.Texture | null, kind: keyof typeof PRINT) {
+  const mat = useMemo(() => (tex ? printedMaterial(tex, kind) : null), [tex, kind])
+  useEffect(() => () => mat?.dispose(), [mat])
+  return mat
+}
+
 function Plaque({ sign }: { sign: SignConfig & { facingDeg?: number } }) {
   const m = useModelMaterials()
   const lang = useLang()
   const line = sign.lines[0]
   const tex = useAsyncTexture(() => plaqueTexture(line, lang, PLAQUE.w, PLAQUE.h), [line.zone, lang])
+  const print = usePrint(tex, 'card')
   const { n, rot } = facingOf(sign)
   const [nx, nz] = n
   const [x, y, z] = sign.position
@@ -60,10 +68,9 @@ function Plaque({ sign }: { sign: SignConfig & { facingDeg?: number } }) {
       <mesh material={m.brass} position={[0, 0, 0.004]} raycast={() => null}>
         <boxGeometry args={[PLAQUE.w + 0.016, PLAQUE.h + 0.016, 0.008]} />
       </mesh>
-      {tex && (
-        <mesh position={[0, 0, 0.0085]} raycast={() => null}>
+      {print && (
+        <mesh material={print} position={[0, 0, 0.0085]} raycast={() => null}>
           <planeGeometry args={[PLAQUE.w, PLAQUE.h]} />
-          <meshStandardMaterial map={tex} roughness={0.8} />
         </mesh>
       )}
     </group>
@@ -76,11 +83,11 @@ function TotemFace({ sign, back }: { sign: SignConfig & { facingDeg?: number }; 
   const facing = facingOf(sign, back).deg
   const key = sign.lines.map((l) => `${l.zone}:${l.dir ?? ''}`).join('|')
   const tex = useAsyncTexture(() => totemTexture(sign.lines, facing, lang, TOTEM.w - 0.06, TOTEM.face), [key, facing, lang])
-  if (!tex) return null
+  const print = usePrint(tex, 'sign')
+  if (!print) return null
   return (
-    <mesh position={[0, TOTEM.h - 0.12 - TOTEM.face / 2, back ? -TOTEM.d / 2 - 0.0015 : TOTEM.d / 2 + 0.0015]} rotation={[0, back ? Math.PI : 0, 0]} raycast={() => null}>
+    <mesh material={print} position={[0, TOTEM.h - 0.12 - TOTEM.face / 2, back ? -TOTEM.d / 2 - 0.0015 : TOTEM.d / 2 + 0.0015]} rotation={[0, back ? Math.PI : 0, 0]} raycast={() => null}>
       <planeGeometry args={[TOTEM.w - 0.06, TOTEM.face]} />
-      <meshStandardMaterial map={tex} roughness={0.55} metalness={0.15} />
     </mesh>
   )
 }

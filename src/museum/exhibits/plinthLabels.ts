@@ -2,6 +2,9 @@
 import { DEG, type Vec3 } from '../config/museum'
 import type { SceneObjectConfig } from '../config/objects'
 
+/** models/winePlinth.tsx's rail: top, tilt, depth up the slope and its distance in front of the plinth. */
+export const PLINTH_RAIL = { top: 0.95, tiltDeg: 15, depth: 0.11, offset: 0.16 } as const
+
 export interface PlinthLabel {
   id: string
   position: Vec3
@@ -10,6 +13,9 @@ export interface PlinthLabel {
   width: number
   /** The plinth's depth (the rail stands `offset` in front of its front face). */
   depth: number
+  plate: number
+  top: number
+  offset: number
   pieces: SceneObjectConfig[]
 }
 
@@ -41,7 +47,7 @@ export function plinthLabels(objects: readonly SceneObjectConfig[]): PlinthLabel
       .sort((a, b) => a.l[0] - b.l[0])
       .map(({ o }) => o)
     if (!on.length) continue
-    out.push({ id: p.id, position: p.position, rotationY: r, width: Math.min(0.9, W * 0.6) - 0.02, depth: D, pieces: on })
+    out.push({ id: p.id, position: p.position, rotationY: r, width: Math.min(0.9, W * 0.6) - 0.02, depth: D, plate: numProp(p, 'plate', PLINTH_RAIL.depth), top: numProp(p, 'railTop', PLINTH_RAIL.top), offset: numProp(p, 'railOffset', PLINTH_RAIL.offset), pieces: on })
   }
   return out
 }
