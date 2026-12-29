@@ -3,7 +3,7 @@
  * page draws in turn by the lists of the rooms alone, whole rooms by sight, and by sight and clipped. Every doorway, from
  * both sides. "Missing" are the points where the clipped picture differs from the whole one of the very same moment (Low and
  * Medium; High draws through the composer and is only timed). Milliseconds count only on a machine with a graphics chip of
- * its own; 0 rounds leave them out.
+ * its own; 0 rounds leave them out. A museum from before the clipping has no such ways and is only timed, as 'before'.
  *   npx tsx scripts/look/clip.mjs <base> <outDir> [tier] [rounds] [places, as a pattern: 'arch|library']
  */
 import fs from 'node:fs'
@@ -19,11 +19,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const places = {}
 for (const w of WAYS) for (const side of [1, -1]) places[`${w.id.replace(' ', '-')}-${side > 0 ? 'a' : 'b'}`] = [w.x + w.nx * 2 * side, w.z + w.nz * 2 * side, heading(-w.nx * side, -w.nz * side), 0]
 for (const id of Object.keys(places)) if (!new RegExp(only).test(id)) delete places[id]
-const MODES = ['lists', 'rooms', 'clipped']
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1]
 const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => p && fs.existsSync(p))
-// from High up the picture reaches the screen through the composer
-const direct = tier === 'low' || tier === 'medium'
 const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: true,
@@ -40,8 +37,11 @@ try {
   await page.evaluate(() => window.__museum.store.getState().setTimeOfDay('midday'))
   await page.addStyleTag({ content: 'body *{visibility:hidden!important}canvas{visibility:visible!important}' })
   await sleep(25000) // the models of every room come in after the start
+  const MODES = (await page.evaluate(() => !!window.__museum.culling)) ? ['lists', 'rooms', 'clipped'] : ['before']
+  // from High up the picture reaches the screen through the composer
+  const direct = MODES.length > 1 && (tier === 'low' || tier === 'medium')
   const look = async (mode) => {
-    await page.evaluate((m) => { window.__museum.culling.mode = m }, mode)
+    await page.evaluate((m) => { if (window.__museum.culling) window.__museum.culling.mode = m }, mode)
     await sleep(400)
   }
   const cost = () => page.evaluate(async () => {
