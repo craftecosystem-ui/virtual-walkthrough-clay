@@ -225,6 +225,7 @@ export const en = {
   'help.highContrastNote': 'Solid panels and stronger text',
   'help.largeText': 'Larger text',
   'help.largeTextNote': 'Enlarges all on-screen text',
+  'help.ownPointer': 'Use my system’s pointer',
   'help.guideLink': 'Open the text-only pavilion guide',
   'help.credits': 'Credits for the 3D models and textures',
   'help.perches': 'Three rides go where you cannot walk: from the brass portal at the foot of the east stair up to the balcony or the Sky Rim, and from the gate in the Sphere Well’s rim down its spiral. Stand by the portal and press E, or use the buttons beside the passport.',

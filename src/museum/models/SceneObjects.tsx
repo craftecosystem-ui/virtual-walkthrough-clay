@@ -24,6 +24,7 @@ import type { Vec3 } from '../config/museum'
 import { SCENE_OBJECTS, type SceneObjectConfig } from '../config/objects'
 import { registerItem } from '../interaction/registry'
 import { focusOn } from '../navigation/focus'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, preloadModel } from './GLTFModel'
@@ -246,7 +247,7 @@ function InteractiveShell({ config }: { config: SceneObjectConfig }) {
 
   useEffect(
     () => () => {
-      if (hovering.current) document.body.style.cursor = ''
+      if (hovering.current) pointAt(null)
     },
     [],
   )
@@ -262,13 +263,13 @@ function InteractiveShell({ config }: { config: SceneObjectConfig }) {
     hovering.current = true
     setHover(true)
     setHovered({ kind: 'object', id: config.id })
-    document.body.style.cursor = 'pointer'
+    pointAt('open')
   }
   const onOut = () => {
     hovering.current = false
     setHover(false)
     setHovered(null)
-    document.body.style.cursor = ''
+    pointAt(null)
   }
 
   const showHalo = hover && config.kind !== 'textile-banner'

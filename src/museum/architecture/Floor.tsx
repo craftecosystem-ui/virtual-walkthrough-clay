@@ -34,6 +34,7 @@ import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMaterials } from '../materials/materials'
 import { FloorMark } from '../navigation/FloorMark'
 import { walkTo } from '../navigation/focus'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { polarBand } from './Satellites'
 import { serpentineFloors } from './Serpentine'
@@ -216,10 +217,12 @@ export function Floor() {
     if (!c) return
     const first = isFirstHit(e)
     c.userData.visible = CLICK && first && e.pointerType === 'mouse'
+    if (c.userData.visible) pointAt('walk')
     if (first) c.position.set(e.point.x, e.point.y + 0.004, e.point.z)
   }
   const onOut = () => {
     if (cursor.current) cursor.current.userData.visible = false
+    pointAt(null)
   }
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (!CLICK || e.delta > 6 || !isFirstHit(e)) return

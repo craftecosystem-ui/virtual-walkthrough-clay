@@ -32,6 +32,7 @@ import { annulusFace, cylinderFace, mergeAll } from '../architecture/shellGeomet
 import { caption } from '../spectacle/captions'
 import { fireCue } from '../spectacle/cues'
 import { spectacleSettings, useSpectacle } from '../spectacle/settings'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import type { ModelProps } from './types'
 import { num, str } from './types'
@@ -350,10 +351,10 @@ export function WaterRing({ config }: ModelProps) {
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     if (!allowTap) return
     e.stopPropagation()
-    document.body.style.cursor = 'pointer'
+    pointAt('act')
   }
   const onOut = () => {
-    if (allowTap) document.body.style.cursor = ''
+    if (allowTap) pointAt(null)
   }
 
   // the scene object stands at the court centre; the pool is built in court coordinates

@@ -9,6 +9,7 @@
 import { type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { applyFrame } from '../ui/PhotoMode'
 import { useModelMaterials } from './modelMaterials'
@@ -85,10 +86,10 @@ export function PhotoSpot({ config }: ModelProps) {
   }
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    document.body.style.cursor = 'pointer'
+    pointAt('act')
   }
   const onOut = () => {
-    document.body.style.cursor = ''
+    pointAt(null)
   }
 
   return (

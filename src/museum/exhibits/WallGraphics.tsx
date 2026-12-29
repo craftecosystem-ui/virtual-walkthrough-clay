@@ -40,6 +40,7 @@ import { printedMaterial } from '../materials/print'
 import { createInfographicTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { ZoneGroup } from '../navigation/zoneCulling'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { carvedMaps, curvedStrip, inlayMaps, type CarvedLayout, type CarvedLine } from './carvedText'
@@ -466,9 +467,9 @@ function InfographicPanel({ cfg }: { cfg: InfographicConfig }) {
         onClick={onClick}
         onPointerOver={(e) => {
           e.stopPropagation()
-          document.body.style.cursor = 'pointer'
+          pointAt('open')
         }}
-        onPointerOut={() => (document.body.style.cursor = '')}
+        onPointerOut={() => pointAt(null)}
       >
         <mesh position={[0, 0, depth / 2]} material={m.paintWhite} castShadow receiveShadow>
           <boxGeometry args={[cfg.width, cfg.height, depth]} />

@@ -24,6 +24,7 @@ import { useMaterials, type MaterialKey } from '../materials/materials'
 import { loc, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { setting } from '../sutradhar/settings'
 import { framed, workOf } from '../sutradhar/works'
@@ -223,12 +224,12 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
     e.stopPropagation()
     setHover(true)
     setHovered({ kind: 'artwork', id: config.id })
-    document.body.style.cursor = 'pointer'
+    pointAt('open')
   }
   const onOut = () => {
     setHover(false)
     setHovered(null)
-    document.body.style.cursor = ''
+    pointAt(null)
   }
 
   // Wall label: to the right of the work, just below centre (museum convention), unless the curators want it elsewhere.

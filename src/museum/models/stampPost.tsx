@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { MUSEUM } from '../config/museum'
 import { spectacleSettings } from '../spectacle/settings'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { setOff } from '../navigation/focus'
 import { visitor, yawToRad } from '../state/visitor'
@@ -234,10 +235,10 @@ export function StampPost({ config }: ModelProps) {
   }
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    document.body.style.cursor = 'pointer'
+    pointAt('act')
   }
   const onOut = () => {
-    document.body.style.cursor = ''
+    pointAt(null)
   }
 
   const tiltX = TABLET.tilt

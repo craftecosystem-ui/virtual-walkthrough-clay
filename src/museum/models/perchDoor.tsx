@@ -22,6 +22,7 @@ import { useLang, type Lang } from '../i18n'
 import { PERCH_DOORS, isPerchId, perchEnabled } from '../navigation/perch'
 import { climb } from '../navigation/perchActions'
 import { xtIn } from '../spectacle/experienceText'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { useModelMaterials } from './modelMaterials'
 import { str, type ModelProps } from './types'
@@ -140,10 +141,10 @@ export function PerchDoor({ config }: ModelProps) {
   }
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    if (enabled) document.body.style.cursor = 'pointer'
+    if (enabled) pointAt('act')
   }
   const onOut = () => {
-    document.body.style.cursor = ''
+    pointAt(null)
   }
 
   const door = well ? PERCH_DOORS['sphere-well'] : PERCH_DOORS['east-stair']

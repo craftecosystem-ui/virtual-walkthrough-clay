@@ -16,6 +16,7 @@ import { useLang } from '../i18n'
 import { printedMaterial, type PRINT } from '../materials/print'
 import { useModelMaterials } from '../models/modelMaterials'
 import { ZoneGroup } from '../navigation/zoneCulling'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { useTrail } from '../trail/trail'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
@@ -168,11 +169,11 @@ function Medallion({ m }: { m: TrailMedallion & { facingDeg?: number } }) {
         onPointerOver={(e) => {
           e.stopPropagation()
           setHover(true)
-          document.body.style.cursor = 'pointer'
+          pointAt('act')
         }}
         onPointerOut={() => {
           setHover(false)
-          document.body.style.cursor = ''
+          pointAt(null)
         }}
       />
     </group>

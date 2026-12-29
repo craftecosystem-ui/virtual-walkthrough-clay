@@ -14,6 +14,7 @@ import { MUSEUM } from '../config/museum'
 import { SCENE_OBJECTS } from '../config/objects'
 import { chooseWork } from '../interaction/choose'
 import { interactiveItems } from '../interaction/registry'
+import { turnView } from '../ui/pointers'
 import { useMuseum, type SelectionKind } from '../state/store'
 import { visitor, type WalkTarget } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
@@ -100,11 +101,13 @@ export function VisitorController() {
     let active: number | null = null
     let lx = 0
     let ly = 0
+    let from: [number, number] = [0, 0]
     const onDown = (e: PointerEvent) => {
       if (active !== null) return
       active = e.pointerId
       lx = e.clientX
       ly = e.clientY
+      from = [lx, ly]
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== active) return
@@ -113,6 +116,8 @@ export function VisitorController() {
       lx = e.clientX
       ly = e.clientY
       if (dx === 0 && dy === 0) return
+      // no further than this it is still a click
+      if (e.pointerType === 'mouse' && Math.hypot(lx - from[0], ly - from[1]) > 6) turnView(true)
       const s = V.lookSensitivity * (e.pointerType === 'touch' ? 1.5 : 1)
       look.current.yaw += dx * s
       look.current.pitch = clampPitch(look.current.pitch + dy * s)
@@ -121,7 +126,9 @@ export function VisitorController() {
       if (t) Object.assign(t, { yaw: undefined, pitch: undefined, lead: false })
     }
     const onUp = (e: PointerEvent) => {
-      if (e.pointerId === active) active = null
+      if (e.pointerId !== active) return
+      active = null
+      turnView(false)
     }
     el.addEventListener('pointerdown', onDown)
     window.addEventListener('pointermove', onMove)

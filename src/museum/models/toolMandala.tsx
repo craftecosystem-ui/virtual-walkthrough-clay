@@ -21,6 +21,7 @@ import { registerSpot } from '../lighting/SpotPool'
 import { TRACK_COLOR } from '../lighting/TrackLight'
 import { focusOn } from '../navigation/focus'
 import { useSpectacle } from '../spectacle/settings'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import type { ModelProps } from './types'
 import { num, str } from './types'
@@ -297,10 +298,10 @@ export function ToolMandala({ config }: ModelProps) {
   }
   const over = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    document.body.style.cursor = 'pointer'
+    pointAt('open')
   }
   const out = () => {
-    document.body.style.cursor = ''
+    pointAt(null)
   }
   return (
     <group name="tool-mandala">
