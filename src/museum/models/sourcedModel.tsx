@@ -6,7 +6,7 @@
  *   slug    registry key; the model, its size and its credit come from the registry
  *   finish  'asis' keeps the file's own materials; a clay finish (materials/sourcedFinish.ts)
  *           dresses an untextured scan in one of the pavilion's bodies
- *   lod     true: LOD0 near the visitor, LOD1 beyond the tier's radius (Low: LOD1 only, but for a few works; copiesFile.ts)
+ *   lod     true: LOD0 near the visitor, LOD1 beyond the tier's radius (Low: LOD1, but for the labelled works nearest to the visitor; copiesFile.ts)
  *
  * The object's height (config.height, else the registry's) fits the model; origin at the base
  * centre, front +z as authored.
@@ -36,7 +36,7 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, preloadModel, useMergedModel } from './GLTFModel'
-import { copiesFile, fullWithin } from './copiesFile'
+import { copiesFile, fullWithin, more, nearestWhole } from './copiesFile'
 import { lathe } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
@@ -319,7 +319,8 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   const height = config.height ?? sourcedHeight(entry)
   const lodOn = config.props?.lod !== false
   const streamed = useStreamed(config.zone as ZoneId, inScene)
-  const near = useNear(config.position, inScene && lodOn ? fullWithin(entry, tier, height) : Infinity)
+  const onLow = tier === 'low' && inScene && lodOn
+  const near = useNear(config.position, inScene && lodOn ? fullWithin(tier, height, !!config.interactive) : Infinity, onLow && config.interactive ? config.id : null, more(entry))
   // in the museum each file waits its turn (the load queue above); the inspection viewer loads at once
   const k1 = `${entry.lod1}|${config.id}`
   const k0 = `${entry.url}|${config.id}`
@@ -334,6 +335,13 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   const onFine = useCallback(() => setFineReady(true), [])
   const [fineAsked, setFineAsked] = useState(false)
   if (near && go0 && !fineAsked) setFineAsked(true)
+  const fine = useRef<THREE.Group>(null)
+  // on Low what one has walked away from gives its pictures and its shape back to the graphics chip; they are there again when wanted
+  useEffect(() => {
+    if (!onLow || near || !fineReady) return
+    const t = window.setTimeout(() => letGo(fine.current, !material), 4000)
+    return () => window.clearTimeout(t)
+  }, [onLow, near, fineReady, material])
   if (!streamed || !go1) return fallback
   return (
     <>
@@ -344,9 +352,11 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
       </Loaded>
       {fineAsked && (
         <Loaded fallback={null} ticket={k0}>
-          <Shown ticket={k0} show={near} onReady={onFine}>
-            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
-          </Shown>
+          <group ref={fine}>
+            <Shown ticket={k0} show={near} onReady={onFine}>
+              <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
+            </Shown>
+          </group>
         </Loaded>
       )}
     </>
@@ -367,10 +377,44 @@ function GiveBack({ ticket, children }: { ticket: string; children: ReactNode })
   return <>{children}</>
 }
 
-/** Within `radius` of the camera (checked a few times a second, with 1 m of hysteresis). */
-function useNear(position: [number, number, number], radius: number): boolean {
+/** Frees what a model holds on the graphics chip. `maps`: the file's own pictures too; a clay finish is shared and stays. */
+function letGo(group: THREE.Group | null, maps: boolean) {
+  group?.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    mesh.geometry.dispose()
+    if (!maps) return
+    const m = mesh.material as THREE.MeshStandardMaterial
+    for (const map of new Set([m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap])) map?.dispose()
+  })
+}
+
+/** On Low: the works that would show their full file, and those that do. */
+const wanting = new Map<string, { position: [number, number, number]; within: number; more: number }>()
+let whole: ReadonlySet<string> = new Set()
+let chosenAt = -Infinity
+function wholeOnLow(id: string, eye: THREE.Vector3): boolean {
+  const now = performance.now()
+  if (now - chosenAt > 250) {
+    chosenAt = now
+    whole = nearestWhole([...wanting].map(([k, w]) => ({ id: k, d: Math.hypot(eye.x - w.position[0], eye.y - w.position[1], eye.z - w.position[2]), within: w.within, more: w.more })), whole)
+  }
+  return whole.has(id)
+}
+
+/**
+ * Within `radius` of the camera (checked a few times a second, with 1 m of hysteresis). `share`: the work's name where
+ * the nearest ones share a limit (Low), and `adds` what it takes of it.
+ */
+function useNear(position: [number, number, number], radius: number, share: string | null, adds: number): boolean {
   const camera = useThree((s) => s.camera)
-  const [near, setNear] = useState(() => radius === Infinity || Math.hypot(camera.position.x - position[0], camera.position.z - position[2]) < radius)
+  const [px, py, pz] = position
+  useEffect(() => {
+    if (!share) return
+    wanting.set(share, { position: [px, py, pz], within: radius, more: adds })
+    return () => void wanting.delete(share)
+  }, [share, px, py, pz, radius, adds])
+  const [near, setNear] = useState(() => radius === Infinity || (!share && Math.hypot(camera.position.x - position[0], camera.position.z - position[2]) < radius))
   const acc = useRef(Math.random() * 0.3)
   const state = useRef(near)
   useFrame((_, dt) => {
@@ -382,7 +426,7 @@ function useNear(position: [number, number, number], radius: number): boolean {
     if (acc.current < 0.3) return
     acc.current = 0
     const d = Math.hypot(camera.position.x - position[0], camera.position.y - position[1], camera.position.z - position[2])
-    const next = state.current ? d < radius + 1 : d < radius
+    const next = share ? wholeOnLow(share, camera.position) : state.current ? d < radius + 1 : d < radius
     if (next !== state.current) setNear((state.current = next))
   })
   return near
