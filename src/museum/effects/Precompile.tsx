@@ -16,6 +16,8 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import * as THREE from 'three'
 import { withZonesVisible } from '../navigation/zoneCulling'
+import { seenFrom } from '../navigation/sight'
+import { drawnZones } from '../navigation/zoneSets'
 import { ZONES, ZONE_VISIBILITY, zoneAt, type ZoneId } from '../config/layout'
 import { useMuseum } from '../state/store'
 import { injectAtmosphereTree, installAtmosphere } from '../lighting/atmosphere/inject'
@@ -38,6 +40,9 @@ const BACKGROUND_PAUSE_MS = 200
  */
 export const usePrecompileProgress = create<{ done: number; total: number; first: boolean }>(() => ({ done: 0, total: 0, first: true }))
 
+/** What is shown for a compile or a warm-up draw: a zone's list, the given zones, or every zone (null). */
+type View = ZoneId | readonly ZoneId[] | null
+
 /** The zone the camera stands in (null when outside every zone: then everything is compiled up front). */
 function zoneOf(p: THREE.Vector3): ZoneId | null {
   return zoneAt(p.x, p.z)?.id ?? null
@@ -48,7 +53,7 @@ function zoneOf(p: THREE.Vector3): ZoneId | null {
  * post-processing is on (a small stand-in of the same format), else the canvas itself (still
  * behind the loading screen) — so the programs used are exactly the ones the visit will use.
  */
-function warmDraw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, composer: boolean, zone: ZoneId | null) {
+function warmDraw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, composer: boolean, zone: View) {
   const rt = composer ? new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }) : null
   const prev = gl.getRenderTarget()
   // look at everything: no frustum culling for this one draw
@@ -112,7 +117,7 @@ function drawKey(o: Drawable, gl: THREE.WebGLRenderer): string {
  * minutes behind the loading screen. Sliced, the page stays live and the cost is the same.
  */
 /** One drawable for each distinct draw shown for `zone` (null: every zone) that `seen` does not hold yet. */
-function representatives(gl: THREE.WebGLRenderer, scene: THREE.Scene, zone: ZoneId | null, seen: Set<string>): Drawable[] {
+function representatives(gl: THREE.WebGLRenderer, scene: THREE.Scene, zone: View, seen: Set<string>): Drawable[] {
   const reps: Drawable[] = []
   withZonesVisible(zone, () =>
     scene.traverseVisible((o) => {
@@ -287,7 +292,7 @@ export function Precompile() {
       // composer's half-float buffer when post-processing is on, or nothing is reused on the first draw.
       const { tier } = useMuseum.getState()
       const composer = withDevOverrides(QUALITY_PRESETS[tier]).postprocessing
-      const compile = (zone: ZoneId | null) => {
+      const compile = (zone: View) => {
         const standIn = composer ? new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }) : null
         const prevTarget = gl.getRenderTarget()
         gl.setRenderTarget(standIn)
@@ -301,20 +306,22 @@ export function Precompile() {
       // 1. What the visitor sees first, behind the loading screen: the zones visible from where they stand
       // (the forecourt on arrival, the room they are in after a tier change). Compiling and first-drawing the
       // whole museum here kept a laptop GPU behind "Applying graphics settings…" for minutes.
-      const here = zoneOf(get().camera.position)
+      const eye = get().camera.position
+      const here = zoneOf(eye)
+      const first = here && [...drawnZones(here, eye.x, eye.z)]
       const seen = new Set<string>()
       try {
         const t0 = performance.now()
-        await compile(here)
+        await compile(first)
         // One small offscreen draw of each distinct program: the driver finishes each program on its first
         // real draw, so that cost lands here, not on the visitor's first frames.
         const t1 = performance.now()
         if (!cancelled && !isWebGPU()) {
-          const reps = representatives(gl, scene, here, seen)
+          const reps = representatives(gl, scene, first, seen)
           usePrecompileProgress.setState({ done: 0, total: reps.length })
           await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { onSlice: (done) => usePrecompileProgress.setState({ done }) })
           // then the view's zones once (quick now): anything the slices missed, and a full shadow map
-          if (!cancelled) warmDraw(gl, scene, get().camera, composer, here)
+          if (!cancelled) warmDraw(gl, scene, get().camera, composer, first)
         }
         if (process.env.NODE_ENV !== 'production')
           console.info(
@@ -341,8 +348,9 @@ export function Precompile() {
         }
         const done = new Set<ZoneId>([here])
         while (!cancelled) {
-          const at = zoneOf(get().camera.position) ?? here
-          const next = [...(ZONE_VISIBILITY[at] ?? []), ...ZONES.map((z) => z.id)].find((z) => !done.has(z))
+          const p = get().camera.position
+          const at = zoneOf(p) ?? here
+          const next = [...(ZONE_VISIBILITY[at] ?? []), ...seenFrom(p.x, p.z), ...ZONES.map((z) => z.id)].find((z) => !done.has(z))
           if (!next) break
           done.add(next)
           await compile(next)

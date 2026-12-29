@@ -30,6 +30,7 @@ import { sourcedFinishMaterial } from '../materials/sourcedFinish'
 import { injectAtmosphereTree } from '../lighting/atmosphere/inject'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { perchZone } from '../navigation/perch'
+import { seenFrom } from '../navigation/sight'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
@@ -101,7 +102,7 @@ export function useStreamed(zone: ZoneId, inScene: boolean): boolean {
 
 /**
  * Keeps the wanted set in step with the visitor: the zone they stand in (or ride a perch in) and
- * every zone seen from it. Some seconds after Enter, once the first rooms have arrived, it lets
+ * every zone seen from it or from the very place. Some seconds after Enter, once the first rooms have arrived, it lets
  * the rest load.
  */
 export function SourcedStreamer() {
@@ -113,6 +114,7 @@ export function SourcedStreamer() {
     acc.current = 0
     const here = perchZone() ?? zoneAt(visitor.x, visitor.z)?.id
     if (here) want(ZONE_VISIBILITY[here] ?? [here])
+    if (!perchZone()) want(seenFrom(visitor.x, visitor.z))
   })
   useEffect(() => {
     if (phase !== 'entered') return
