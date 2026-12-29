@@ -27,6 +27,7 @@ import type { VideoConfig } from '../config/videos'
 import { registerItem } from '../interaction/registry'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
+import { cutAt } from '../sutradhar/focus'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { Unculled } from '../navigation/zoneCulling'
 import { VR_MODE } from '../utils/vr'
@@ -85,7 +86,7 @@ function getMedia(cfg: VideoConfig): Media {
     el.disablePictureInPicture = true
     el.addEventListener('loadedmetadata', () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) m.aspect = el.videoWidth / el.videoHeight
-      if (cfg.kind === 'portrait' && m.aspect && m.texture) m.aspect = applyPortraitCrop(m.texture, m.aspect, cfg.cropAspect)
+      if (cfg.kind === 'portrait' && m.aspect && m.texture) m.aspect = applyPortraitCrop(m.texture, m.aspect, cfg.src, cfg.cropAspect)
       m.status = 'ready'
       notify(m)
     })
@@ -226,12 +227,12 @@ function loadPoster(url: string | undefined): Promise<Poster | null> {
 }
 
 const cards = new Map<string, THREE.Texture>()
-/** Centre-crops a landscape video texture to a portrait aspect; returns the displayed aspect. */
-function applyPortraitCrop(tex: THREE.Texture, srcAspect: number, crop = 9 / 16) {
+/** Crops a landscape video texture to a portrait aspect, round its middle or the place the curators marked; returns the displayed aspect. */
+function applyPortraitCrop(tex: THREE.Texture, srcAspect: number, src: string, crop = 9 / 16) {
   if (srcAspect <= crop) return srcAspect
   const k = crop / srcAspect
   tex.repeat.set(k, 1)
-  tex.offset.set((1 - k) / 2, 0)
+  tex.offset.set((1 - k) * cutAt(src)[0], 0)
   return crop
 }
 

@@ -10,6 +10,7 @@ import { itemTitle } from '../i18n/content'
 import { OFFICE, openInSutradhar } from '../office'
 import { useMuseum, type SelectionKind } from '../state/store'
 import { signOut, toggleFavorite } from '../api/social'
+import { focused } from '../sutradhar/focus'
 import { goToItem } from '../tour/navigate'
 import { CommentThread } from './Comments'
 import { itemSummary } from './items'
@@ -186,7 +187,7 @@ function Favourites() {
             }}
           >
             <span className="ui-favs__thumb" aria-hidden="true">
-              {'image' in it && it.image ? <img src={it.image} alt="" loading="lazy" /> : <IconHeart filled />}
+              {'image' in it && it.image ? <img {...focused(it.image)} src={it.image} alt="" loading="lazy" /> : <IconHeart filled />}
             </span>
             <span className="ui-favs__text">
               <span className="ui-favs__label">{it.label}</span>

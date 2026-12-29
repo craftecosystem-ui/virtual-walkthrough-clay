@@ -22,6 +22,7 @@ import { SLIPS } from '../studio/clayPalette'
 import { useClayStudio } from '../studio/clayStore'
 import { createPot, type PotHandle } from '../studio/potMesh'
 import { reducePot, type PotOp } from '../studio/potEngine'
+import { cutAt } from '../sutradhar/focus'
 import { approvedPrints, type WallPrint } from '../studio/printsApi'
 import { VR_MODE } from '../utils/vr'
 import { box, Builder, lathe, Parts, rbox, useBuilt } from './kit'
@@ -333,11 +334,12 @@ export function VisitorsWall({ config }: ModelProps) {
           const k = Math.max(CELL_PX / img.naturalWidth, CELL_PY / img.naturalHeight)
           const w = img.naturalWidth * k
           const h = img.naturalHeight * k
+          const [left, above] = cutAt(p.url)
           g.save()
           g.beginPath()
           g.rect(x, y, CELL_PX, CELL_PY)
           g.clip()
-          g.drawImage(img, x + (CELL_PX - w) / 2, y + (CELL_PY - h) / 2, w, h)
+          g.drawImage(img, x + (CELL_PX - w) * left, y + (CELL_PY - h) * above, w, h)
           g.restore()
           nameTag(g, x, y, p.displayName || tr('studio.anonymous'))
           atlas.needsUpdate = true

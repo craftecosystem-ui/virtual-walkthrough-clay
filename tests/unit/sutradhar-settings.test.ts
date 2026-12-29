@@ -203,7 +203,7 @@ it('shows the pages that are read in the languages and words the curators chose,
   await db.run('CREATE TABLE IF NOT EXISTS sd_values (museum TEXT, scope TEXT, key TEXT, json TEXT)')
   const put = (scope: string, key: string, v: unknown) => db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, scope, key, JSON.stringify(v)])
   await put('museum', 'front.hero', 'Come and see'); await put('museum;lang:hi', 'front.hero', 'आइए'); await put('museum', 'words.guide.title', 'To read'); await put(`room:${room}`, 'rooms.name', 'The first room')
-  await put('museum', 'home.news', 'Closed on Monday'); await put('museum;lang:ur', 'home.news', 'پیر کو بند'); await put('museum', 'home.access', ['One line']); await put('museum', 'home.sections', ['visit', 'about'])
+  await put('museum', 'home.news', 'Closed on Monday'); await put('museum;lang:ur', 'home.news', 'پیر کو بند'); await put('museum', 'home.access', ['One line']); await put('museum', 'home.sections', ['visit', 'about']); await put('work:files/one.jpg', 'pictures.focus', [0.25, 0.75])
   process.env.SUTRADHAR_VALUES = '1'
   forget()
   try {
@@ -212,6 +212,7 @@ it('shows the pages that are read in the languages and words the curators chose,
     assert.deepEqual([en.t('guide.title'), ur.t('guide.title'), en.room(room), ur.room(room)], ['To read', made[1], 'The first room', made[2]])
     const [h, u, t] = [await homePage('en'), await homePage('ur'), await homePage('ta')]
     assert.deepEqual([h.news?.text, h.news?.tag, u.news?.text, u.news?.dir, t.news?.text, t.news?.tag], ['Closed on Monday', 'en-IN', 'پیر کو بند', 'rtl', 'Closed on Monday', 'en-IN'])
+    assert.deepEqual([h.seen('/a/one.jpg'), h.seen('/a/two.jpg'), h.seen(null)], [{ style: { objectPosition: '25% 75%' } }, {}, {}])
     assert.deepEqual([h.access, u.access, h.sections, h.place('visit')], [['One line'], [], ['visit', 'about'], 1])
     await put('museum', 'languages.list', ['hi', 'ur'])
     forget()
@@ -221,6 +222,48 @@ it('shows the pages that are read in the languages and words the curators chose,
     forget()
     await db.run('DROP TABLE sd_values')
   }
+})
+
+it('keeps the marked place of a picture in sight, and leaves every other picture as it was made', async () => {
+  const { cutAt, focused, focusOf } = await import('../../src/museum/sutradhar/focus')
+  const url = '/media/images/pot-1a2b3c4d.webp', at = 'work:files/pot-1a2b3c4d.webp'
+  const same = () => {
+    // nothing to write into the page, and half of what is cut away on either side
+    for (const u of [url, '/brand/landing/hero.jpg', '', null, undefined]) {
+      assert.equal(focusOf(u), undefined)
+      assert.deepEqual(Object.keys(focused(u)), [])
+      assert.deepEqual(cutAt(u), [0.5, 0.5])
+    }
+  }
+  same()
+  const bad = [[0.5], [0.1, 0.2, 0.3], [-0.001, 0.5], [0.5, 1.001], ['0.5', 0.5], [0.1234, 0.5], [NaN, 0.5], {}, '37% 20%', 0.5]
+  for (const v of bad) assert.equal(cleanRows([row('pictures.focus', v, at)]), undefined, JSON.stringify(v))
+  // of one picture only: not of all, of a room, or for a language
+  for (const scope of ['*', 'museum', 'exhibition:e', 'room:a', `${at};lang:hi`, `${at};hour:night`]) assert.equal(cleanRows([row('pictures.focus', [0.2, 0.4], scope)]), undefined, scope)
+  for (let i = 0; i <= 1000; i++) assert.equal(wrong(LINES.get('pictures.focus')!, [i / 1000, 1]), null, String(i))
+  hold(cleanRows([row('pictures.focus', [0.2, 0.4], 'work:files/another.webp')]))
+  same()
+  const rows = cleanRows([row('pictures.focus', [0.57, 0.205], at), row('pictures.focus', [0, 1], 'work:files/hero.jpg')])!
+  hold(rows)
+  for (const u of [url, `${url}?v=2`, `https://files.example.org/a/b/pot-1a2b3c4d.webp?X-Amz-Date=1/2#x`]) {
+    assert.equal(focusOf(u), '57% 20.5%', u)
+    assert.deepEqual(focused(u), { style: { objectPosition: '57% 20.5%' } }, u)
+    assert.deepEqual(cutAt(u), [0.57, 0.205], u)
+  }
+  assert.equal(focusOf('/brand/landing/hero.jpg'), '0% 100%')
+  assert.equal(focusOf('/media/images/other.webp'), undefined)
+  // a page of the server brings its own rows
+  hold(undefined)
+  assert.equal(focusOf(url, rows), '57% 20.5%')
+  assert.deepEqual(focused(url, []), {})
+})
+
+it('crops no picture of a visitor without asking for its place', () => {
+  // every <img> of the visitors' pages whose rule is `object-fit: cover`, and every crop that is drawn
+  for (const [file, asks] of [
+    ['app/page.tsx', 8], ['app/makers/[id]/page.tsx', 1], ['src/museum/ui/MakerCard.tsx', 1], ['src/museum/ui/Social.tsx', 1],
+    ['src/museum/models/textures.ts', 1], ['src/museum/models/printStudio.tsx', 1], ['src/museum/media/VideoScreen.tsx', 1],
+  ] as const) assert.equal(code.get(file)!.match(/\{\.\.\.(seen|focused)\b|\bcutAt\(|= focused\(/g)?.length, file.startsWith('app/makers') ? asks + 1 : asks, file)
 })
 
 it('asks for the words of search engines only when that is switched on, and gives each language those set for it', async () => {

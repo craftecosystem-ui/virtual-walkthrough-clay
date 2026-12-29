@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import { FEATURES, NAV, SECTIONS, SPACES } from '../../src/museum/config/home'
 import { languageOf, type Lang } from '../../src/museum/i18n/core'
+import { focused } from '../../src/museum/sutradhar/focus'
 import { nearest, readScope } from '../../src/museum/sutradhar/reach'
 import { settingIn } from '../../src/museum/sutradhar/settings'
 import { dayNow } from '../../src/museum/sutradhar/works'
@@ -26,6 +27,8 @@ export async function homePage(lang: Lang) {
     style: accent ? ({ '--lp-accent': accent } as CSSProperties) : undefined,
     spaces,
     features,
+    /** For a picture that is cropped: the place the curators marked in it. */
+    seen: (url: string | null) => focused(url, rows),
     access: settingIn(rows, 'home', 'access', at),
     nav,
     sections,

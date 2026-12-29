@@ -71,7 +71,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
 
   const speech = await spoken(searchParams)
   const { lang, langs, to } = speech
-  const { spaces, features, access, nav, sections, place, news, hero, style } = await homePage(lang)
+  const { spaces, features, access, nav, sections, place, news, hero, style, seen } = await homePage(lang)
   const p = speech.part(home)
   const n = (v: number) => numberIn(lang, v)
   const two = (v: number) => numberIn(lang, v, { minimumIntegerDigits: 2 })
@@ -132,7 +132,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
             {spaces.map((s, i) => (
               <li key={s.id} className={s.wide ? 'is-wide' : undefined} data-reveal>
                 <a className="lp-space" href={to(`/gallery#zone=${s.id}`)}>
-                  <Shot src={s.picture || img(s.image)} alt="" label={p(`home.space.${s.id}`)} className="lp-space__img" />
+                  <Shot {...seen(s.picture || img(s.image))} src={s.picture || img(s.image)} alt="" label={p(`home.space.${s.id}`)} className="lp-space__img" />
                   <span className="lp-space__meta">
                     <span className="lp-space__num">{two(i + 1)}</span>
                     <span className="lp-space__name">{p(`home.space.${s.id}`)}</span>
@@ -158,13 +158,13 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
                 <li key={f.id} className={`lp-feature${f.large ? ' is-large' : ''}`} data-reveal>
                   {f.pair && a && b ? (
                     <span className="lp-shot lp-feature__img lp-pair">
-                      <img src={a} alt={`${name}: ${speech.t(f.pair.labels[0])}`} loading="lazy" decoding="async" />
-                      <img className="lp-pair__b" src={b} alt={`${name}: ${speech.t(f.pair.labels[1])}`} loading="lazy" decoding="async" />
+                      <img {...seen(a)} src={a} alt={`${name}: ${speech.t(f.pair.labels[0])}`} loading="lazy" decoding="async" />
+                      <img className="lp-pair__b" {...seen(b)} src={b} alt={`${name}: ${speech.t(f.pair.labels[1])}`} loading="lazy" decoding="async" />
                       <span className="lp-pair__label lp-pair__label--a">{speech.t(f.pair.labels[0])}</span>
                       <span className="lp-pair__label lp-pair__label--b">{speech.t(f.pair.labels[1])}</span>
                     </span>
                   ) : (
-                    <Shot src={a} alt={p('home.exp.alt', { title: name })} label={name} className="lp-feature__img" />
+                    <Shot {...seen(a)} src={a} alt={p('home.exp.alt', { title: name })} label={name} className="lp-feature__img" />
                   )}
                   <div className="lp-feature__text">
                     <h3>{name}</h3>
@@ -189,7 +189,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
       <section className="lp-section lp-visit" aria-labelledby="visit">
         <div className="lp-wrap lp-split">
           <div className="lp-split__media" data-reveal>
-            <Shot src={img('f-walk.jpg')} alt={p('home.visit.alt')} label={p('home.visit.label')} className="lp-split__img" />
+            <Shot {...seen(img('f-walk.jpg'))} src={img('f-walk.jpg')} alt={p('home.visit.alt')} label={p('home.visit.label')} className="lp-split__img" />
           </div>
           <div className="lp-split__text" data-reveal>
             <p className="lp-eyebrow">
@@ -216,7 +216,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
       <section className="lp-section lp-access" aria-labelledby="access">
         <div className="lp-wrap lp-split lp-split--flip">
           <div className="lp-split__media" data-reveal>
-            <Shot src={img('f-hindi.jpg')} alt={p('home.access.alt')} label={p('home.access.label')} className="lp-split__img" />
+            <Shot {...seen(img('f-hindi.jpg'))} src={img('f-hindi.jpg')} alt={p('home.access.alt')} label={p('home.access.label')} className="lp-split__img" />
           </div>
           <div className="lp-split__text" data-reveal>
             <p className="lp-eyebrow">
@@ -271,7 +271,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
     ),
     closing: (
       <section className="lp-closing" aria-labelledby="lp-closing">
-        {closing && <img className="lp-closing__img" src={closing} alt="" loading="lazy" decoding="async" />}
+        {closing && <img className="lp-closing__img" {...seen(closing)} src={closing} alt="" loading="lazy" decoding="async" />}
         <div className="lp-closing__scrim" aria-hidden="true" />
         <div className="lp-wrap lp-closing__inner" data-reveal>
           <p className="lp-hero__kicker">{p('home.open')}</p>
@@ -317,7 +317,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
       <main id="main">
         {/* ─────────────────────────────── Hero */}
         <section className="lp-hero" aria-labelledby="lp-title">
-          <HeroMedia poster={heroPoster} video={heroVideo} alt={p('home.hero.alt')} />
+          <HeroMedia {...seen(heroPoster)} poster={heroPoster} video={heroVideo} alt={p('home.hero.alt')} />
           <div className="lp-hero__scrim" aria-hidden="true" />
           <div className="lp-hero__inner lp-wrap">
             <div className="lp-hero__text">
