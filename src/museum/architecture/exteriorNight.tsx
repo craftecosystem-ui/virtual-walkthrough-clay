@@ -159,7 +159,7 @@ function Bollards() {
       new THREE.ShaderMaterial({
         name: 'bollardPool',
         uniforms: { uNight: { value: 0 }, uWarm: { value: WARM.clone().multiplyScalar(1.1) } },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.0); }',
         fragmentShader: POOL_FRAG,
         transparent: true,
         blending: THREE.AdditiveBlending,
