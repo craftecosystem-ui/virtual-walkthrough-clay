@@ -21,7 +21,8 @@ const EVERY_MS = 1500
 /* ------------------------------------------------------------------ */
 
 interface Extent { box: THREE.Box3; at: number; sure: boolean }
-const extents = new WeakMap<THREE.Object3D, Extent>()
+/** In the order they were measured, the oldest first. */
+const extents = new Map<THREE.Object3D, Extent>()
 const measured = new THREE.Box3()
 
 /** What a group fills, measured now and then, as models come in late; it only grows, so that what moves keeps its room. */
@@ -36,6 +37,7 @@ function extentOf(g: THREE.Object3D, now: number): Extent {
     if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).boundingBox = null
   })
   if (e.sure) e.box.union(measured.setFromObject(g))
+  extents.delete(g)
   extents.set(g, e)
   return e
 }
@@ -121,13 +123,14 @@ export function clipTo(camera: THREE.Camera, groups: ReadonlyMap<THREE.Object3D,
     view = viewFrom(BLOCKERS, eye.x, eye.y, eye.z)
   }
   const now = performance.now()
-  let budget = 8
+  // the oldest boxes are renewed first, and new ones have a share of their own: on a slow machine none waits for ever
+  for (const [o, x] of [...extents].slice(0, 4)) {
+    if (!groups.has(o) && !pieces.has(o)) extents.delete(o)
+    else if (now - x.at > EVERY_MS) extentOf(o, now)
+  }
+  let fresh = 8
   const outOfSight = (o: THREE.Object3D) => {
-    let x = extents.get(o)
-    if ((!x || now - x.at > EVERY_MS) && budget > 0) {
-      budget--
-      x = extentOf(o, now)
-    }
+    const x = extents.get(o) ?? (fresh-- > 0 ? extentOf(o, now) : null)
     const box = x?.sure ? asBox(x.box) : null
     return box !== null && !view!(box)
   }
