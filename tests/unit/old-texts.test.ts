@@ -36,6 +36,25 @@ test('an old sentence gives way to the text of the code for that very piece', ()
   for (const o of pots) assert.equal(one({ ...o, description: POTS }).description, o.description)
 })
 
+/** Word for word what the live content held on 29 December 2026: fifteen pieces, as they were saved on 1 November. */
+const SAVED: [ids: string[], text: string][] = [
+  [['atlas-map'], 'The map of India, with the places where the traditions in this pavilion are made. The places are marked once the workshop confirms them.'],
+  [['haat-curved-shelf', 'haat-side-shelf-1', 'haat-side-shelf-2', ...[1, 2, 3, 4, 5, 6].map((n) => `haat-table-pot-${n}`)], 'Water pots, cups, lamps and bowls made by potters of these traditions. Each piece’s maker, village and price are given once the workshop confirms them.'],
+  [['haat-plaque-1', 'haat-plaque-2', 'haat-plaque-3'], 'Painted clay plaques made by potters of these traditions. Each piece’s maker, village and price are given once the workshop confirms them.'],
+  [['library-archive'], 'A cabinet of shallow drawers for sherds and samples. Each drawer is lit from inside when it is opened. Its contents are added as the workshop catalogues them.'],
+  [['library-soils'], 'Glass jars for soil and clay samples, lit from behind. The samples and their places are added as the workshop collects them.'],
+]
+test('the fifteen sentences that were saved live all give way', () => {
+  assert.equal(SAVED.flatMap(([ids]) => ids).length, 15)
+  for (const [ids, text] of SAVED) {
+    assert.ok(OLD_TEXTS.has(text), text)
+    for (const id of ids) {
+      assert.ok(object(id)?.description, id)
+      assert.equal(one({ ...object(id), description: text }).description, object(id).description, id)
+    }
+  }
+})
+
 test('a text of a curator stays, and so does one that only contains an old sentence', () => {
   for (const mine of ['Our map.', `${MAP} Ask at the desk.`, ` ${MAP}`, MAP.toLowerCase(), '']) assert.equal(one({ ...object('atlas-map'), description: mine }).description, mine)
   const seen = one({ ...object('atlas-map'), title: 'Our Map', height: 4, description: MAP })
