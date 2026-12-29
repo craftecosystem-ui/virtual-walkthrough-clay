@@ -22,6 +22,7 @@ import { HEIGHT_GLSL, HeightfieldRT } from '../effects/heightfieldRT'
 import { playClayPress } from '../media/soundscape/craft'
 import { isZoneVisible } from '../navigation/zoneCulling'
 import { useSpectacle } from '../spectacle/settings'
+import { playHere } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { Builder, box, cyl, lathe, Parts, rbox, useBuilt } from './kit'
 import { vesselProfile } from './clay'
@@ -113,7 +114,14 @@ export function useCanvasGrab(targets: () => (THREE.Object3D | null)[], handlers
         // capture is a nicety; window listeners still follow the pointer
       }
     }
+    let looked = 0
     const onMove = (e: PointerEvent) => {
+      // the hand over the piece, looked for twenty-five times a second at most and only while the mouse moves
+      if (active === null && e.pointerType === 'mouse' && !e.buttons && e.timeStamp - looked > 40) {
+        looked = e.timeStamp
+        const s = useMuseum.getState()
+        playHere(h, e.target === el && s.phase === 'entered' && !s.inspecting && !!pick(e))
+      }
       if (e.pointerId !== active) return
       e.stopPropagation()
       const dx = e.clientX - lx
@@ -140,6 +148,7 @@ export function useCanvasGrab(targets: () => (THREE.Object3D | null)[], handlers
       window.removeEventListener('pointermove', onMove, true)
       window.removeEventListener('pointerup', onUp, true)
       window.removeEventListener('pointercancel', onUp, true)
+      playHere(h, false)
     }
   }, [gl, camera, enabled, reach])
 }

@@ -8,6 +8,14 @@ export function pointAt(sign: Sign | null) {
   if (sign) document.body.dataset.sign = sign
   else delete document.body.dataset.sign
 }
+let player: object | null = null
+/** Over a piece that is played by hand, whatever stands round it: `who` is that piece, and only it takes its own word back. */
+export function playHere(who: object, on: boolean) {
+  if (on === (player === who)) return
+  player = on ? who : null
+  if (on) document.body.dataset.play = ''
+  else delete document.body.dataset.play
+}
 let turning = false
 /** While the view is turned by hand. */
 export function turnView(on: boolean) {

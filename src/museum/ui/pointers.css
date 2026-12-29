@@ -36,4 +36,5 @@
 body[data-sign='walk'] .museum-canvas { cursor: var(--sign-walk, auto); }
 body[data-sign='open'] .museum-canvas { cursor: var(--sign-open, pointer); }
 body[data-sign='act'] .museum-canvas { cursor: var(--sign-act, pointer); }
+body[data-play] .museum-canvas { cursor: var(--sign-act, pointer); }
 body[data-turning] .museum-canvas { cursor: var(--sign-turn, auto); }
