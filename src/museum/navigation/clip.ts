@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three'
 import type { ZoneId } from '../config/layout'
+import { heldBack } from '../effects/holdBack'
 import { BLOCKERS } from './blockers'
 import { viewFrom, type Box } from './openView'
 
@@ -139,6 +140,8 @@ export function clipTo(camera: THREE.Camera, groups: ReadonlyMap<THREE.Object3D,
   for (const c of copies.values()) {
     const zones = c.all.visible ? owner(c.all, groups) : null
     if (!zones || (!c.zones && zones.includes(here))) continue
+    // the model or its stand-in still waits for its programs (effects/Precompile.tsx)
+    if (heldBack(c.all) || heldBack(c.some)) continue
     if (c.version !== c.all.instanceMatrix.version || c.boxes.length !== c.all.count) measureCopies(c)
     const keep: number[] = []
     c.boxes.forEach((b, i) => (!b || c.zones?.[i] === here || view!(b)) && keep.push(i))
