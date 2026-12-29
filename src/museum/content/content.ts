@@ -21,6 +21,7 @@ import { GRAND_INSTALLATIONS_OBJECTS } from '../config/grandObjects/installation
 import { GRAND_EXPERIENCE_OBJECTS } from '../config/grandObjects/experience'
 import { VIDEOS } from '../config/videos'
 import { SURFACES } from '../config/layout'
+import { giveWay } from './giveWay'
 import type { MuseumContent } from './types'
 import { ARTISANS, SEED_ARTISAN_LINKS, type Artisan } from './artisans'
 import { CURRENT_EXHIBITION, isHexColor, TOUR_OVERRIDE, type ExhibitionInfo } from './exhibition'
@@ -107,7 +108,14 @@ function replace<T>(target: T[], next: T[] | undefined) {
   target.splice(0, target.length, ...ok)
 }
 
-export function applyContent(c: Partial<MuseumContent>) {
+/** The code's own texts, taken before any saved content is laid over them. */
+let own: (MuseumContent & { artisans: Artisan[] }) | undefined
+
+/** `asSaved`: a page a curator opened to see the saved texts shows them unchanged. */
+export function applyContent(saved: Partial<MuseumContent>, asSaved = false) {
+  own ??= { ...bundledContent(), artisans: structuredClone(ARTISANS) }
+  // the tour's own stops are not known here: config/tour.ts lets its old sentences give way
+  const c = asSaved ? saved : { ...giveWay(saved, own), tour: (saved as { tour?: unknown }).tour }
   // content placed on an older plan: keep the bundled objects and tour (GRAND §1.3 #8)
   const stale = Array.isArray(c.objects) && !hasLayoutEpoch(c.objects)
   if (stale) console.warn(`[museum] the server's content predates layout epoch ${LAYOUT_EPOCH}: keeping the bundled objects and tour (re-seed it with scripts/grand-reseed-local.mjs locally)`)
@@ -139,6 +147,7 @@ export function applyContent(c: Partial<MuseumContent>) {
   const extra = c as { exhibitionMeta?: ExhibitionInfo; artisans?: Artisan[]; tour?: TourStop[] }
   if (extra.exhibitionMeta) Object.assign(CURRENT_EXHIBITION, extra.exhibitionMeta)
   replace(ARTISANS, extra.artisans)
+  TOUR_OVERRIDE.asSaved = asSaved
   TOUR_OVERRIDE.stops = !stale && Array.isArray(extra.tour) && extra.tour.length ? extra.tour : null
   const accent = CURRENT_EXHIBITION.theme?.accent
   if (typeof document !== 'undefined' && isHexColor(accent)) document.documentElement.style.setProperty('--accent', accent)
@@ -168,7 +177,7 @@ export async function loadContent(exhibition?: string | number, timeoutMs = 6000
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return contentSource
     const data = (await res.json()) as Partial<MuseumContent>
     if (!Array.isArray(data.artworks)) return contentSource
-    applyContent(data)
+    applyContent(data, !!asked)
     await applyValues((data as { values?: unknown }).values, CURRENT_EXHIBITION.id)
     drafts = (data as { preview?: unknown }).preview
     contentSource = 'server'

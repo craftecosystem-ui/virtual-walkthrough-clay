@@ -27,6 +27,7 @@ import { ARCH, DEG, KEY, MUSEUM, polar } from './museum'
 import { NOTCH_DOOR, PARIKRAMA, RED_ROOM, SAT_WALL, satellite, SATELLITES, serpentineR, SPHERE_WELL, THEATRE, type SatelliteId } from './satellites'
 import { SCENE_OBJECTS } from './objects'
 import { TOUR_OVERRIDE } from '../content/exhibition'
+import { giveWay } from '../content/giveWay'
 import type { CueId } from '../spectacle/cues'
 import type { SelectionKind } from '../state/store'
 import type { ContentI18n, Lang } from '../i18n/core'
@@ -360,7 +361,7 @@ export const TOUR_STOPS: TourStop[] = [
     chapter: 'return',
     place: 'The Haat',
     title: 'The Haat',
-    text: 'Pieces made by potters of these traditions, under clay lanterns, with each maker’s village named once the workshop confirms it.',
+    text: 'Pieces made by potters of these traditions, under clay lanterns.',
     view: polarPose(SAT_WALL.innerFace + 1.5, satellite('shop').fromDeg + 8, 146, 4),
     dwellSec: 11,
   },
@@ -388,7 +389,7 @@ export const TOUR_STOPS: TourStop[] = [
 /** Bundled stops (the admin uses them as the template for a per-exhibition tour override). */
 export const BUNDLED_TOUR_STOPS: readonly TourStop[] = TOUR_STOPS.slice()
 // Per-exhibition tour override from the content API (src/museum/content/exhibition.ts).
-if (TOUR_OVERRIDE.stops?.length) TOUR_STOPS.splice(0, TOUR_STOPS.length, ...TOUR_OVERRIDE.stops)
+if (TOUR_OVERRIDE.stops?.length) TOUR_STOPS.splice(0, TOUR_STOPS.length, ...(TOUR_OVERRIDE.asSaved ? TOUR_OVERRIDE.stops : giveWay({ tour: TOUR_OVERRIDE.stops }, { tour: BUNDLED_TOUR_STOPS }).tour))
 
 /** Waypoints at radius r for each plan angle (deg). */
 const ringOf = (r: number, angles: number[]) => angles.map((a) => polar(r, a))

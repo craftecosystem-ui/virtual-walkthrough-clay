@@ -30,8 +30,8 @@ export const CURRENT_EXHIBITION: ExhibitionInfo = {
   theme: {},
 }
 
-/** Tour-stop override from the server (null = keep the bundled TOUR_STOPS). Read by config/tour.ts. */
-export const TOUR_OVERRIDE: { stops: TourStop[] | null } = { stops: null }
+/** Tour-stop override from the server (null = keep the bundled TOUR_STOPS). Read by config/tour.ts; `asSaved` leaves old sentences in it as they are. */
+export const TOUR_OVERRIDE: { stops: TourStop[] | null; asSaved?: boolean } = { stops: null }
 
 export const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 
