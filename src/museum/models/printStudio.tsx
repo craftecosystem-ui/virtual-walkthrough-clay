@@ -30,6 +30,7 @@ import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { fp, geoKey, num, str, type ModelProps } from './types'
 import { pictured } from '../utils/again'
+import { wallInk } from '../materials/wallInk'
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers                                                      */
@@ -448,7 +449,7 @@ export function VisitorsWall({ config }: ModelProps) {
       <mesh geometry={shotGeo} material={shotMat} receiveShadow />
       <mesh position={[-width / 2 + plaqueW / 2, plaqueY, 0.004]}>
         <planeGeometry args={[plaqueW, plaqueW / 4]} />
-        <meshStandardMaterial map={plaque} transparent roughness={0.9} depthWrite={false} />
+        <meshStandardMaterial {...wallInk} map={plaque} transparent roughness={0.9} depthWrite={false} />
       </mesh>
     </group>
   )
