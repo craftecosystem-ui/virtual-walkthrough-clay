@@ -99,7 +99,7 @@ export const MODEL_SIZES: Record<string, number> = {
   '/models/sourced/ph-horse-head/ph-horse-head.glb': 208736,
   '/models/sourced/ph-horse-head/ph-horse-head.lod1.glb': 69708,
   '/models/sourced/ph-island-tree-02/ph-island-tree-02.glb': 1293652,
-  '/models/sourced/ph-island-tree-02/ph-island-tree-02.lod1.glb': 406980,
+  '/models/sourced/ph-island-tree-02/ph-island-tree-02.lod1b.glb': 410816,
   '/models/sourced/ph-jacaranda-tree/ph-jacaranda-tree.glb': 1970584,
   '/models/sourced/ph-jacaranda-tree/ph-jacaranda-tree.lod1.glb': 878040,
   '/models/sourced/ph-lantern-01/ph-lantern-01.glb': 616148,

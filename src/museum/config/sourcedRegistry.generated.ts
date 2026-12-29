@@ -1531,7 +1531,7 @@ export const SOURCED_REGISTRY: Record<string, SourcedEntry> = {
   },
   "ph-island-tree-02": {
     "url": "/models/sourced/ph-island-tree-02/ph-island-tree-02.glb",
-    "lod1": "/models/sourced/ph-island-tree-02/ph-island-tree-02.lod1.glb",
+    "lod1": "/models/sourced/ph-island-tree-02/ph-island-tree-02.lod1b.glb",
     "bbox": [
       -2.1039,
       0.0058,
