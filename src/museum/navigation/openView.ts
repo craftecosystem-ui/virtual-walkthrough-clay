@@ -16,6 +16,8 @@ export interface Blocker extends Box {
 const TURN = Math.PI * 2
 /** Within a sector, this far from its edges, so that a ray does not graze a corner. */
 const IN = 1e-7
+/** A wall this close to the eye hides nothing (m): the camera's near plane may reach into it, and then one looks through it. */
+const TOUCHING = 0.25
 
 /** A blocker that stands on a convex outline. */
 export function outlined(plan: readonly number[], top: number): Blocker {
@@ -49,6 +51,16 @@ const within = (c: readonly number[], turn: number, x: number, z: number) => {
   for (let i = 0, n = c.length; i < n; i += 2) if (turn * ((c[(i + 2) % n] - c[i]) * (z - c[i + 1]) - (c[(i + 3) % n] - c[i + 1]) * (x - c[i])) < 0) return false
   return true
 }
+/** Whether an outline comes closer to a place than TOUCHING, or holds it. */
+const touches = (c: readonly number[], turn: number, x: number, z: number) => {
+  if (within(c, turn, x, z)) return true
+  for (let i = 0, n = c.length; i < n; i += 2) {
+    const ex = c[(i + 2) % n] - c[i], ez = c[(i + 3) % n] - c[i + 1], px = x - c[i], pz = z - c[i + 1]
+    const t = Math.max(0, Math.min(1, (px * ex + pz * ez) / (ex * ex + ez * ez || 1)))
+    if (Math.hypot(px - ex * t, pz - ez * t) < TOUCHING) return true
+  }
+  return false
+}
 const angle = (dx: number, dz: number) => (Math.atan2(dz, dx) + TURN) % TURN
 
 /** The angles an outline takes up round a place outside it: the first corner's, and how far each of the others lies from it. */
@@ -70,7 +82,7 @@ function spread(c: readonly number[], x: number, z: number) {
 export function viewFrom(walls: readonly Blocker[], x: number, y: number, z: number): (box: Box) => boolean {
   const near = walls.flatMap((w) => {
     const c = corners(w), turn = way(c)
-    return w.top > y && !within(c, turn, x, z) ? [{ c, turn, top: w.top, ...spread(c, x, z) }] : []
+    return w.top > y && !touches(c, turn, x, z) ? [{ c, turn, top: w.top, ...spread(c, x, z) }] : []
   })
   const cuts: number[] = [0, TURN]
   for (const w of near) for (const d of w.marks) cuts.push((w.first + d + TURN) % TURN)

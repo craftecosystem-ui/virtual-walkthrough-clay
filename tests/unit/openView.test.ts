@@ -27,6 +27,15 @@ it('hides a box behind one wall, behind two that meet, and shows it past the end
   assert.equal(viewFrom([box(-2, 2, 2, 2.2, 1.7)], 0, 1.6, 0)({ ...b, top: 1.5 }), false)
   assert.equal(viewFrom([box(-2, 2, 8, 8.2, 4)], 0, 1.6, 0)(b), true)
 })
+it('a wall the eye all but touches hides nothing: the picture is cut open there', () => {
+  const b = box(-0.5, 0.5, 5, 6), wall = [box(-2, 2, 0.2, 0.8, 4)]
+  assert.equal(viewFrom(wall, 0, 1.6, 0)(b), true)
+  assert.equal(viewFrom(wall, 0, 1.6, -0.2)(b), false)
+  // squeezed between the west wall of the annex and the clay before it: the trees outside show through the wall
+  const tree = box(-20, -18, 20, 22, 4)
+  assert.equal(viewFrom(BLOCKERS, -4.53, 1.62, 23.75)(tree), true)
+  assert.equal(viewFrom(BLOCKERS, -4.25, 1.62, 23.75)(tree), false)
+})
 it('answers the same whichever way the eye looks, and whichever way round an outline goes', () => {
   for (let k = 0; k < 24; k++) {
     const a = (k / 24) * Math.PI * 2 + 0.01, c = Math.cos(a), s = Math.sin(a)
