@@ -26,6 +26,7 @@ import { isWebGPU } from '../utils/renderer'
 import { projectionTargets } from '../media/projection/projectionTarget'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { teamModels } from '../models/teamPiece'
+import { holdBack } from './holdBack'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Never wait longer than this for the team's pieces (their preload gives up sooner on its own). */
@@ -196,7 +197,6 @@ async function warmDrawSliced(
  * while its programs compile in parallel (KHR_parallel_shader_compile), the shared light engine patched in first,
  * then let back in.
  */
-const HOLD_LAYER = 31
 const arrivals: THREE.Object3D[] = []
 let watchArrivals = false
 const PATCHED = Symbol.for('museum.lateCompile')
@@ -234,18 +234,20 @@ export function LateCompile() {
     if (!arrivals.length) return
     for (const root of arrivals.splice(0)) {
       if (!inScene(root, scene)) continue
-      const held: [THREE.Object3D, number][] = []
+      const held: THREE.Object3D[] = []
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material
         if (!m) return
         const mats = Array.isArray(m) ? m : [m]
         if (mats.every((x) => !x || (gl.properties.get(x) as { currentProgram?: unknown }).currentProgram !== undefined)) return
-        held.push([o, o.layers.mask])
-        o.layers.set(HOLD_LAYER)
+        held.push(o)
       })
       if (!held.length) continue
+      const back = holdBack(held)
+      // it cast no shadow either while it was held
       const release = () => {
-        for (const [o, mask] of held) if (o.layers.mask === 1 << HOLD_LAYER) o.layers.mask = mask
+        back()
+        requestShadowRefresh()
       }
       try {
         injectAtmosphereTree(root, gl)
