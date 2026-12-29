@@ -23,7 +23,7 @@ import { ZONES, zoneAt, type ZoneId } from '../../config/layout'
 import { KEY, MUSEUM } from '../../config/museum'
 import { SCENE_OBJECTS } from '../../config/objects'
 import type { TimeOfDay } from '../../state/store'
-import { setting } from '../../sutradhar/settings'
+import { setting, settingsTurn } from '../../sutradhar/settings'
 import { debug } from './debug'
 import { ambienceUrl, knownFirst, loadFirst } from './files'
 import { Kit, birdPhrase, burst, hdist, pick, pulse, rand, randInt, safe, tone, type Vec3 } from './synth'
@@ -159,18 +159,21 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
   const near = (lx: number, lz: number, s: { pos: Vec3 }) => hdist(lx, lz, s.pos) < EVENT_RADIUS
 
   // Breeze bed (non-positional; the site bus already carries location/muffling).
-  const wind = setting('sound', 'wind', { hour: tod })
+  const windNow = () => setting('sound', 'wind', { hour: tod })
+  let wind = windNow()
+  let turned = settingsTurn()
+  // the curators' share of it, which another room may change
+  const breeze = k.gain(wind)
+  breeze.connect(out)
   const birdsong = setting('sound', 'birds', { hour: tod })
   const nightlife = setting('sound', 'crickets', { hour: tod })
-  const bed = (made: number, cutoff: number, sway: number) => {
-    const level = made * wind
-    if (level <= 0) return
+  const bed = (level: number, cutoff: number, sway: number) => {
     const src = k.loop(noiseBufs.pink)
     const lp = k.filter('lowpass', cutoff, 0.5)
     k.lfo(rand(0.05, 0.09), cutoff * 0.35, lp.frequency)
     const g = k.gain(level)
     k.lfo(rand(0.06, 0.12), level * sway, g.gain)
-    src.connect(k.filter('highpass', 120, 0.5)).connect(lp).connect(g).connect(out)
+    src.connect(k.filter('highpass', 120, 0.5)).connect(lp).connect(g).connect(breeze)
   }
 
   const parts: Schedule[] = []
@@ -294,7 +297,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
       if (next < now - 1) next = now + rand(1, 5)
       while (next < horizon) {
         const s = pick(canopy)
-        if (near(lx, lz, s)) {
+        if (wind > 0 && near(lx, lz, s)) {
           const d = rand(0.8, 1.8)
           burst(ctx, s.p, Math.max(now, next), { type: 'highpass', f: rand(2000, 2800), q: 0.5, peak: rand(0.008, 0.014) * wind, attack: d * 0.4, decay: d * 0.6 })
           debug.events.leaves++
@@ -314,7 +317,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
     case 'midday':
       bed(0.035, 1100, 0.45)
       birds(canopy, 5, 14, [0, 2], 1, 0.8)
-      if (wind > 0) leaves()
+      leaves()
       break
     case 'golden':
       bed(0.02, 1200, 0.35)
@@ -335,6 +338,12 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
   }
 
   const schedule: Schedule = (now, horizon, lx, lz) => {
+    if (turned !== settingsTurn()) {
+      turned = settingsTurn()
+      const was = wind
+      wind = windNow()
+      if (wind !== was) safe(() => breeze.gain.setTargetAtTime(wind, now, SITE_TC), undefined)
+    }
     for (const p of parts) safe(() => p(now, horizon, lx, lz), undefined)
   }
   return { kit: k, schedule }

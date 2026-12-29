@@ -94,12 +94,13 @@ interface Source {
   reach: number
   /** Optional extra gate (zones, rain…). */
   when?: (f: CraftFrame) => boolean
-  build: (k: Kit, f: CraftFrame, p: PannerNode) => ((f: CraftFrame) => void) | void
+  /** `beside`: a level for what does not go through the panner; it follows the curators' share as the panner does. */
+  build: (k: Kit, f: CraftFrame, p: PannerNode, beside: (made: number) => GainNode) => ((f: CraftFrame) => void) | void
   /** Caption key and the distance within which it is shown. */
   cap?: { key: DictKey | null; within: number; everySec: number }
 }
 
-/** The curators' share of each kind. */
+/** The curators' share of each kind, in the room and at the hour the visitor is in. */
 const SHARE: Record<Source['line'], () => number> = {
   work: () => setting('sound', 'work'),
   water: () => setting('sound', 'water'),
@@ -111,6 +112,10 @@ interface Live {
   kit: Kit
   schedule: ((f: CraftFrame) => void) | null
   out: GainNode
+  /** The levels beside the panner, with what each was made with. */
+  beside: [GainNode, number][]
+  /** The curators' share that is heard now. */
+  share: number
   awaySince: number
   lastCap: number
 }
@@ -157,8 +162,8 @@ function dripSource(): Source | null {
     reach: 16,
     when: (f) => COURT_ZONES.has(f.zone ?? ''),
     cap: { key: CAP.drip, within: 5.5, everySec: 8 },
-    build: (k, f, p) => {
-      p.connect(k.gain(0.5 * SHARE.water())).connect(f.send)
+    build: (_, f, p, beside) => {
+      p.connect(beside(0.5)).connect(f.send)
       let next = 0
       return (fr) => {
         if (next < fr.now - 1) next = fr.now + rand(0.8, 3)
@@ -220,14 +225,14 @@ function rainSource(): Source {
     reach: 40,
     when: () => rainNow() > 0.02,
     cap: { key: CAP.rain, within: 40, everySec: 9 },
-    build: (k, f, p) => {
+    build: (k, f, p, beside) => {
       const n = noise(f.ctx)
       // through the oculus: positional hiss and patter on the water and floor
       const level = k.gain(0)
       k.loop(n.white).connect(k.filter('highpass', 900, 0.5)).connect(k.filter('lowpass', 7000, 0.4)).connect(level).connect(p)
       // outdoors: the same rain all round (not positional)
       const open = k.gain(0)
-      k.loop(n.pink).connect(k.filter('highpass', 500, 0.5)).connect(open).connect(f.out)
+      k.loop(n.pink).connect(k.filter('highpass', 500, 0.5)).connect(open).connect(beside(1)).connect(f.out)
       return (fr) => {
         const r = rainNow()
         const outside = OUTDOOR_ZONES.has(fr.zone ?? '')
@@ -257,9 +262,16 @@ function build(s: Source, f: CraftFrame): Live | null {
     out.connect(f.out)
     const p = k.panner(s.pos, 1.6, 1.3, Math.max(8, s.reach))
     p.connect(out)
-    const schedule = s.build(k, f, p) ?? null
-    out.gain.setTargetAtTime(SHARE[s.line](), f.now, 0.6)
-    return { kit: k, schedule, out, awaySince: -1, lastCap: -1e9 }
+    const share = SHARE[s.line]()
+    const also: Live['beside'] = []
+    const beside = (made: number) => {
+      const g = k.gain(made * share)
+      also.push([g, made])
+      return g
+    }
+    const schedule = s.build(k, f, p, beside) ?? null
+    out.gain.setTargetAtTime(share, f.now, 0.6)
+    return { kit: k, schedule, out, beside: also, share, awaySince: -1, lastCap: -1e9 }
   }, null)
 }
 
@@ -274,17 +286,24 @@ function release(id: string) {
 export function updateCraft(f: CraftFrame): boolean {
   for (const s of allSources()) {
     const d = f.perched ? (s.id === 'oculus-wind' || s.id === 'rain' ? 0 : 1e9) : hdist(f.x, f.z, s.pos)
-    const want = f.active && d < s.reach && SHARE[s.line]() > 0 && (s.when ? s.when(f) : true)
+    const share = SHARE[s.line]()
+    const want = f.active && d < s.reach && share > 0 && (s.when ? s.when(f) : true)
     let l = live.get(s.id)
     if (want && !l) {
       const b = build(s, f)
       if (b) live.set(s.id, (l = b))
     }
     if (!l) continue
+    // another room or hour may have another share: what sounds goes there softly
+    const other = share !== l.share
+    if (other) {
+      l.share = share
+      for (const [g, made] of l.beside) safe(() => g.gain.setTargetAtTime(made * share, f.now, 0.6), undefined)
+    }
     if (want) {
-      if (l.awaySince >= 0) {
+      if (other || l.awaySince >= 0) {
         l.awaySince = -1
-        safe(() => l!.out.gain.setTargetAtTime(SHARE[s.line](), f.now, 0.6), undefined)
+        safe(() => l!.out.gain.setTargetAtTime(share, f.now, 0.6), undefined)
       }
       if (l.schedule) safe(() => l!.schedule!(f), undefined)
       if (s.cap?.key && d < s.cap.within && f.now - l.lastCap > s.cap.everySec) {

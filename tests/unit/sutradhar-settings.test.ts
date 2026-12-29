@@ -204,6 +204,7 @@ it('shows the pages that are read in the languages and words the curators chose,
   const put = (scope: string, key: string, v: unknown) => db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, scope, key, JSON.stringify(v)])
   await put('museum', 'front.hero', 'Come and see'); await put('museum;lang:hi', 'front.hero', 'आइए'); await put('museum', 'words.guide.title', 'To read'); await put(`room:${room}`, 'rooms.name', 'The first room')
   await put('museum', 'home.news', 'Closed on Monday'); await put('museum;lang:ur', 'home.news', 'پیر کو بند'); await put('museum', 'home.access', ['One line']); await put('museum', 'home.sections', ['visit', 'about']); await put('work:files/one.jpg', 'pictures.focus', [0.25, 0.75])
+  await put('museum;lang:hi', 'home.picture', '/a/hindi.jpg'); await put('museum;lang:ur', 'home.film', false)
   process.env.SUTRADHAR_VALUES = '1'
   forget()
   try {
@@ -212,6 +213,7 @@ it('shows the pages that are read in the languages and words the curators chose,
     assert.deepEqual([en.t('guide.title'), ur.t('guide.title'), en.room(room), ur.room(room)], ['To read', made[1], 'The first room', made[2]])
     const [h, u, t] = [await homePage('en'), await homePage('ur'), await homePage('ta')]
     assert.deepEqual([h.news?.text, h.news?.tag, u.news?.text, u.news?.dir, t.news?.text, t.news?.tag], ['Closed on Monday', 'en-IN', 'پیر کو بند', 'rtl', 'Closed on Monday', 'en-IN'])
+    assert.deepEqual([h, u, t, await homePage('hi')].map((x) => x.hero), [{ picture: '', film: true }, { picture: '', film: false }, { picture: '', film: true }, { picture: '/a/hindi.jpg', film: true }])
     assert.deepEqual([h.seen('/a/one.jpg'), h.seen('/a/two.jpg'), h.seen(null)], [{ style: { objectPosition: '25% 75%' } }, {}, {}])
     assert.deepEqual([h.access, u.access, h.sections, h.place('visit')], [['One line'], [], ['visit', 'about'], 1])
     await put('museum', 'languages.list', ['hi', 'ur'])
