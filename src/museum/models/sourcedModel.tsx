@@ -6,7 +6,7 @@
  *   slug    registry key; the model, its size and its credit come from the registry
  *   finish  'asis' keeps the file's own materials; a clay finish (materials/sourcedFinish.ts)
  *           dresses an untextured scan in one of the pavilion's bodies
- *   lod     true: LOD0 near the visitor, LOD1 beyond the tier's radius (Low: LOD1 only)
+ *   lod     true: LOD0 near the visitor, LOD1 beyond the tier's radius (Low: LOD1 only, but for a few works; copiesFile.ts)
  *
  * The object's height (config.height, else the registry's) fits the model; origin at the base
  * centre, front +z as authored.
@@ -25,7 +25,7 @@ import * as THREE from 'three'
 import { ZONE_VISIBILITY, zoneAt, type ZoneId } from '../config/layout'
 import { SCENE_OBJECTS, type SceneObjectConfig } from '../config/objects'
 import { SOURCED_REGISTRY, type SourcedEntry } from '../config/sourcedRegistry.generated'
-import { lod0Radius, type QualityTier } from '../config/quality'
+import type { QualityTier } from '../config/quality'
 import { sourcedFinishMaterial } from '../materials/sourcedFinish'
 import { injectAtmosphereTree } from '../lighting/atmosphere/inject'
 import { clipCopies } from '../navigation/clip'
@@ -36,7 +36,7 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, preloadModel, useMergedModel } from './GLTFModel'
-import { copiesFile } from './copiesFile'
+import { copiesFile, fullWithin } from './copiesFile'
 import { lathe } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
@@ -319,7 +319,7 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   const height = config.height ?? sourcedHeight(entry)
   const lodOn = config.props?.lod !== false
   const streamed = useStreamed(config.zone as ZoneId, inScene)
-  const near = useNear(config.position, inScene && lodOn ? lod0Radius(tier, height) : Infinity)
+  const near = useNear(config.position, inScene && lodOn ? fullWithin(entry, tier, height) : Infinity)
   // in the museum each file waits its turn (the load queue above); the inspection viewer loads at once
   const k1 = `${entry.lod1}|${config.id}`
   const k0 = `${entry.url}|${config.id}`
