@@ -158,6 +158,11 @@ export function clipTo(camera: THREE.Camera, groups: ReadonlyMap<THREE.Object3D,
       c.some.count = keep.length
       c.some.instanceMatrix.needsUpdate = true
       c.some.computeBoundingSphere()
+      // see-through things are drawn from far to near by the middle of what they fill: a lantern's glass keeps the turn it has with all its copies
+      if ([c.all.material].flat().some((m) => m.transparent)) {
+        if (!c.all.boundingSphere) c.all.computeBoundingSphere()
+        c.some.boundingSphere!.copy(c.all.boundingSphere!)
+      }
     }
     c.some.visible = true
     standIns.push(c.some)
