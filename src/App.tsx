@@ -10,6 +10,7 @@ import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
 import { useMuseum } from './museum/state/store'
 import { usePrecompileProgress } from './museum/effects/Precompile'
+import { culling } from './museum/navigation/clip'
 import { teleport, visitor } from './museum/state/visitor'
 import { InspectModal } from './museum/ui/InspectModal'
 import { UIOverlay } from './museum/ui/UIOverlay'
@@ -23,10 +24,10 @@ import { setSpectacleOff } from './museum/spectacle/settings'
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; gl?: THREE.WebGLRenderer }
+    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
   }
 }
-window.__museum = { teleport, visitor, store: useMuseum }
+window.__museum = { teleport, visitor, store: useMuseum, culling }
 
 /**
  * Adaptive quality, for "Auto" only: a level the visitor picked is pinned, whatever the frame rate.

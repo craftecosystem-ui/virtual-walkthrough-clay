@@ -25,6 +25,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ZONES, type ZoneId } from '../config/layout'
 import type { SceneObjectConfig } from '../config/objects'
+import { clipPiece, unclipPiece } from '../navigation/clip'
 import { ZoneGroup } from '../navigation/zoneCulling'
 
 /** Kinds whose meshes never move, show or hide after they are built (no per-frame transform). */
@@ -185,6 +186,7 @@ function build(list: Candidate[], groups: Map<ZoneId, THREE.Group>): Candidate[]
     mesh.receiveShadow = b.receive
     mesh.raycast = () => null // the hidden originals answer raycasts
     group.add(mesh)
+    clipPiece(mesh, b.zone)
     for (const c of b.items) {
       c.mesh.visible = false
       c.mesh.userData[BATCHED] = true
@@ -198,6 +200,7 @@ function clear(groups: Map<ZoneId, THREE.Group>) {
   for (const g of groups.values())
     for (const child of [...g.children]) {
       g.remove(child)
+      unclipPiece(child)
       ;(child as THREE.Mesh).geometry?.dispose()
     }
 }

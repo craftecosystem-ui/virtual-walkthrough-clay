@@ -13,6 +13,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode }
 import * as THREE from 'three'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import { cutOutTwigCards, foliageNormals, foliageShading } from '../materials/foliage'
+import { clipCopies } from '../navigation/clip'
 
 export interface Planting {
   x: number
@@ -101,6 +102,8 @@ function PartInstances({ geo, mat, local, items, castShadow, receiveShadow }: { 
     im.instanceMatrix.needsUpdate = true
     im.computeBoundingSphere()
   }, [items, local])
+  // seen from another room, only the plants in sight are drawn
+  useLayoutEffect(() => (ref.current ? clipCopies(ref.current) : undefined), [geo, mat, items.length, castShadow, receiveShadow])
   return <instancedMesh ref={ref} args={[geo, mat, items.length]} castShadow={castShadow} receiveShadow={receiveShadow} raycast={() => null} frustumCulled />
 }
 

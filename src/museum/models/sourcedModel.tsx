@@ -28,6 +28,7 @@ import { SOURCED_REGISTRY, type SourcedEntry } from '../config/sourcedRegistry.g
 import { lod0Radius, type QualityTier } from '../config/quality'
 import { sourcedFinishMaterial } from '../materials/sourcedFinish'
 import { injectAtmosphereTree } from '../lighting/atmosphere/inject'
+import { clipCopies } from '../navigation/clip'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { perchZone } from '../navigation/perch'
 import { seenFrom } from '../navigation/sight'
@@ -481,6 +482,11 @@ function BatchMesh({ url, batch, material }: { url: string; batch: Batch; materi
       mesh.computeBoundingSphere()
     }
   }, [fits])
+  // seen from another room, only the copies in sight are drawn
+  useLayoutEffect(() => {
+    const offs = meshes.current.flatMap((m) => (m ? [clipCopies(m, fits.map(({ o }) => o.zone))] : []))
+    return () => offs.forEach((off) => off())
+  }, [fits, material])
   return (
     <>
       {model.parts.map((p, i) => (

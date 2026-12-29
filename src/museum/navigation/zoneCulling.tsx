@@ -8,6 +8,7 @@
  * being entered is merged in, and what comes into sight within a metre is there already, so
  * nothing pops. Zones are tested by their real footprint (arc sectors, polygons), and only zones
  * visible from the current one count as "being entered", so a zone behind a wall never leaks in.
+ * Of the rooms so shown, the visitor's own picture draws what the walls leave in sight (clip.ts).
  */
 import { stand } from '../sutradhar/settings'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
@@ -16,6 +17,7 @@ import * as THREE from 'three'
 import { ZONES, ZONE_VISIBILITY, type ZoneId } from '../config/layout'
 import { visitor } from '../state/visitor'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
+import { clipTo, culling, unclip } from './clip'
 import { perchZone } from './perch'
 import { drawnZones, listedZones, zoneOn } from './zoneSets'
 
@@ -33,9 +35,38 @@ export function setCullingOverride(all: boolean) {
   forceAll = all
 }
 
+/** While rooms are shown for an off-screen draw, which wants them whole, also where it looks through the visitor's camera. */
+let borrowed = false
+
 export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
   const last = useRef('')
   const stood = useRef<ZoneId | null>(null)
+  const scene = useThree((s) => s.scene)
+  const get = useThree((s) => s.get)
+  useLayoutEffect(() => {
+    if (!enabled) return
+    const before = scene.onBeforeRender
+    const after = scene.onAfterRender
+    scene.onBeforeRender = (gl, s, camera, ...rest) => {
+      // a mirror is drawn in the middle of the picture, whose own list is made by then: it looks from elsewhere
+      unclip()
+      before.call(scene, gl, s, camera, ...rest)
+      const { shadowMap, xr } = gl as THREE.WebGLRenderer
+      if (culling.mode !== 'clipped' || forceAll || borrowed || !current || perchZone() || camera !== get().camera || xr?.isPresenting) return
+      // the shadows of what is out of sight fall into it
+      if (shadowMap.enabled && (shadowMap.needsUpdate || shadowMap.autoUpdate)) return
+      clipTo(camera, groups, current)
+    }
+    scene.onAfterRender = (...a) => {
+      unclip()
+      after.apply(scene, a)
+    }
+    return () => {
+      unclip()
+      scene.onBeforeRender = before
+      scene.onAfterRender = after
+    }
+  }, [scene, get, enabled])
   useFrame(() => {
     const perched = perchZone()
     const here = perched ?? zoneOn(visitor.x, visitor.z)
@@ -49,7 +80,7 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
       return
     }
     if (here) current = here
-    const set = (perched ? listedZones : drawnZones)(current, visitor.x, visitor.z)
+    const set = (perched || culling.mode === 'lists' ? listedZones : drawnZones)(current, visitor.x, visitor.z)
     const key = [...set].sort().join(',')
     if (key !== last.current) {
       // the shadow maps are drawn anew for what comes, not for what goes: its shadows fall where nobody looks
@@ -89,11 +120,14 @@ export function isZoneVisible(z: ZoneId) {
  */
 export function withZonesVisible<T>(zone: ZoneId | readonly ZoneId[] | null, fn: () => T): T {
   const saved = visible
+  const outer = borrowed
+  borrowed = true
   visible = new Set<ZoneId>(zone === null ? ZONES.map((z) => z.id) : typeof zone === 'string' ? (ZONE_VISIBILITY[zone] ?? [zone]) : zone)
   applyVisibility()
   try {
     return fn()
   } finally {
+    borrowed = outer
     visible = saved
     applyVisibility()
   }

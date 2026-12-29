@@ -5,7 +5,8 @@
  * From each place of a half-metre lattice, at three eye heights, a fan of rays goes out over the plan. Along each ray the
  * walls it crosses take away the slopes they stand in the way of, each with its true curve and height (the arches with
  * their round heads), and so do the ground and the ceilings; what is left at a zone is seen of that zone. Only what is
- * truly solid stops the eye: the pierced screens, the low rims and the clay formations do not. A square metre then takes in
+ * truly solid stops the eye: the pierced screens, the low rims, the clay formations and the walls along the walk with their
+ * window slots do not. A square metre then takes in
  * what is seen from every place within a metre that can be reached from it without a wall between.
  */
 import { spawn } from 'node:child_process'
@@ -29,14 +30,14 @@ const TREES = 16
 /* What stops the eye                                                  */
 /* ------------------------------------------------------------------ */
 
-const SOLID: ReadonlySet<WallKind> = new Set<WallKind>(['drum', 'notch', 'annex', 'lintel', 'description', 'inner-main', 'hallway', 'satellite', 'serpentine', 'red-room'])
+const SOLID: ReadonlySet<WallKind> = new Set<WallKind>(['drum', 'notch', 'annex', 'lintel', 'description', 'inner-main', 'hallway', 'satellite', 'red-room'])
 const OPAQUE = WALLS.filter((w) => SOLID.has(w.kind))
 const ARCHES = { 'arch-e-east': ARCH.eEast, 'arch-e-west': ARCH.eWest, 'arch-d': ARCH.d } as const
 
-/** Where a wall begins above the floor: an arch at its round head (Arches.tsx), any other as its box says. */
+/** Where a wall begins: an arch at its round head (Arches.tsx), any other as its box says, or in the ground, so that nobody looks through under it. */
 function foot(w: WallBox, x: number, z: number): number {
   const arch = ARCHES[w.id as keyof typeof ARCHES]
-  if (!arch) return w.min[1]
+  if (!arch) return w.min[1] < 0.01 ? -Infinity : w.min[1]
   let d = Math.atan2(z, x) - arch.midDeg * DEG
   d = Math.atan2(Math.sin(d), Math.cos(d))
   const half = arch.chord / 2
@@ -97,12 +98,49 @@ export function ceiling(x: number, z: number): number {
   return Infinity
 }
 
+/** Where (x, z) + t (dx, dz), from t = 0 to 1, goes into and out of a straight wall of full thickness, or through the flat ends of a curved one. */
+function through(w: WallBox, x: number, z: number, dx: number, dz: number): number[] {
+  const s = w.shape!
+  if (s.kind === 'arc')
+    return [s.a0, s.a1].flatMap((a) => {
+      const ux = Math.cos(a)
+      const uz = Math.sin(a)
+      const t = ((z - s.cz) * ux - (x - s.cx) * uz) / (dx * uz - dz * ux)
+      const r = (x + t * dx - s.cx) * ux + (z + t * dz - s.cz) * uz
+      return t > 0 && t < 1 && Math.abs(r - s.r) < s.thickness / 2 ? [t] : []
+    })
+  const len = Math.hypot(s.bx - s.ax, s.bz - s.az)
+  const ux = (s.bx - s.ax) / len
+  const uz = (s.bz - s.az) / len
+  let lo = 0
+  let hi = 1
+  for (const [at, go, from, to] of [
+    [(x - s.ax) * ux + (z - s.az) * uz, dx * ux + dz * uz, 0, len],
+    [(z - s.az) * ux - (x - s.ax) * uz, dz * ux - dx * uz, -s.thickness / 2, s.thickness / 2],
+  ]) {
+    if (Math.abs(go) < 1e-12) {
+      if (at < from || at > to) return []
+      continue
+    }
+    const [p, q] = [(from - at) / go, (to - at) / go]
+    lo = Math.max(lo, Math.min(p, q))
+    hi = Math.min(hi, Math.max(p, q))
+  }
+  return lo < hi ? [lo, hi] : []
+}
+
 /** Whether nothing solid stands between two points: no wall, and no roof (a roof and all above it). */
 export function clear(a: readonly number[], b: readonly number[]): boolean {
   const dx = b[0] - a[0]
   const dz = b[2] - a[2]
   let open = true
   for (const w of OPAQUE) {
+    // the rays of the table know a straight wall by its middle line and a curved one by its faces, which leaves the corners
+    // at their ends open: enough for a table that may hold too much. A single line is asked exactly
+    for (const t of through(w, a[0], a[2], dx, dz)) {
+      const y = a[1] + (b[1] - a[1]) * t
+      if (y < top(w) && y > foot(w, a[0] + dx * t, a[2] + dz * t)) return false
+    }
     crossings(w, a[0], a[2], dx, dz, (t) => {
       if (t >= 1) return
       const y = a[1] + (b[1] - a[1]) * t
