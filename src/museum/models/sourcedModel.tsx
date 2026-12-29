@@ -36,6 +36,7 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, preloadModel, useMergedModel } from './GLTFModel'
+import { copiesFile } from './copiesFile'
 import { lathe } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
@@ -440,8 +441,8 @@ function BatchStream({ batch }: { batch: Batch }) {
   const tier = useMuseum((s) => s.tier)
   const material = useMemo(() => sourcedFinishMaterial(batch.finish, tier), [batch.finish, tier])
   if (!anyWanted) return null
-  // batches are scenery (trees, rocks, pots in rows): LOD1 on Low, LOD0 from Medium up
-  const url = tier === 'low' ? batch.entry.lod1 : batch.entry.url
+  // batches are scenery (trees, rocks, pots in rows): LOD1 on Low (where it is whole), LOD0 from Medium up
+  const url = copiesFile(batch.entry, tier)
   return (
     <ErrorBoundary fallback={null}>
       <Suspense fallback={null}>
