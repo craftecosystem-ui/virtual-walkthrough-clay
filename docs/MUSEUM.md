@@ -271,6 +271,17 @@ pieces, islands and furniture live in `config/grandObjects/` and `config/spectac
 
 To show a scan instead, set the object's `model` to a GLB; the procedural `kind` stays as the loading and error
 fallback. Scans from a phone go through the admin's *3D scan import*: see [CONTENT_CAPTURE.md](CONTENT_CAPTURE.md).
+On Low the labelled works nearest to the visitor are shown with their full file, up to 250,000 triangles more than the light files need
+(`src/museum/models/copiesFile.ts`, `nearestWhole`); a work too heavy for what is left is passed over. Ten seconds after one has walked away the
+full file is let go, from the graphics chip and from the page, and read again from the browser's cache on coming back (`sourcedModel.tsx`,
+`letGoOfModel` in `GLTFModel.tsx`). Measured on a Radeon at 1920 x 1080: 0 to 3 ms a frame more in the west passage (once 4.4), the page 240 to
+415 MB larger while walking, no growth from lap to lap, 70 to 100 MB more once the browser has tidied up.
+
+A scan textured in islands too small for the simplifier tears when it is clustered. `node scripts/paint-light-model.mjs <slug> <triangles>` makes its
+light file another way: the skin is closed, the picture's colour goes into the vertices. Used for `hm-medieval-storage-jar` and
+`sf-gupta-relief-fragment`; run it after `optimize-sourced.mjs`, then `model-sizes.mjs`. The tall jar's full file (194,592 triangles) does not fit
+beside its neighbours on Low, so its light file is what one sees there: smoother and a little paler.
+
 Freely licensed models from elsewhere go through `node scripts/optimize-sourced.mjs`, which writes LOD0 and LOD1
 GLBs into `public/models/sourced`, `CREDITS.json` and `config/sourcedRegistry.generated.ts`, and fails above 90 MB
 in all or 4 MB a file (5 MB for trees); `scripts/verify-sourced.mjs` checks the budgets. Each entry of
