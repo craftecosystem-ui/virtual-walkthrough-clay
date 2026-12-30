@@ -17,20 +17,80 @@ env:
   CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
 
 jobs:
-  live:
-    name: the live museum, ${{ matrix.tier }}
-    runs-on: macos-15
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        tier: [low, medium, high]
+  code:
+    name: types, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - run: for line in 70 50 16 0; do echo "=== $line"; node scripts/look/entrance.mjs https://clay-traditions.vercel.app ${{ matrix.tier }} $line out live; done
+      - run: npm run typecheck
+      - if: '!cancelled()'
+        run: npm run lint
+      - if: '!cancelled()'
+        run: npm test
+
+  # this branch, told that the store is where scripts/look/slow.mjs plays it, and main beside it
+  build:
+    name: build ${{ matrix.which }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        which: [before, after, real]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ matrix.which == 'before' && 'main' || github.sha }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - if: matrix.which == 'after'
+        run: echo '{"files":"http://127.0.0.1:3998/clay/assets"}' > assets.json
+      - if: matrix.which == 'real'
+        run: node scripts/deploy/files.mjs build
+      - run: npx next build && rm -rf .next/cache && mkdir site && cp -R .next public next.config.ts package.json site/ && if [ -f assets.json ]; then cp assets.json site/; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'site-${{ matrix.which }}', path: site, include-hidden-files: true, compression-level: 1, retention-days: 3 }
+
+  # high, low: main and this branch by turns on one machine; cut: the real store and a second visit, then a store that fails
+  visit:
+    name: visit ${{ matrix.part }}
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [high, low, cut]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'site-*' }
+      - run: |
+          for w in before after real; do ln -s "$PWD/node_modules" site-$w/node_modules; done
+          (cd site-before && npx next start -p 3198 > ../before.log 2>&1 &); (cd site-after && npx next start -p 3199 > ../after.log 2>&1 &); (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for p in 3197 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+      - run: |
+          bad=0; look() { echo; echo "=== $*"; node scripts/look/entrance.mjs "$@" || bad=1; }
+          if [ "$PART" = cut ]; then
+            VISITS=2 look http://localhost:3197 medium 0 out real
+            for how in refuse hang missing half; do export CDN=$how; look http://localhost:3199 medium 70/16 out after; done
+          else
+            for line in 70 16 50; do look http://localhost:3198 $PART $line out before; look http://localhost:3199 $PART $line/16 out after; done
+            look http://localhost:3198 $PART 0 out again
+            if [ $PART = high ]; then for line in 70 16; do QUERY= look https://clay-traditions.vercel.app high $line out live; done; fi
+          fi
+          exit $bad
+        env:
+          PART: ${{ matrix.part }}
+          QUERY: '&static'
+      - if: always()
+        run: tail -5 before.log after.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: 'live-${{ matrix.tier }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: 'visit-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 14 }

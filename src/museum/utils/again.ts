@@ -2,9 +2,11 @@
  * What three.js' own loaders fetch (models, textures, pictures) is asked for again when it is lost on the way, up to four times in all; they ask
  * only once, and what was lost stayed away until the page was loaded anew. Safari closes a service worker that has lived long, and what it was
  * fetching is lost with it: so from the second question on the address carries `again`, which the worker leaves to the browser (public/sw.js).
+ * The large files are asked for in our own store first (utils/far.ts), and from the site as told here if they do not come from there.
  * Imported once, before everything else of the scene.
  */
-import { FileLoader, ImageLoader } from 'three'
+import { FileLoader, ImageLoader, type LoadingManager } from 'three'
+import { far, type Far } from './far'
 
 const PAUSES = [400, 1200, 3000]
 type Load = (url: string, onLoad?: (data: never) => void, onProgress?: (e: ProgressEvent) => void, onError?: (e: unknown) => void) => unknown
@@ -26,10 +28,10 @@ const cutOff = (d: unknown) => {
   return v.getUint32(0, true) === 0x46546c67 && v.getUint32(8, true) > d.byteLength
 }
 
-export function askAgain(kind: { prototype: object }, pauses: readonly number[] = PAUSES) {
+export function askAgain(kind: { prototype: object }, pauses: readonly number[] = PAUSES, store: Far = far) {
   const loader = kind.prototype as { load: Load }
   const once = loader.load
-  loader.load = function (this: unknown, url, onLoad, onProgress, onError) {
+  loader.load = function (this: { manager?: LoadingManager }, url, onLoad, onProgress, onError) {
     // what is in memory already (blob:, data:) cannot be lost on the way
     if (!/^(\/|https?:)/.test(url)) return once.call(this, url, onLoad, onProgress, onError)
     let k = 0
@@ -39,7 +41,14 @@ export function askAgain(kind: { prototype: object }, pauses: readonly number[] 
       setTimeout(() => ask(past(url, k)), wait)
     }
     const ask = (u: string) => once.call(this, u, (d) => (cutOff(d) ? lost(new Error(`${url} ends too soon`)) : onLoad?.(d)), onProgress, lost)
-    return ask(url)
+    const there = store.of(url)
+    if (!there) return ask(url)
+    // it comes whole and is then handed to the loader out of memory; till then the loaders' count (the loading screen's) must know of it
+    this.manager?.itemStart(there)
+    void store.blob(there, (loaded) => onProgress?.(new ProgressEvent('progress', { loaded }))).then((b) => {
+      const kept = URL.createObjectURL(b), site = () => { URL.revokeObjectURL(kept); ask(url) }
+      once.call(this, kept, (d) => { if (cutOff(d)) return site(); URL.revokeObjectURL(kept); onLoad?.(d) }, undefined, site)
+    }, () => ask(url)).finally(() => this.manager?.itemEnd(there))
   }
 }
 /** The same for what no loader fetches; it comes whole. */

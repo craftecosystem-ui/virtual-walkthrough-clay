@@ -1,4 +1,8 @@
+import fs from 'node:fs'
 import type { NextConfig } from 'next'
+
+/** Where our store has the large files, when the build has found them all there (scripts/deploy/files.mjs): src/museum/utils/far.ts asks there first. */
+const { files = '' } = fs.existsSync('assets.json') ? (JSON.parse(fs.readFileSync('assets.json', 'utf8')) as { files?: string }) : {}
 
 /**
  * Sutradhar, the museums' common office, under /sutradhar of this site when SUTRADHAR_URL names its deployment: https://<host> and
@@ -10,7 +14,7 @@ if (office && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(office)) thro
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // What the pages know of it: that it is there, not where (src/museum/office.ts).
-  ...(office ? { env: { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } } : {}),
+  ...(office || files ? { env: { ...(office ? { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } : {}), ...(files ? { NEXT_PUBLIC_FILES_AT: files } : {}) } } : {}),
   // The floating dev badge overlaps the museum minimap.
   devIndicators: false,
   // three's example modules ship untranspiled ESM.

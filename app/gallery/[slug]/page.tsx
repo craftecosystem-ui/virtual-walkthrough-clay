@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { preconnect } from 'react-dom'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { goneTo } from '../../../src/server/gone'
 import { exhibitionForPage } from '@/server/pages'
@@ -9,6 +10,7 @@ import { linkCard } from '../../linkCard'
 import { MuseumClient } from '../../MuseumClient'
 import { PageLang } from '../../PageLang'
 import '../../../src/museum/ui/standalone.css'
+import { farHost } from '../../../src/museum/utils/far'
 
 /**
  * /gallery/<slug> — the same building with another exhibition's content (multi-exhibition platform).
@@ -59,5 +61,6 @@ export default async function ExhibitionPage({ params, searchParams }: Props) {
       </main>
     )
   }
+  if (farHost) preconnect(farHost, { crossOrigin: 'anonymous' }) // the large files are asked for there
   return <MuseumClient exhibition={ex.slug} />
 }

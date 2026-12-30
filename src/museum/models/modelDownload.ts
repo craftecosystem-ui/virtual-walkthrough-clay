@@ -14,6 +14,7 @@ import { SCENE_OBJECTS } from '../config/objects'
 import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
+import { far } from '../utils/far'
 
 const STALL_MS = 30000
 const HARD_MS = 240000
@@ -84,16 +85,22 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
 
   const fetchOne = async (url: string) => {
     try {
-      const r = await fetch(url)
-      if (!r.ok) throw new Error(`${r.status}`)
-      const reader = r.body?.getReader()
-      let n = 0
-      while (reader) {
-        const { done, value } = await reader.read()
-        if (done) break
-        n += value.byteLength
+      const came = (n: number) => {
         got.set(url, n)
         last = performance.now()
+      }
+      // from our store, where the loaders will ask for it too (utils/again.ts), else from the site
+      const there = far.of(url)
+      let n = there ? await far.read(there, (_, soFar) => came(soFar)).catch(() => 0) : 0
+      if (!n) {
+        const r = await fetch(url)
+        if (!r.ok) throw new Error(`${r.status}`)
+        const reader = r.body?.getReader()
+        while (reader) {
+          const { done, value } = await reader.read()
+          if (done) break
+          came((n += value.byteLength))
+        }
       }
       sizes.set(url, n)
       set({ done: get().done + 1 })
