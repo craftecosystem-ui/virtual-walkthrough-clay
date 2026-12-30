@@ -18,6 +18,7 @@ import { hasWebGL, WebGLUnsupported } from './museum/ui/WebGLUnsupported'
 import { ErrorBoundary } from './museum/utils/ErrorBoundary'
 import { getLang, numberIn, tr, useT } from './museum/i18n'
 import { reportError } from './museum/utils/errorReporter'
+import { levelAfterLoss } from './museum/utils/lostGraphics'
 import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 import { setSpectacleOff } from './museum/spectacle/settings'
 
@@ -115,6 +116,7 @@ function SceneError() {
 
 export default function App() {
   const tier = useMuseum((s) => s.tier)
+  const rebuilt = useMuseum((s) => s.rebuilt)
   const compiled = useMuseum((s) => s.sceneCompiled)
   const entered = useMuseum((s) => s.phase === 'entered')
   // entered before the first view was ready (the entry screen's safety timeout): say what is happening
@@ -129,9 +131,9 @@ export default function App() {
   return (
     <>
       <div className="museum-canvas">
-        <ErrorBoundary key={tier} fallback={<SceneError />}>
+        <ErrorBoundary key={`${tier}${rebuilt ? ' again' : ''}`} fallback={<SceneError />}>
           <Canvas
-            key={tier}
+            key={`${tier}${rebuilt ? ' again' : ''}`}
             frameloop={compiled ? 'always' : 'never'}
             dpr={preset.dpr}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
@@ -148,22 +150,24 @@ export default function App() {
             onCreated={({ gl }) => {
               if (window.__museum) window.__museum.gl = gl
               const canvas = gl.domElement
-              let restored = false
-              canvas.addEventListener('webglcontextrestored', () => {
-                restored = true
-              })
+              let answered = false
+              // The live canvas lost its graphics: a new picture one level lower, or the page that says it cannot be shown
+              const answer = () => {
+                if (answered || !canvas.isConnected) return
+                answered = true
+                const { tier, rebuilt, rebuildAt } = useMuseum.getState()
+                const next = levelAfterLoss(tier, rebuilt)
+                reportError(new Error(next ? `WebGL context lost, picture built anew (${tier} to ${next})` : 'WebGL context lost again'), { kind: 'webgl' })
+                if (next && hasWebGL()) rebuildAt(next)
+                else setLost(true)
+              }
+              canvas.addEventListener('webglcontextrestored', answer)
               canvas.addEventListener('webglcontextlost', (e) => {
                 e.preventDefault()
-                restored = false
                 // R3F disposes (and deliberately loses) the old context whenever the Canvas
-                // remounts — e.g. on a quality change. Only a loss on the LIVE canvas that the
-                // browser doesn't restore within a few seconds is a genuine GPU failure.
-                window.setTimeout(() => {
-                  if (canvas.isConnected && !restored) {
-                    reportError(new Error('WebGL context lost (not restored within 3 s)'), { kind: 'webgl' })
-                    setLost(true)
-                  }
-                }, 3000)
+                // remounts — e.g. on a quality change. Only a loss on the LIVE canvas is a genuine GPU
+                // failure; the browser gets 3 s to give the graphics back.
+                window.setTimeout(answer, 3000)
               })
             }}
           >

@@ -81,6 +81,9 @@ interface MuseumState {
   setPhase: (p: Phase) => void
   setQuality: (q: QualitySetting) => void
   setTier: (t: QualityTier) => void
+  /** The graphics were lost once and the picture was built anew (utils/lostGraphics.ts). */
+  rebuilt: boolean
+  rebuildAt: (t: QualityTier) => void
   toggleSound: () => void
   setMapOpen: (v: boolean) => void
   setHelpOpen: (v: boolean) => void
@@ -178,6 +181,8 @@ export const useMuseum = create<MuseumState>((set) => ({
     set((s) => ({ quality, tier, sceneCompiled: s.tier === tier ? s.sceneCompiled : false }))
   },
   setTier: (tier) => set((s) => ({ tier, sceneCompiled: s.tier === tier ? s.sceneCompiled : false })),
+  rebuilt: false,
+  rebuildAt: (tier) => set({ tier, rebuilt: true, sceneCompiled: false }),
   toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
   setMapOpen: (mapOpen) => set({ mapOpen }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
