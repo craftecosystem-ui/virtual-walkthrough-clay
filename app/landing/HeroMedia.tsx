@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
  * but only on wider screens, with motion allowed and no data-saver. `style`: the place of the still
  * that stays in sight, for the film too, whose first frame it is.
  */
-export function HeroMedia({ poster, video, alt, style }: { poster: string | null; video: string | null; alt: string; style?: CSSProperties }) {
+export function HeroMedia({ poster, video, mp4, alt, style }: { poster: string | null; video: string | null; /** the same film for whoever cannot play the first form */ mp4?: string | null; alt: string; style?: CSSProperties }) {
   const [useVideo, setUseVideo] = useState(false)
   const [playing, setPlaying] = useState(false)
   const ref = useRef<HTMLVideoElement>(null)
@@ -55,6 +55,12 @@ export function HeroMedia({ poster, video, alt, style }: { poster: string | null
     setPlaying(true)
   }
 
+  // Neither form can be played: the still stays.
+  const giveUp = () => {
+    setPlaying(false)
+    setUseVideo(false)
+  }
+
   // Pause while the hero is off screen / the tab is hidden.
   useEffect(() => {
     const el = ref.current
@@ -73,7 +79,6 @@ export function HeroMedia({ poster, video, alt, style }: { poster: string | null
           ref={ref}
           className={`lp-hero__video${playing ? ' is-playing' : ''}`}
           style={style}
-          src={video}
           poster={poster ?? undefined}
           muted
           loop
@@ -84,11 +89,11 @@ export function HeroMedia({ poster, video, alt, style }: { poster: string | null
           tabIndex={-1}
           onPlaying={reveal}
           onWaiting={() => setPlaying(false)}
-          onError={() => {
-            setPlaying(false)
-            setUseVideo(false)
-          }}
-        />
+          onError={giveUp}
+        >
+          <source src={video} type="video/webm" onError={mp4 ? undefined : giveUp} />
+          {mp4 && <source src={mp4} type="video/mp4" onError={giveUp} />}
+        </video>
       )}
     </div>
   )

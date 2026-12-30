@@ -317,7 +317,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
       <main id="main">
         {/* ─────────────────────────────── Hero */}
         <section className="lp-hero" aria-labelledby="lp-title">
-          <HeroMedia {...seen(heroPoster)} poster={heroPoster} video={heroVideo} alt={p('home.hero.alt')} />
+          <HeroMedia {...seen(heroPoster)} poster={heroPoster} video={heroVideo} mp4={heroVideo && img('hero.mp4')} alt={p('home.hero.alt')} />
           <div className="lp-hero__scrim" aria-hidden="true" />
           <div className="lp-hero__inner lp-wrap">
             <div className="lp-hero__text">
