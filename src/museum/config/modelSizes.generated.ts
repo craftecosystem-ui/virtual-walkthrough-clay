@@ -173,7 +173,7 @@ export const MODEL_SIZES: Record<string, number> = {
   '/models/sourced/sf-fitzwilliam-horse-rider/sf-fitzwilliam-horse-rider.glb': 177152,
   '/models/sourced/sf-fitzwilliam-horse-rider/sf-fitzwilliam-horse-rider.lod1.glb': 55316,
   '/models/sourced/sf-gupta-relief-fragment/sf-gupta-relief-fragment.glb': 2970152,
-  '/models/sourced/sf-gupta-relief-fragment/sf-gupta-relief-fragment.lod1.glb': 114056,
+  '/models/sourced/sf-gupta-relief-fragment/sf-gupta-relief-fragment.lod1.glb': 373924,
   '/models/sourced/sf-haniwa-horse/sf-haniwa-horse.glb': 487488,
   '/models/sourced/sf-haniwa-horse/sf-haniwa-horse.lod1.glb': 135524,
   '/models/sourced/sf-longpi-teapot/sf-longpi-teapot.glb': 383952,
