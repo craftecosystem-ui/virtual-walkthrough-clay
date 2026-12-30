@@ -31,6 +31,13 @@ html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url
   direction: ltr;
   text-align: right;
 }
+/* the eye stands at the left, whichever way the field runs, and what is shown runs as what is hidden */
+html[dir='rtl'] .ui-auth__password .ui-field {
+  direction: ltr;
+  text-align: right;
+  padding-left: 48px;
+  padding-right: 13px;
+}
 
 html[dir='rtl'] .ui-hud__title {
   background: radial-gradient(ellipse 120% 100% at 70% 50%, rgba(26, 14, 10, 0.34), rgba(26, 14, 10, 0.12) 62%, rgba(26, 14, 10, 0) 100%);
