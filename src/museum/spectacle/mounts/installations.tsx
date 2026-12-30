@@ -45,7 +45,7 @@ void main() {
   vLocal = position;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vN = normalize(normalMatrix * normal);
-  vV = normalize(-mv.xyz);
+  vV = -mv.xyz;
   gl_Position = projectionMatrix * mv;
 }
 `
@@ -68,7 +68,10 @@ void main() {
   float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
   float along = smoothstep(0.0, 0.18, vLocal.y) * (0.55 + 0.45 * vLocal.y);
   float dust = 0.75 + 0.25 * n2(vec2(atan(vLocal.z, vLocal.x) * 3.0, vLocal.y * 6.0 - uTime * 0.05));
-  float a = uStrength * edge * along * dust;
+  // thin air close to the eye: in winter the low noon sun leans the column down into the entry hall, and
+  // beside it its near side lay over the whole view as a grey-brown veil
+  float near = smoothstep(2.0, 6.0, length(vV));
+  float a = uStrength * edge * along * dust * near;
   gl_FragColor = vec4(uColor * a, 1.0);
 }
 `
