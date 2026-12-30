@@ -13,7 +13,6 @@
 import { useProgress } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
-import { create } from 'zustand'
 import * as THREE from 'three'
 import { withZonesVisible } from '../navigation/zoneCulling'
 import { seenFrom } from '../navigation/sight'
@@ -25,21 +24,12 @@ import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { isWebGPU } from '../utils/renderer'
 import { projectionTargets } from '../media/projection/projectionTarget'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
-import { teamModels } from '../models/teamPiece'
+import { usePrecompileProgress } from './precompileProgress'
 import { holdBack } from './holdBack'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-/** Never wait longer than this for the team's pieces (their preload gives up sooner on its own). */
-const TEAM_WAIT_MAX_MS = 250000
 /** Between the background warm-up's slices: frames keep drawing in between. */
 const BACKGROUND_PAUSE_MS = 200
-
-/**
- * The first view's preparation, for the loading bar and the note shown if the visitor enters before it ends:
- * the drawables first-drawn of those it needs, and whether this is the visit's first preparation (a tier
- * change prepares again: "Applying graphics settings").
- */
-export const usePrecompileProgress = create<{ done: number; total: number; first: boolean }>(() => ({ done: 0, total: 0, first: true }))
 
 /** What is shown for a compile or a warm-up draw: a zone's list, the given zones, or every zone (null). */
 type View = ZoneId | readonly ZoneId[] | null
@@ -275,16 +265,16 @@ export function Precompile() {
     let cancelled = false
     const start = performance.now()
     ;(async () => {
-      // Wait for loaders (artwork images, models) to go idle, max 20 s — and for the workshop team's pieces
-      // (models/teamPiece.tsx: loaded and on the GPU, or given up on), so their programs compile here too.
-      for (;;) {
+      // Wait for the first room's loaders (artwork images, models) to go idle, max 20 s.
+      // Idle for four looks on end: a file that asks for the next one leaves a gap between the two.
+      for (let idle = 0; ; ) {
         if (cancelled) return
-        const p = useProgress.getState()
         const elapsed = performance.now() - start
-        const team = teamModels()
-        if (((!p.active && elapsed > 900) || elapsed > 20000) && (team.settled || elapsed > TEAM_WAIT_MAX_MS)) break
+        idle = useProgress.getState().active ? 0 : idle + 1
+        if ((idle > 3 && elapsed > 900) || elapsed > 20000) break
         await sleep(150)
       }
+      usePrecompileProgress.setState({ roomHere: true })
       await sleep(300) // let Suspense commits and canvas typography settle
       // Every lit material mounted now joins the shared light engine before it compiles (SPECTACLE §3);
       // later ones are caught by the hook installed below.

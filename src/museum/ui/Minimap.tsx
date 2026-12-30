@@ -6,6 +6,8 @@ import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { FLOOR_PLAN } from '../config/plan'
 import { MUSEUM } from '../config/museum'
+import { bringFirst, roomHere } from '../models/modelDownload'
+import { teamHere } from '../models/teamPiece'
 import { IconMap, IconMinus } from './icons'
 import { RoomName, useRoomNames } from './RoomName'
 import { K, PLAN_OBJECTS } from './planRooms'
@@ -19,7 +21,9 @@ import { setting } from '../sutradhar/settings'
 /* ------------------------------------------------------------------ */
 
 const FADE_MS = 450
-type FadeListener = (on: boolean) => void
+/** The veil is lifted after so long whatever is missing: a line that has failed does not keep anybody in the dark. */
+const VEIL_MAX_MS = 25000
+type FadeListener = (on: boolean | 'waiting') => void
 const fadeListeners = new Set<FadeListener>()
 let travelling = false
 
@@ -37,23 +41,38 @@ export function travel(move: () => void) {
     try {
       move()
     } finally {
-      window.setTimeout(() => {
+      // what stands there may still be on its way in the first moments of a visit: the veil stays until it is here
+      bringFirst(visitor.x, visitor.z)
+      const began = performance.now()
+      const lift = () => {
+        const waited = performance.now() - began
+        if (waited < VEIL_MAX_MS && !(roomHere(visitor.x, visitor.z) && teamHere(visitor.x, visitor.z))) {
+          if (waited > 700) fadeListeners.forEach((l) => l('waiting'))
+          window.setTimeout(lift, 120)
+          return
+        }
         fadeListeners.forEach((l) => l(false))
         travelling = false
-      }, 120)
+      }
+      window.setTimeout(lift, 120)
     }
   }, FADE_MS)
 }
 
 export function TravelFade() {
-  const [on, setOn] = useState(false)
+  const [on, setOn] = useState<boolean | 'waiting'>(false)
+  const t = useT()
   useEffect(() => {
     fadeListeners.add(setOn)
     return () => {
       fadeListeners.delete(setOn)
     }
   }, [])
-  return <div className={`ui-fade${on ? ' is-on' : ''}`} aria-hidden="true" />
+  return (
+    <div className={`ui-fade${on ? ' is-on' : ''}`} aria-hidden={on !== 'waiting'} role="status">
+      {on === 'waiting' && <p className="ui-fade__wait">{t('entry.phaseTextiles')}</p>}
+    </div>
+  )
 }
 
 /* ------------------------------------------------------------------ */

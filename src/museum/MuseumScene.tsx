@@ -86,7 +86,7 @@ export function MuseumScene() {
       <ClosedRooms />
       <Lighting />
       <Architecture />
-      {/* the workshop team's GLBs, in full, before Enter (before the scene objects, so the loads carry byte progress) */}
+      {/* every model downloaded ahead, and the workshop team's GLBs put on the graphics card */}
       <TeamModelPreload />
       <Suspense fallback={null}>
         <Content />

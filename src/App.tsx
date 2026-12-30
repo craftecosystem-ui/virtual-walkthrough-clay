@@ -9,7 +9,7 @@ import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
 import { useMuseum } from './museum/state/store'
-import { usePrecompileProgress } from './museum/effects/Precompile'
+import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
 import { teleport, visitor } from './museum/state/visitor'
 import { InspectModal } from './museum/ui/InspectModal'
@@ -149,6 +149,8 @@ export default function App() {
             camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
             onCreated={({ gl }) => {
               if (window.__museum) window.__museum.gl = gl
+              // asking the driver whether each program is sound makes the page wait for it: the tests do that, not the visit
+              gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
               const canvas = gl.domElement
               let answered = false
               // The live canvas lost its graphics: a new picture one level lower, or the page that says it cannot be shown

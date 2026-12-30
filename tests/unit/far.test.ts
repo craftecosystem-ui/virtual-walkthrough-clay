@@ -82,7 +82,7 @@ test('in Safari the browser keeps the large files itself, and other addresses ar
 
 test('the list is that of the files in public (else: node scripts/deploy/files.mjs list)', () => {
   assert.equal(fs.readFileSync('src/museum/config/farFiles.generated.ts', 'utf8').replaceAll('\r', ''), listed(read()))
-  for (const f of modelFiles('medium', { x: 0, z: 0 })) assert.ok(FAR_FILES[f], f)
+  for (const f of modelFiles('medium', { x: 0, z: 0 })) assert.ok(FAR_FILES[f.url], f.url)
 })
 test('the script can only add, and only in the pavilion’s own folder', () => {
   const to = 's3://b/clay/assets/', ok = ['--no-overwrite']

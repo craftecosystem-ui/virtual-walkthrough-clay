@@ -10,7 +10,10 @@ import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
 import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
-import { modelFiles } from '../../src/museum/models/modelDownload'
+import { doorWait, modelFiles } from '../../src/museum/models/modelDownload'
+import { TEAM_MODEL_DIR } from '../../src/museum/config/objects'
+import { seenFrom } from '../../src/museum/navigation/sight'
+import { soonest } from '../../src/museum/navigation/soonest'
 import { COLLIDERS, pointDistance } from '../../src/museum/navigation/collision'
 import { ripple, RING, RIPPLE_S } from '../../src/museum/navigation/goalMark'
 import { findWay } from '../../src/museum/navigation/way'
@@ -98,17 +101,38 @@ describe('the picture and its models', () => {
 
   it('knows the size of every model file (scripts/model-sizes.mjs)', () => {
     const dir = path.join(import.meta.dirname, '../../public')
-    for (const f of modelFiles('medium', start)) assert.ok(MODEL_SIZES[f], f)
+    for (const f of modelFiles('medium', start)) assert.ok(MODEL_SIZES[f.url], f.url)
     for (const [f, n] of Object.entries(MODEL_SIZES)) assert.equal(fs.statSync(path.join(dir, f)).size, n, f)
   })
 
-  it('downloads every scan ahead, nearest first, and none on Low', () => {
-    assert.deepEqual(modelFiles('low', start), [])
-    const files = modelFiles('medium', start)
-    assert.equal(new Set(files).size, files.length)
-    let bytes = 0
-    for (const f of files) bytes += fs.statSync(path.join(import.meta.dirname, '../../public', f)).size
-    // with the workshop's own pieces (55 MB) this must stay a wait one can ask of a visitor: under 150 MB in all
-    assert.ok(bytes < 95e6, `${bytes}`)
+  it('downloads every model ahead, what is seen first at the head, and on Low the workshop pieces alone', () => {
+    const files = modelFiles('medium', start), low = modelFiles('low', start)
+    assert.equal(low.length, 16)
+    assert.ok(low.every((f) => f.url.startsWith(TEAM_MODEL_DIR)))
+    assert.equal(new Set(files.map((f) => f.url)).size, files.length)
+    for (let i = 1; i < files.length; i++) assert.ok(files[i].due >= files[i - 1].due)
+    assert.ok(files.reduce((n, f) => n + f.size, 0) < 150e6)
+    // the door is held for little on a quick line: what can be seen in the first seconds
+    assert.ok(files.filter((f) => f.due < 5).reduce((n, f) => n + f.size, 0) < 12e6)
+  })
+
+  it('nobody is quicker at a room than it is reckoned, along any way through the museum', () => {
+    const seen = soonest(start)
+    assert.equal(seen('entrance-court'), 0)
+    // to every spot of the floor in a straight line, at the briskest pace
+    for (let x = -30; x <= 30; x += 1.3)
+      for (let z = -30; z <= 63; z += 1.3) {
+        const s = Math.hypot(x - start.x, z - start.z) / MUSEUM.visitor.briskSpeed
+        for (const q of seenFrom(x, z)) assert.ok(seen(q) <= s + 1e-6, `${q} from ${x}, ${z}`)
+      }
+  })
+
+  it('the door waits just as long as the slowest file needs', () => {
+    assert.equal(doorWait([], 1e6), 0)
+    // 1 MB at once, 20 MB for 12 s from now
+    const left = [{ bytes: 1e6, due: 0 }, { bytes: 20e6, due: 12 }]
+    assert.equal(doorWait(left, 1e6), 9)
+    assert.equal(doorWait(left, 7e6), 1 / 7)
+    assert.ok(doorWait([{ bytes: 0, due: 0 }, { bytes: 20e6, due: 12 }], 2e6) <= 0)
   })
 })

@@ -1,94 +1,139 @@
 /**
- * The rest of the museum's models, downloaded while the loading screen is up: every scan the scene names, both levels
- * of detail (the workshop team's own pieces are counted by models/teamPiece.tsx, which also decodes them). Only the
- * bytes are fetched here, into the browser's cache (public/sw.js and the /models cache headers): the pieces still
- * decode and compile nearest first as the visit goes on (models/sourcedModel.tsx), now without waiting for the network,
- * so nothing arrives late because the line is slow.
+ * The museum's models, downloaded from the moment the loading screen is up: the workshop team's own pieces and every scan
+ * the scene names, both levels of detail. Only the bytes are fetched here, into the browser's cache (public/sw.js and the
+ * cache headers): the pieces are decoded and compiled as the visit goes on (models/teamPiece.tsx, models/sourcedModel.tsx),
+ * without waiting for the network.
  *
- * Not on the Low level, and not when the visitor's browser asks to save data: there, files come room by room as before.
+ * What can be seen first comes first, and the door does not wait for the rest: it opens as soon as every file still to come
+ * will be here before anybody who goes in at once, at the briskest pace, could see into its room (navigation/soonest.ts). On a
+ * quick line that is after the forecourt's own few files, on a slow one later. Whoever does not walk but is taken to a
+ * room (the map, a link, the tour) waits behind the veil until it is here (`roomHere`, ui/Minimap.tsx `travel`).
+ *
+ * On the Low level, and when the visitor's browser asks to save data, only the team's pieces: the scans come room by room.
  * The door is never held by a failure: a failed file is passed over, a stall (STALL_MS without a byte) or a very slow
  * line (HARD_MS) opens it, and so does the visitor (`skipDownloads`). What is left goes on downloading behind the visit.
  */
 import { create } from 'zustand'
-import { SCENE_OBJECTS } from '../config/objects'
+import { zoneAt, type ZoneId } from '../config/layout'
+import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
+import { seenFrom } from '../navigation/sight'
+import { soonest } from '../navigation/soonest'
 import { far } from '../utils/far'
 
 const STALL_MS = 30000
 const HARD_MS = 240000
 /** Files at once: enough to fill a line, few enough that the first room's own files are not starved. */
 const AT_ONCE = 6
+/** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
+const AHEAD = 1.5
+const AHEAD_TEAM = 4
+/** The line is trusted for so much of what it has brought so far, once it has brought this many bytes. */
+const TRUST = 0.8
+const PROOF = 1.5e6
 
 export interface DownloadState {
   total: number
   done: number
   failed: number
   bytes: number
-  /** 0 until every file's size is known. */
-  bytesTotal: number
-  /** Nothing more to wait for: all here, given up on, or skipped. */
+  /** How far it is to the door, 0 to 1; never goes back. */
+  share: number
+  /** The door need not wait: all is here or will be in time, or it was given up on, or skipped. */
   settled: boolean
 }
 
-export const useModelDownload = create<DownloadState>(() => ({ total: 0, done: 0, failed: 0, bytes: 0, bytesTotal: 0, settled: false }))
+export const useModelDownload = create<DownloadState>(() => ({ total: 0, done: 0, failed: 0, bytes: 0, share: 0, settled: false }))
 
-/** The files to fetch for a level, those nearest to where the visit starts first. */
-export function modelFiles(tier: QualityTier, start: { x: number; z: number }, objects = SCENE_OBJECTS): string[] {
-  if (tier === 'low') return []
-  const far = new Map<string, number>()
-  const add = (url: string | undefined, d: number) => {
-    if (url) far.set(url, Math.min(d, far.get(url) ?? Infinity))
-  }
+export interface ModelFile {
+  url: string
+  /** Bytes. */
+  size: number
+  zones: Set<ZoneId>
+  /** Seconds after the door opens by which it must be here; 0: before. */
+  due: number
+}
+
+/** The files to fetch for a level, in the order in which they can be seen from where the visit starts. */
+export function modelFiles(tier: QualityTier, start: { x: number; z: number }, objects = SCENE_OBJECTS): ModelFile[] {
+  const seen = soonest(start), files = new Map<string, ModelFile & { d: number }>()
   for (const o of objects) {
-    const d = Math.hypot(o.position[0] - start.x, o.position[2] - start.z)
-    const e = o.kind === 'sourced-model' && typeof o.props?.slug === 'string' ? SOURCED_REGISTRY[o.props.slug] : undefined
-    if (!e) continue
-    add(e.lod1, d)
-    add(e.url, d)
+    const team = !!o.model?.startsWith(TEAM_MODEL_DIR)
+    const e = tier !== 'low' && o.kind === 'sourced-model' && typeof o.props?.slug === 'string' ? SOURCED_REGISTRY[o.props.slug] : undefined
+    const zone = o.zone as ZoneId, d = Math.hypot(o.position[0] - start.x, o.position[2] - start.z), due = Math.max(0, seen(zone) - (team ? AHEAD_TEAM : AHEAD))
+    for (const url of team ? [o.model!] : e ? [e.lod1, e.url] : []) {
+      if (!url) continue
+      const f = files.get(url)
+      if (!f) files.set(url, { url, size: MODEL_SIZES[url] ?? 1e6, zones: new Set([zone]), due, d })
+      else {
+        f.zones.add(zone)
+        f.due = Math.min(f.due, due)
+        f.d = Math.min(f.d, d)
+      }
+    }
   }
-  return [...far].sort((a, b) => a[1] - b[1]).map(([url]) => url)
+  return [...files.values()].sort((a, b) => a.due - b.due || a.d - b.d).map(({ url, size, zones, due }) => ({ url, size, zones, due }))
+}
+
+/** Seconds until the door may open: from then on every file, coming in this order at `rate` bytes a second, is here when it is due. */
+export function doorWait(left: readonly { bytes: number; due: number }[], rate: number): number {
+  let sum = 0, wait = 0
+  for (const f of left) {
+    sum += f.bytes
+    wait = Math.max(wait, sum / rate - f.due)
+  }
+  return wait
 }
 
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
 
 let begun = false
+let files: ModelFile[] = []
+let queue: ModelFile[] = []
+/** Every file that is here, or was given up on. */
+const here = new Set<string>()
+
+/** Whether a file's bytes are here (or it failed: whoever wants it asks for it then). */
+export const isHere = (url: string) => here.has(url)
+const seenAt = (x: number, z: number) => {
+  const zones = new Set<ZoneId>(seenFrom(x, z)), own = zoneAt(x, z)?.id
+  if (own) zones.add(own)
+  return (f: ModelFile) => [...f.zones].some((q) => zones.has(q))
+}
+/** Whether all that is downloaded ahead for what is seen from a place is here. */
+export function roomHere(x: number, z: number): boolean {
+  const wanted = seenAt(x, z)
+  return files.every((f) => here.has(f.url) || !wanted(f))
+}
+/** What is seen from a place is fetched next: somebody is being taken there. */
+export function bringFirst(x: number, z: number) {
+  const wanted = seenAt(x, z)
+  queue = [...queue.filter(wanted), ...queue.filter((f) => !wanted(f))]
+}
 
 /** Starts once; later calls (a change of level, a remount) do nothing. */
 export function startModelDownload(tier: QualityTier, start: { x: number; z: number }) {
   if (begun) return
-  const files = savesData() ? [] : modelFiles(tier, start)
-  if (!files.length) return useModelDownload.setState({ settled: true })
+  files = modelFiles(savesData() ? 'low' : tier, start)
+  if (!files.length) return useModelDownload.setState({ settled: true, share: 1 })
   begun = true
   const set = useModelDownload.setState
   const get = useModelDownload.getState
   set({ total: files.length, settled: false })
 
   let last = performance.now()
-  const sizes = new Map(files.flatMap((f) => (MODEL_SIZES[f] ? [[f, MODEL_SIZES[f]] as const] : [])))
+  let first = 0
   const got = new Map<string, number>()
-  const count = () => {
-    let bytes = 0
-    for (const n of got.values()) bytes += n
-    let bytesTotal = 0
-    for (const f of files) {
-      const n = sizes.get(f)
-      if (!n) {
-        bytesTotal = 0
-        break
-      }
-      bytesTotal += n
-    }
-    set({ bytes, bytesTotal })
-  }
 
-  const fetchOne = async (url: string) => {
+  const fetchOne = async ({ url }: ModelFile) => {
+    const came = (n: number) => {
+      got.set(url, n)
+      last = performance.now()
+      first ||= last
+    }
     try {
-      const came = (n: number) => {
-        got.set(url, n)
-        last = performance.now()
-      }
       // from our store, where the loaders will ask for it too (utils/again.ts), else from the site
       const there = far.of(url)
       let n = there ? await far.read(there, (_, soFar) => came(soFar)).catch(() => 0) : 0
@@ -102,32 +147,39 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
           came((n += value.byteLength))
         }
       }
-      sizes.set(url, n)
+      here.add(url)
       set({ done: get().done + 1 })
     } catch (e) {
       console.warn(`[museum] a model could not be downloaded ahead: ${url}`, e)
-      // passed over: it neither holds the door nor counts in the sum
-      sizes.set(url, got.get(url) ?? 1)
+      // passed over: it does not hold the door
+      here.add(url)
       set({ failed: get().failed + 1 })
     }
-    if (get().done + get().failed >= files.length) set({ settled: true })
   }
-  const queue = [...files]
+  queue = [...files]
   const lane = async () => {
-    for (let u = queue.shift(); u; u = queue.shift()) await fetchOne(u)
+    for (let f = queue.shift(); f; f = queue.shift()) await fetchOne(f)
   }
   for (let i = 0; i < AT_ONCE; i++) void lane()
-  count()
 
   const began = performance.now()
   let tick = began
   const id = setInterval(() => {
-    count()
     const now = performance.now()
     // a late tick means the page was busy, not that the line stalled
     if (now - tick > 1000) last += now - tick
     tick = now
-    if (!get().settled && (now - last > STALL_MS || now - began > HARD_MS)) set({ settled: true })
-    if (get().done + get().failed >= files.length) clearInterval(id)
+    let bytes = 0
+    for (const n of got.values()) bytes += n
+    const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: Math.max(0, f.size - (got.get(f.url) ?? 0)), due: f.due }))
+    const rate = first && now > first ? (TRUST * bytes) / ((now - first) / 1000) : 0
+    const wait = !left.length ? 0 : bytes < PROOF ? Infinity : doorWait(left, rate)
+    const s = (now - began) / 1000
+    set({
+      bytes,
+      share: Math.max(get().share, s / (s + wait)),
+      settled: get().settled || wait <= 0 || now - last > STALL_MS || now - began > HARD_MS,
+    })
+    if (!left.length) clearInterval(id)
   }, 250)
 }

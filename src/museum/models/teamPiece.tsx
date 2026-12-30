@@ -5,12 +5,11 @@
  *   TeamPiece         the 'team-piece' kind: a soft clay silhouette of the piece's size, seen only while
  *                     its GLB loads or if it fails
  *   PlaqueStand       the low slotted brass base a flat piece stands upright in (`props.stand: 'slot'`)
- *   TeamModelPreload  loads every team GLB the content names — geometry and all textures — with byte
- *                     progress, uploads the textures to the GPU (renderer.initTexture) and then settles;
- *                     the entry screen (ui/EntryScreen.tsx) and the shader warm-up (effects/Precompile.tsx)
- *                     wait for that, so no piece of the workshop's ever pops in after Enter. A failed file
- *                     is logged and its piece keeps its silhouette; a stalled download (no progress for
- *                     STALL_MS) or a very slow one (HARD_MS) stops holding the door, never blocking entry
+ *   TeamModelPreload  downloads every team GLB the content names, geometry and all textures, and uploads the textures to
+ *                     the GPU (renderer.initTexture); only then does the piece take its silhouette's place. The door
+ *                     opens when all of it will be done before anybody can walk to where a piece is seen
+ *                     (modelDownload.ts), so none pops in before a visitor's eyes. A failed file is logged and its
+ *                     piece keeps its silhouette
  *
  * GPU memory: a 4096² texture is ~85 MB on the GPU with its mipmaps; the sixteen pieces carry four of those,
  * about 608 MB of textures in all. On the Low tier (phones) each decoded image is resized to the tier's texture
@@ -18,22 +17,25 @@
  * as shipped, and every other tier uploads them untouched.
  */
 import { useLoader, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib'
-import { MODEL_SIZES } from '../config/modelSizes.generated'
+import { create } from 'zustand'
+import { zoneAt } from '../config/layout'
 import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { visitor } from '../state/visitor'
 import { forgetMerged } from './GLTFModel'
-import { startModelDownload } from './modelDownload'
+import { usePrecompileProgress } from '../effects/precompileProgress'
+import { seenFrom } from '../navigation/sight'
+import { isHere, modelFiles, roomHere, startModelDownload, useModelDownload } from './modelDownload'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { fp, geoKey, type ModelProps } from './types'
 
-/** Is `url` one of the workshop team's GLBs? (They are preloaded, so they never wait for zone streaming.) */
+/** Is `url` one of the workshop team's GLBs? (They are downloaded ahead and shown once on the graphics card, whatever zone streams.) */
 export const isTeamModel = (url: string | undefined): url is string => !!url && url.startsWith(TEAM_MODEL_DIR)
 
 /* ------------------------------------------------------------------ */
@@ -82,12 +84,6 @@ export function PlaqueStand({ config }: ModelProps) {
 /* Preloading                                                          */
 /* ------------------------------------------------------------------ */
 
-/** No byte or file has arrived for this long: stop holding the entry for the rest. */
-const STALL_MS = 30000
-/** However it is going, the entry waits no longer than this for the team's pieces. */
-const HARD_MS = 240000
-/** The stall clock's tick. */
-const TICK_MS = 500
 /** The Low tier uploads the team's textures at most at its texture size (px, long edge). */
 export const lowTierMax = () => withDevOverrides(QUALITY_PRESETS.low).textureSize
 
@@ -98,125 +94,30 @@ export interface TeamModelsState {
   done: number
   /** Failed to load (their pieces keep the silhouette). */
   failed: number
-  /** Bytes received / expected (0 until every file's size is known, from its download or a range request). */
-  bytes: number
-  bytesTotal: number
-  /** Everything is done or failed, or the wait was given up (stall / hard limit): the entry may open. */
-  settled: boolean
 }
 
-let state: TeamModelsState = { total: 0, done: 0, failed: 0, bytes: 0, bytesTotal: 0, settled: false }
-let begun = false
-const listeners = new Set<() => void>()
-const progress = new Map<string, { loaded: number; total: number }>()
-/** Each file's size: from the built list, else from a one-byte range request (a compressed download reports no length of its own). */
-const expected = new Map<string, number>()
-const finished = new Set<string>()
-let lastActivity = 0
-
-function set(next: Partial<TeamModelsState>) {
-  state = { ...state, ...next }
-  listeners.forEach((l) => l())
+/** The pieces that are on the graphics card, or were given up on: only then does one take the place of its silhouette. */
+const useReady = create<{ urls: ReadonlyMap<string, boolean> }>(() => ({ urls: new Map() }))
+export const useTeamReady = (url: string | undefined) => useReady((s) => !!url && s.urls.has(url))
+const teamModels = (): TeamModelsState => {
+  const ok = [...useReady.getState().urls.values()]
+  return { total: teamUrls().length, done: ok.filter(Boolean).length, failed: ok.filter((v) => !v).length }
 }
-const subscribe = (l: () => void) => {
-  listeners.add(l)
-  return () => {
-    listeners.delete(l)
-  }
-}
-
-/** The preload's state now (for loops outside React: the entry screen's check, Precompile's wait). */
-export const teamModels = () => state
 // automation handle (like window.__museum): screenshot scripts wait on it
-if (typeof window !== 'undefined') (window as unknown as { __teamModels?: () => TeamModelsState }).__teamModels = teamModels
-/** …and as a hook. */
-export const useTeamModels = () => useSyncExternalStore(subscribe, teamModels, teamModels)
-
-/** The visitor would rather go in now: the door is not held any longer, the pieces appear as they arrive. */
-export const skipTeamWait = () => set({ settled: true })
+if (typeof window !== 'undefined') Object.assign(window, { __teamModels: teamModels, __allHere: (x: number, z: number) => roomHere(x, z) && teamHere(x, z) })
 
 function teamUrls(): string[] {
   return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel))]
 }
 
-function begin(urls: string[]) {
-  if (begun) return
-  begun = true
-  lastActivity = performance.now()
-  set({ total: urls.length, settled: urls.length === 0 })
-  if (!urls.length) return
-  // sizes for the progress bar: a gzip / br download streams without a length, so ask for one byte of each
-  // file (a range response is never compressed) and read the size from Content-Range; best effort
-  for (const u of urls) if (MODEL_SIZES[u]) expected.set(u, MODEL_SIZES[u])
-  recount()
-  for (const u of urls.filter((u) => !expected.has(u)))
-    // no-store: past the HTTP cache, which would hold this behind the file's own download (and answer 200)
-    void fetch(u, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' })
-      .then((r) => {
-        const range = /\/(\d+)\s*$/.exec(r.headers.get('content-range') ?? '')
-        // a server that ignores the range answers 200: its length counts only if the body is not compressed
-        const n = range ? Number(range[1]) : r.status === 200 && !r.headers.get('content-encoding') ? Number(r.headers.get('content-length')) : 0
-        if (r.ok && n > 0) expected.set(u, n)
-        void r.body?.cancel()
-        recount()
-      })
-      .catch(() => {})
-  const start = performance.now()
-  let lastTick = start
-  let busy = 0
-  const id = window.setInterval(() => {
-    if (state.settled) return window.clearInterval(id)
-    const now = performance.now()
-    // a late tick means the page itself was busy (building the scene, decoding), not that the network stalled:
-    // progress events could not be delivered meanwhile, so that time counts neither as a stall nor as waiting
-    const gap = now - lastTick
-    lastTick = now
-    if (gap > TICK_MS * 4) {
-      lastActivity += gap - TICK_MS
-      busy += gap - TICK_MS
-    }
-    if (now - lastActivity > STALL_MS || now - start - busy > HARD_MS) {
-      const waiting = urls.filter((u) => !finished.has(u))
-      console.warn(`[museum] the workshop's pieces: stopped waiting for ${waiting.length} model(s) after ${((now - start) / 1000).toFixed(0)} s; they appear when they arrive:`, waiting)
-      set({ settled: true })
-      window.clearInterval(id)
-    }
-  }, TICK_MS)
+/** Whether every piece seen from a place stands there whole. */
+export function teamHere(x: number, z: number): boolean {
+  const zones = new Set<string>(seenFrom(x, z)), own = zoneAt(x, z)?.id, { urls } = useReady.getState()
+  if (own) zones.add(own)
+  return SCENE_OBJECTS.every((o) => !isTeamModel(o.model) || !zones.has(o.zone) || urls.has(o.model))
 }
 
-function onProgress(url: string, e: ProgressEvent) {
-  lastActivity = performance.now()
-  progress.set(url, { loaded: e.loaded, total: e.lengthComputable ? e.total : 0 })
-  recount()
-}
-
-function recount() {
-  let bytes = 0
-  for (const p of progress.values()) bytes += p.loaded
-  // the total is known once every file's size is: from its range request (a compressed download's own length
-  // is its compressed size, while the bytes counted are decoded ones), else from its download
-  let bytesTotal = 0
-  for (const u of teamUrls()) {
-    const n = expected.get(u) || progress.get(u)?.total || 0
-    if (!n) {
-      bytesTotal = 0
-      break
-    }
-    bytesTotal += n
-  }
-  set({ bytes, bytesTotal })
-}
-
-function finish(url: string, ok: boolean) {
-  // a file already in the cache (a remount) can finish before the preloader's own effect has run
-  begin(teamUrls())
-  if (finished.has(url)) return
-  finished.add(url)
-  lastActivity = performance.now()
-  const done = state.done + (ok ? 1 : 0)
-  const failed = state.failed + (ok ? 0 : 1)
-  set({ done, failed, settled: state.settled || done + failed >= state.total })
-}
+const finish = (url: string, ok: boolean) => useReady.setState((s) => (s.urls.has(url) ? s : { urls: new Map(s.urls).set(url, ok) }))
 
 /** The textures of a loaded GLB's materials (each once). */
 function texturesOf(scene: THREE.Object3D): THREE.Texture[] {
@@ -280,25 +181,35 @@ const withMeshopt = (loader: GLTFLoader) => {
 
 function Warm({ url }: { url: string }) {
   const gl = useThree((s) => s.gl)
-  const gltf = useLoader(GLTFLoader, url, withMeshopt, (e: ProgressEvent) => onProgress(url, e))
+  const gltf = useLoader(GLTFLoader, url, withMeshopt)
   // during render, before any frame can upload a texture (the frame loop waits for Precompile, which waits for us)
   useMemo(() => capForLowTier(url, gltf.scene), [url, gltf])
+  // one picture a frame: all at once, a 4096 px one among them, would hold the frame
   useEffect(() => {
-    for (const t of texturesOf(gltf.scene)) gl.initTexture(t)
-    finish(url, true)
+    const left = texturesOf(gltf.scene)
+    let id = requestAnimationFrame(function next() {
+      const t = left.shift()
+      if (!t) return finish(url, true)
+      gl.initTexture(t)
+      id = requestAnimationFrame(next)
+    })
+    return () => cancelAnimationFrame(id)
   }, [gl, gltf, url])
   return null
 }
 
 /**
- * Mount once in the scene (MuseumScene, before the scene objects, so its loads carry the byte progress): it
- * loads every team GLB the content names into the shared GLTF cache — the pieces then render from it at once.
+ * Mount once in the scene (MuseumScene, before the scene objects). Every file is downloaded from the first moment on, what
+ * is seen first at the head (modelDownload.ts); once the first room's own files are here (effects/Precompile.tsx) the
+ * team's pieces are read out of the browser's cache and put on the graphics card, one after the other in that order.
  * On any level but Low, a texture that was cut down for Low earlier in the visit is let go first, so the piece is
  * read again (from the browser's cache) with its own full-size textures, in the room and in the 3D viewer.
  */
 export function TeamModelPreload() {
+  const gl = useThree((s) => s.gl)
   const tier = useMuseum((s) => s.tier)
-  const urls = useMemo(teamUrls, [])
+  const mayBegin = usePrecompileProgress((s) => s.roomHere)
+  const urls = useMemo(() => modelFiles('low', visitor).map((f) => f.url), [])
   useMemo(() => {
     if (tier === 'low') return
     for (const url of capped.keys()) {
@@ -308,26 +219,28 @@ export function TeamModelPreload() {
       forgetMerged(url)
     }
   }, [tier])
-  useEffect(() => {
-    begin(urls)
-    startModelDownload(useMuseum.getState().tier, visitor)
-  }, [urls])
+  // a new picture (another level) has nothing on its graphics card yet
+  const [on, setOn] = useState<THREE.WebGLRenderer | null>(null)
+  useLayoutEffect(() => {
+    useReady.setState({ urls: new Map() })
+    setOn(gl)
+  }, [gl])
+  useEffect(() => startModelDownload(useMuseum.getState().tier, visitor), [])
+  const ready = useReady((s) => s.urls)
+  const next = useModelDownload(() => urls.find((u) => !ready.has(u) && isHere(u)))
+  if (!mayBegin || on !== gl || !next) return null
   return (
-    <>
-      {urls.map((url) => (
-        <ErrorBoundary
-          key={url}
-          fallback={null}
-          onError={(e) => {
-            console.warn(`[museum] a workshop piece failed to load: ${url}`, e.message)
-            finish(url, false)
-          }}
-        >
-          <Suspense fallback={null}>
-            <Warm url={url} />
-          </Suspense>
-        </ErrorBoundary>
-      ))}
-    </>
+    <ErrorBoundary
+      key={next}
+      fallback={null}
+      onError={(e) => {
+        console.warn(`[museum] a workshop piece failed to load: ${next}`, e.message)
+        finish(next, false)
+      }}
+    >
+      <Suspense fallback={null}>
+        <Warm url={next} />
+      </Suspense>
+    </ErrorBoundary>
   )
 }

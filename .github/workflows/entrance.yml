@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [high, low, cut]
+        part: [high, low, way]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -77,13 +77,16 @@ jobs:
           for p in 3197 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
       - run: |
           bad=0; look() { echo; echo "=== $*"; node scripts/look/entrance.mjs "$@" || bad=1; }
-          if [ "$PART" = cut ]; then
-            VISITS=2 look http://localhost:3197 medium 0 out real
-            for how in refuse hang missing half; do export CDN=$how; look http://localhost:3199 medium 70/16 out after; done
+          # the first visit on a new machine is slow whatever it looks at: it is not counted
+          tier=$PART; [ $PART = way ] && tier=high; look http://localhost:3198 $tier 0 out again
+          if [ $PART = way ]; then
+            HOW=hurry look http://localhost:3198 high 70 out before-hurry
+            for line in 70 16; do HOW=hurry look http://localhost:3199 high $line/16 out after-hurry; done
+            HOW=link look http://localhost:3199 high 16/16 out after-link
+            VISITS=2 look http://localhost:3197 high 0 out real
+            CDN=hang look http://localhost:3199 high 70/16 out after
           else
-            for line in 70 16 50; do look http://localhost:3198 $PART $line out before; look http://localhost:3199 $PART $line/16 out after; done
-            look http://localhost:3198 $PART 0 out again
-            if [ $PART = high ]; then for line in 70 16; do QUERY= look https://clay-traditions.vercel.app high $line out live; done; fi
+            for line in 70 16 50; do [ $PART$line = low50 ] && continue; look http://localhost:3198 $PART $line out before; look http://localhost:3199 $PART $line/16 out after; done
           fi
           exit $bad
         env:

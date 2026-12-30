@@ -1183,6 +1183,15 @@ button {
   pointer-events: auto;
 }
 
+/* the room one is taken to is still on its way */
+.ui-fade__wait {
+  position: absolute;
+  inset: 50% 1rem auto;
+  margin: 0;
+  color: #4a382c;
+  text-align: center;
+}
+
 /* ================================================================== */
 /* Help                                                                */
 /* ================================================================== */

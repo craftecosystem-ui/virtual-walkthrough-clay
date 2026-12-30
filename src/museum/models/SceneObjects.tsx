@@ -33,7 +33,7 @@ import { ModelClock } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { sourcedHeight, sourcedOf, sourcedFootprint, useStreamed } from './sourcedModel'
 import { StaticObjectBatches } from './staticBatch'
-import { isTeamModel, PlaqueStand } from './teamPiece'
+import { isTeamModel, PlaqueStand, useTeamReady } from './teamPiece'
 import { GRAND_CRAFTS_OBJECTS } from '../config/grandObjects/crafts'
 import { traditionsVisible } from '../content/review'
 import { num, str } from './types'
@@ -109,10 +109,11 @@ export function ObjectModel({ config }: { config: SceneObjectConfig }) {
   const fallback = Procedural ? <Procedural config={config} /> : null
   const inScene = useContext(InMuseumScene)
   const streamed = useStreamed(config.zone as ZoneId, inScene)
+  const teamReady = useTeamReady(config.model) || !inScene
   const stand = config.props?.stand === 'slot' ? <PlaqueStand config={config} /> : null
-  // 'splat' reads its own `model` (a Gaussian splat, not a GLB); the workshop team's GLBs are loaded before
-  // Enter (TeamModelPreload), so they mount at once rather than waiting for their zone to stream
-  if (!config.model || config.kind === 'splat' || (!streamed && !isTeamModel(config.model)))
+  // 'splat' reads its own `model` (a Gaussian splat, not a GLB); the workshop team's GLBs are loaded ahead
+  // (TeamModelPreload) and mount when they are on the graphics card, whatever zone streams
+  if (!config.model || config.kind === 'splat' || !(isTeamModel(config.model) ? teamReady : streamed))
     return (
       <>
         {fallback}

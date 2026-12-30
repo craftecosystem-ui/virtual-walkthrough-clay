@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useMuseum } from '../state/store'
-import { usePrecompileProgress } from '../effects/Precompile'
+import { usePrecompileProgress } from '../effects/precompileProgress'
 import { chooseWalk, walksOffered, type Walk } from '../tour/walks'
 import { EXHIBITION_TITLE } from '../config/infographics'
 import { ExhibitionPicker } from './ExhibitionPicker'
@@ -14,7 +14,6 @@ import { LanguageSwitch } from './LanguageMenu'
 import { DraftNote } from './Tongues'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
-import { skipTeamWait, teamModels, useTeamModels } from '../models/teamPiece'
 import { useModelDownload } from '../models/modelDownload'
 import { useFit } from './useFit'
 import './entry.css'
@@ -39,7 +38,6 @@ const ASSET_SHARE = 82
 
 /** Go in without waiting for the downloads: they carry on, and each piece appears when it is here. */
 function skipDownloads() {
-  skipTeamWait()
   useModelDownload.setState({ settled: true })
 }
 
@@ -85,9 +83,8 @@ export function EntryScreen() {
   const compiled = useMuseum((s) => s.sceneCompiled)
   const still = useMuseum((s) => s.reducedMotion)
   const { progress, loaded, total } = useProgress()
-  // the workshop team's pieces load in full before the door opens (models/teamPiece.tsx)
-  const team = useTeamModels()
-  // …and the scans of every other room are downloaded (models/modelDownload.ts), to be decoded as one walks
+  const roomHere = usePrecompileProgress((s) => s.roomHere)
+  // the models of every room are downloaded (models/modelDownload.ts), to be decoded as one walks
   const rest = useModelDownload()
   const [gone, setGone] = useState(phase === 'entered')
   const [shown, setShown] = useState(0)
@@ -114,15 +111,14 @@ export function EntryScreen() {
     const check = () => {
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
-      // …and every piece of the workshop's on the GPU (or given up on: its preload gives up on a stall)
-      const tm = teamModels()
       const rest = useModelDownload.getState()
-      const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)) && tm.settled && rest.settled
+      // the first room's files are here (later on the loaders bring what is farther in), and every other will be in time
+      const done = (usePrecompileProgress.getState().roomHere || (!s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)))) && rest.settled
       setAssetsDone(done)
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = done && useMuseum.getState().sceneCompiled
-      // the safety timeout never cuts the workshop's pieces short while they are still arriving
-      if (finished || (elapsed > SAFETY_TIMEOUT_MS && (tm.settled || tm.total === 0) && (rest.settled || rest.total === 0))) {
+      // the safety timeout never cuts the downloads short while they are still arriving
+      if (finished || (elapsed > SAFETY_TIMEOUT_MS && (rest.settled || rest.total === 0))) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
       setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
@@ -141,15 +137,9 @@ export function EntryScreen() {
 
   // Progress figure: downloads fill the first ASSET_SHARE %, then shader compilation creeps
   // toward the end (it reports no progress of its own), and "ready" completes the bar.
-  // the share of the downloads done: the slower of the loaders' file count and the team's bytes (its
-  // 4096 px textures are most of the bytes, so the bar keeps moving while they arrive)
-  const teamFrac = team.settled ? 1 : team.bytesTotal > 0 ? Math.min(1, team.bytes / team.bytesTotal) : team.total > 0 ? team.done / team.total : 1
-  const restFrac = rest.settled ? 1 : rest.bytesTotal > 0 ? Math.min(1, rest.bytes / rest.bytesTotal) : rest.total > 0 ? rest.done / rest.total : 1
-  const mb = (team.bytes + rest.bytes) / 1048576
-  const mbTotal = team.bytesTotal > 0 && rest.bytesTotal > 0 ? (team.bytesTotal + rest.bytesTotal) / 1048576 : 0
-  // both together by their bytes once every size is known, else the slower of the two
-  const modelFrac = mbTotal > 0 && !(team.settled && rest.settled) ? Math.min(1, mb / mbTotal) : Math.min(teamFrac, restFrac)
-  const assetPct = Math.min(progress, modelFrac * 100)
+  // the share of the downloads done: the slower of the first room's files and the way to the door by the models' bytes
+  const mb = rest.bytes / 1048576
+  const assetPct = Math.min(roomHere ? 100 : progress, rest.settled ? 100 : rest.share * 100)
   const targetRef = useRef({ phase, progress: assetPct, total, assetsDone, compiled })
   useEffect(() => {
     targetRef.current = { phase, progress: assetPct, total, assetsDone, compiled }
@@ -306,10 +296,8 @@ export function EntryScreen() {
                   <div className="ui-progress__meta" aria-hidden="true">
                     <span className="ui-progress__label">{label}</span>
                     <span className="ui-progress__pct">
-                      {!assetsDone && !(team.settled && rest.settled) && mb > 0
-                        ? mbTotal > 0
-                          ? t('unit.mbOf', { n: Math.round(mb), all: Math.round(mbTotal) })
-                          : t('unit.mb', { n: Math.round(mb) })
+                      {!assetsDone && !rest.settled && mb > 0
+                        ? t('unit.mb', { n: Math.round(mb) })
                         : total > 0 && !assetsDone
                           ? `${numberIn(lang, loaded)} / ${numberIn(lang, total)}`
                           : `${numberIn(lang, pct)}%`}
@@ -333,7 +321,7 @@ export function EntryScreen() {
                   </span>
                 </p>
                 {slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
-                {slow > 0 && !(team.settled && rest.settled) && (
+                {slow > 0 && !rest.settled && (
                   <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={skipDownloads}>
                     {t('entry.skipDownload')}
                   </button>
