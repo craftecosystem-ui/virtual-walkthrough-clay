@@ -5,13 +5,13 @@
  *   node scripts/capture-landing.mjs [baseUrl] [quality]          (all shots + hero film)
  *        baseUrl default https://clay-traditions.vercel.app  ·  quality default high
  *   ONLY=hero,f-tour node scripts/capture-landing.mjs              (just these names; the film is "hero-video")
- *   SKIP_VIDEO=1 node scripts/capture-landing.mjs                  (stills only)
+ *   OLD_FILM=1 node scripts/capture-landing.mjs                    (also the short single glide, over the home page's film)
  *   CHROME=<path to chrome.exe>                                     (default: Chrome stable)
  *
  * Writes public/brand/landing/ — exactly the names app/page.tsx asks for:
  *   hero.jpg                       full-bleed hero still: the court under the oculus at golden hour
- *   hero.webm · hero-film.jpg      a 9 s muted glide towards the lotus under the oculus (VP9 WebM,
- *                                  ≤ 6 MB, ping-pong so it loops) and its first frame (the poster)
+ *   hero.webm · hero.mp4 · hero-film.jpg   the home page's film and its first picture: made by scripts/look/hero-film.mjs,
+ *                                  not here, and left as they are
  *   <space>.jpg                    the fifteen "Explore the spaces" cards (canvas only, UI hidden)
  *   f-<feature>.jpg                "The experience" tiles, f-walk and f-hindi (staged, UI visible)
  * and rewrites app/landing/captured.json with the files that exist (any name it does not list
@@ -524,7 +524,7 @@ function muxWebM({ width, height, fps, chunks, durationMs }) {
   return cat([header, M(0x18538067, [seekHead, info, tracks, ...clusterBytes, cues])])
 }
 
-if (!process.env.SKIP_VIDEO && want('hero-video')) {
+if (process.env.OLD_FILM && want('hero-video')) {
   console.log('hero-video')
   try {
     await reset()
@@ -624,6 +624,7 @@ await browser.close()
 const EXPECTED = [
   'hero.jpg',
   'hero.webm',
+  'hero.mp4',
   'hero-film.jpg',
   ...SPACES.map(([n]) => `${n}.jpg`),
   ...['walk', 'tour', 'rides', 'info', 'inspect', 'golden', 'night', 'passport', 'photo', 'hindi'].map((f) => `f-${f}.jpg`),

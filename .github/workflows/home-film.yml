@@ -1,0 +1,56 @@
+# The film behind the first picture of the home page (scripts/look/hero-film.mjs): each shot on a Mac of its own, all at once, from the museum that is online.
+#   git push origin <commit>:refs/heads/home-film/<name>
+# Somebody looks at it before hero.webm, hero.mp4 and hero-film.jpg go into public/brand/landing.
+name: film of the home page
+
+on:
+  push:
+    branches: ['home-film/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: home-film-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shot:
+    name: shot ${{ matrix.shot }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: [court, dome, lotus, herd, night, approach, women, wine, serpentine, red, fire]
+    env:
+      CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - run: npm install --no-save --no-package-lock --ignore-scripts --prefix "$RUNNER_TEMP/tools" puppeteer-core@26 && ln -s "$RUNNER_TEMP/tools/node_modules" node_modules
+      - run: brew install ffmpeg
+        env: { HOMEBREW_NO_AUTO_UPDATE: 1 }
+      - run: node scripts/look/hero-film.mjs shot ${{ matrix.shot }} out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'shot-${{ matrix.shot }}', path: out, if-no-files-found: ignore, retention-days: 14 }
+
+  join:
+    needs: shot
+    if: '!cancelled()'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'shot-*', path: out, merge-multiple: true }
+      # the order of the film; a shot is left out by leaving it out here
+      - run: node scripts/look/hero-film.mjs join out approach serpentine herd wine fire dome
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: film, path: 'out/*.*', retention-days: 14 }
