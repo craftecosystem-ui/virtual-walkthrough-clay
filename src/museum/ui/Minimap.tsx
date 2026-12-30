@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMuseum } from '../state/store'
-import { arrival, isClosed } from '../sutradhar/rooms'
-import { lookFrom, pointOn, spotIn } from '../navigation/mapSpot'
+import { isClosed } from '../sutradhar/rooms'
+import { arriveIn, lookFrom, pointOn, spotIn } from '../navigation/mapSpot'
 import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { FLOOR_PLAN } from '../config/plan'
@@ -166,7 +166,7 @@ export function Minimap() {
   const go = (z: Zone, click?: { x: number; z: number } | null) => {
     if (isClosed(z.id)) return
     const at = click ? spotIn(z, click.x, click.z) : null
-    const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arrival(z)
+    const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arriveIn(z)
     travel(() => teleport(a.x, a.z, a.yawDeg))
     if (narrow) setMapOpen(false)
   }
