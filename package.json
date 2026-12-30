@@ -73,7 +73,7 @@
     "node": "26.x"
   },
   "overrides": {
-    "minimatch": "^11.0.23",
+    "minimatch": "^11.0.31",
     "zod": "^4.6.7"
   }
 }
