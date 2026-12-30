@@ -67,7 +67,7 @@ export const MODEL_SIZES: Record<string, number> = {
   '/models/sourced/hm-japanese-coiled-tea-bowl/hm-japanese-coiled-tea-bowl.glb': 322096,
   '/models/sourced/hm-japanese-coiled-tea-bowl/hm-japanese-coiled-tea-bowl.lod1.glb': 118948,
   '/models/sourced/hm-medieval-storage-jar/hm-medieval-storage-jar.glb': 3268884,
-  '/models/sourced/hm-medieval-storage-jar/hm-medieval-storage-jar.lod1.glb': 147360,
+  '/models/sourced/hm-medieval-storage-jar/hm-medieval-storage-jar.lod1.glb': 348208,
   '/models/sourced/hm-pottery-mug/hm-pottery-mug.glb': 361348,
   '/models/sourced/hm-pottery-mug/hm-pottery-mug.lod1.glb': 97272,
   '/models/sourced/hm-raqqa-ware-bowl/hm-raqqa-ware-bowl.glb': 292872,

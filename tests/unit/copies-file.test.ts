@@ -19,6 +19,7 @@ it('on Low the labelled works show their full file from as near as on Medium, an
 it('on Low the nearest come first, up to the limit, and one that is shown whole does not flicker at its edge', () => {
   const at = (id: string, d: number, more = 100) => ({ id, d, within: 5, more })
   assert.deepEqual([...nearestWhole([at('c', 3), at('a', 1), at('far', 5.2), at('b', 2)], new Set(), 250)], ['a', 'b'])
+  assert.deepEqual([...nearestWhole([at('a', 1), at('heavy', 2, 200), at('c', 3)], new Set(), 250)], ['a', 'c'], 'one too heavy keeps no other from being whole')
   assert.deepEqual([...nearestWhole([at('b', 2), at('c', 1.9)], new Set(['b']), 150)], ['b'])
   assert.deepEqual([...nearestWhole([at('b', 2), at('c', 0.9)], new Set(['b']), 150)], ['c'])
   assert.deepEqual([...nearestWhole([at('far', 5.2)], new Set(['far']), 250)], ['far'])

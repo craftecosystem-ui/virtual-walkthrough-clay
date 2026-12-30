@@ -148,6 +148,35 @@ function mergeScene(url: string, scene: THREE.Object3D): MergedModel {
   return res
 }
 
+/** How many placements draw from a file just now. */
+const drawn = new Map<string, number>()
+function useDrawn(src: string) {
+  useLayoutEffect(() => {
+    drawn.set(src, (drawn.get(src) ?? 0) + 1)
+    return () => void drawn.set(src, drawn.get(src)! - 1)
+  }, [src])
+}
+/**
+ * Lets a file go whole, from the graphics chip and from the page's own memory (its shape and its unpacked pictures), unless
+ * something draws from it. Whoever wants it again reads it again, from the browser's cache.
+ */
+export function letGoOfModel(url: string) {
+  const src = resolveModelUrl(url)
+  const model = merged.get(src)
+  if (!model || drawn.get(src)) return
+  for (const { geometry, material } of model.parts) {
+    geometry.dispose()
+    for (const v of Object.values(material)) {
+      if (!(v instanceof THREE.Texture)) continue
+      v.dispose()
+      ;(v.image as { close?: () => void } | undefined)?.close?.()
+    }
+    material.dispose()
+  }
+  merged.delete(src)
+  useGLTF.clear(src)
+}
+
 /** Drop a file's merged parts: it is about to be read again (models/teamPiece.tsx). */
 export const forgetMerged = (url: string) => merged.delete(resolveModelUrl(url))
 
@@ -210,15 +239,14 @@ function aimKey(g: THREE.Object3D, mats: THREE.Material[]) {
 export function useMergedModel(url: string): MergedModel {
   const src = resolveModelUrl(url)
   const { scene } = useGLTF(src, true, true)
+  useDrawn(src)
   return useMemo(() => mergeScene(src, scene), [src, scene])
 }
 
 export function GLTFModel({ url, scale, height, material, castShadow = true, keyLight = false }: GLTFModelProps) {
   // Draco + meshopt decoders on: admin "3D scan import" output is EXT_meshopt_compression +
   // KHR_mesh_quantization + EXT_texture_webp (all handled by three-stdlib's GLTFLoader).
-  const src = resolveModelUrl(url)
-  const { scene } = useGLTF(src, true, true)
-  const model = useMemo(() => mergeScene(src, scene), [src, scene])
+  const model = useMergedModel(url)
   const fit = useMemo(() => {
     const size = model.box.getSize(new THREE.Vector3())
     const c = model.box.getCenter(new THREE.Vector3())

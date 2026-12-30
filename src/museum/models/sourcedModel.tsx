@@ -35,7 +35,7 @@ import { seenFrom } from '../navigation/sight'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
-import { GLTFModel, preloadModel, useMergedModel } from './GLTFModel'
+import { GLTFModel, letGoOfModel, preloadModel, useMergedModel } from './GLTFModel'
 import { copiesFile, fullWithin, more, nearestWhole } from './copiesFile'
 import { lathe } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
@@ -177,8 +177,8 @@ function giveBack(key: string) {
   if (loading.delete(key)) pump()
 }
 
-/** Whether the load named `key` may start (always once loaded, or when `queued` is false). */
-function useLoadTicket(key: string, position: [number, number, number], active: boolean, queued: boolean): boolean {
+/** Whether the load named `key` may start (always once loaded, or when `queued` is false), and what makes it wait its turn again. */
+function useLoadTicket(key: string, position: [number, number, number], active: boolean, queued: boolean): [boolean, () => void] {
   const [granted, setGranted] = useState(() => !queued || loadedKeys.has(key))
   useEffect(() => {
     if (!active || granted || !queued) return
@@ -192,7 +192,11 @@ function useLoadTicket(key: string, position: [number, number, number], active: 
   }, [key, active, granted, queued, position])
   // unmounted while loading: the ticket goes back
   useEffect(() => () => giveBack(key), [key])
-  return granted || !queued
+  const again = useCallback(() => {
+    loadedKeys.delete(key)
+    setGranted(false)
+  }, [key])
+  return [granted || !queued, again]
 }
 
 /**
@@ -324,24 +328,35 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   // in the museum each file waits its turn (the load queue above); the inspection viewer loads at once
   const k1 = `${entry.lod1}|${config.id}`
   const k0 = `${entry.url}|${config.id}`
-  const go1 = useLoadTicket(k1, config.position, streamed, inScene)
-  const go0 = useLoadTicket(k0, config.position, streamed && near, inScene)
+  const [go1] = useLoadTicket(k1, config.position, streamed, inScene)
+  const [go0, waitAgain] = useLoadTicket(k0, config.position, streamed && near, inScene)
   // the pieces on show (labelled) each get a key light of their own; scenery (heads, tools, trees) does not
   const keyed = inScene && !!config.interactive
   const fallback = <Silhouette entry={entry} height={height} />
   // both levels stay mounted once loaded, and the finer one takes over only when it is ready to be drawn: the piece
-  // is never missing for a frame, and coming back to it loads and compiles nothing
+  // is never missing for a frame, and coming back to it loads and compiles nothing (on Low it is read again, see below)
   const [fineReady, setFineReady] = useState(false)
   const onFine = useCallback(() => setFineReady(true), [])
   const [fineAsked, setFineAsked] = useState(false)
   if (near && go0 && !fineAsked) setFineAsked(true)
-  const fine = useRef<THREE.Group>(null)
-  // on Low what one has walked away from gives its pictures and its shape back to the graphics chip; they are there again when wanted
+  // on Low the full file of what one has walked away from is let go: held, a round of the pavilion fills the memory of a phone
+  const left = useRef(false)
   useEffect(() => {
     if (!onLow || near || !fineReady) return
-    const t = window.setTimeout(() => letGo(fine.current, !material), 4000)
+    const t = window.setTimeout(() => {
+      left.current = true
+      setFineAsked(false)
+      setFineReady(false)
+      waitAgain()
+    }, 10000)
     return () => window.clearTimeout(t)
-  }, [onLow, near, fineReady, material])
+  }, [onLow, near, fineReady, waitAgain])
+  // only now is it drawn no more
+  useEffect(() => {
+    if (fineAsked || !left.current) return
+    left.current = false
+    letGoOfModel(entry.url)
+  }, [fineAsked, entry.url])
   if (!streamed || !go1) return fallback
   return (
     <>
@@ -352,11 +367,9 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
       </Loaded>
       {fineAsked && (
         <Loaded fallback={null} ticket={k0}>
-          <group ref={fine}>
-            <Shown ticket={k0} show={near} onReady={onFine}>
-              <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
-            </Shown>
-          </group>
+          <Shown ticket={k0} show={near} onReady={onFine}>
+            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
+          </Shown>
         </Loaded>
       )}
     </>
@@ -375,18 +388,6 @@ function Loaded({ fallback, children, ticket }: { fallback: ReactNode; children:
 function GiveBack({ ticket, children }: { ticket: string; children: ReactNode }) {
   useEffect(() => giveBack(ticket), [ticket])
   return <>{children}</>
-}
-
-/** Frees what a model holds on the graphics chip. `maps`: the file's own pictures too; a clay finish is shared and stays. */
-function letGo(group: THREE.Group | null, maps: boolean) {
-  group?.traverse((o) => {
-    const mesh = o as THREE.Mesh
-    if (!mesh.isMesh) return
-    mesh.geometry.dispose()
-    if (!maps) return
-    const m = mesh.material as THREE.MeshStandardMaterial
-    for (const map of new Set([m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap])) map?.dispose()
-  })
 }
 
 /** On Low: the works that would show their full file, and those that do. */

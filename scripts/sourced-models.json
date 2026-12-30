@@ -652,7 +652,7 @@
    ],
    "instances": 1,
    "budget": 200000,
-   "capNote": "textured in islands too small for the simplifier (every vertex on a seam): LOD0 kept whole, LOD1 clustered by position"
+   "capNote": "textured in islands too small for the simplifier (every vertex on a seam): LOD0 kept whole; LOD1 is made from it by scripts/paint-light-model.mjs hm-medieval-storage-jar 40000 (closed, its colour in the vertices), run that after this one"
   },
   {
    "slug": "hm-si-satchanalai-lidded-jar",
@@ -981,7 +981,7 @@
    ],
    "instances": 1,
    "budget": 210000,
-   "capNote": "textured in islands too small for the simplifier (every vertex on a seam): LOD0 kept whole, LOD1 clustered by position"
+   "capNote": "textured in islands too small for the simplifier (every vertex on a seam): LOD0 kept whole; LOD1 is made from it by scripts/paint-light-model.mjs hm-medieval-storage-jar 40000 (closed, its colour in the vertices), run that after this one"
   },
   {
    "slug": "sf-haniwa-horse",

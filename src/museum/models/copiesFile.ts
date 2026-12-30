@@ -19,14 +19,13 @@ export const more = (entry: Pick<SourcedEntry, 'tris'>) => entry.tris * 0.93
 
 /** One work that would show its full file: how far off the visitor stands, from how near it does so, and what it adds. */
 export interface Wanting { id: string; d: number; within: number; more: number }
-/** Which of them do on Low: the nearest first, up to the limit. One that does already keeps its place for a metre more. */
+/** Which of them do on Low: the nearest first, up to the limit; one too heavy for what is left is passed over. One that does already keeps its place for a metre more. */
 export function nearestWhole(works: readonly Wanting[], had: ReadonlySet<string>, limit = MORE_ON_LOW): Set<string> {
   const out = new Set<string>()
   let sum = 0
   for (const w of works.map((w) => (had.has(w.id) ? { ...w, d: w.d - 1 } : w)).sort((a, b) => a.d - b.d)) {
-    if (w.d >= w.within) continue
+    if (w.d >= w.within || sum + w.more > limit) continue
     sum += w.more
-    if (sum > limit) break
     out.add(w.id)
   }
   return out
