@@ -13,6 +13,7 @@ import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
 import { doorWait, modelFiles } from '../../src/museum/models/modelDownload'
 import { TEAM_MODEL_DIR } from '../../src/museum/config/objects'
 import { seenFrom } from '../../src/museum/navigation/sight'
+import { drawnFrom } from '../../src/museum/navigation/zoneSets'
 import { soonest } from '../../src/museum/navigation/soonest'
 import { COLLIDERS, pointDistance } from '../../src/museum/navigation/collision'
 import { ripple, RING, RIPPLE_S } from '../../src/museum/navigation/goalMark'
@@ -110,7 +111,10 @@ describe('the picture and its models', () => {
     assert.equal(low.length, 16)
     assert.ok(low.every((f) => f.url.startsWith(TEAM_MODEL_DIR)))
     assert.equal(new Set(files.map((f) => f.url)).size, files.length)
-    for (let i = 1; i < files.length; i++) assert.ok(files[i].due >= files[i - 1].due)
+    // the first room's come first, and the two figures of 20 MB and more before the small ones that are due with them
+    assert.equal(files[0].due, 0)
+    const place = (n: string) => files.findIndex((f) => f.url.endsWith(n))
+    for (const big of ['harvest-guardian.glb', 'black-ganesha-statue.glb']) assert.ok(place(big) < low.map((f) => files.findIndex((g) => g.url === f.url)).filter((k) => files[k].size < 2e6).reduce((n, k) => Math.min(n, k), Infinity), big)
     assert.ok(files.reduce((n, f) => n + f.size, 0) < 150e6)
     // the door is held for little on a quick line: what can be seen in the first seconds
     assert.ok(files.filter((f) => f.due < 5).reduce((n, f) => n + f.size, 0) < 12e6)
@@ -123,16 +127,18 @@ describe('the picture and its models', () => {
     for (let x = -30; x <= 30; x += 1.3)
       for (let z = -30; z <= 63; z += 1.3) {
         const s = Math.hypot(x - start.x, z - start.z) / MUSEUM.visitor.briskSpeed
-        for (const q of seenFrom(x, z)) assert.ok(seen(q) <= s + 1e-6, `${q} from ${x}, ${z}`)
+        if (seenFrom(x, z).length) for (const q of drawnFrom(x, z)) assert.ok(seen(q) <= s + 1e-6, `${q} from ${x}, ${z}`)
       }
   })
 
-  it('the door waits just as long as the slowest file needs', () => {
+  it('the door waits just as long as the slowest file needs, on a line that all share', () => {
     assert.equal(doorWait([], 1e6), 0)
-    // 1 MB at once, 20 MB for 12 s from now
+    // one after the other: 1 MB at once, 20 MB for 12 s from now
     const left = [{ bytes: 1e6, due: 0 }, { bytes: 20e6, due: 12 }]
-    assert.equal(doorWait(left, 1e6), 9)
-    assert.equal(doorWait(left, 7e6), 1 / 7)
+    assert.equal(doorWait(left, 1e6, 1), 9)
     assert.ok(doorWait([{ bytes: 0, due: 0 }, { bytes: 20e6, due: 12 }], 2e6) <= 0)
+    // a file of 20 MB beside hundreds of small ones has a sixth of the line: 60 s at 2 MB a second, not 10
+    const many = [{ bytes: 20e6, due: 0 }, ...Array.from({ length: 200 }, () => ({ bytes: 1e6, due: 1000 }))]
+    assert.ok(Math.abs(doorWait(many, 2e6) - 60) < 3)
   })
 })

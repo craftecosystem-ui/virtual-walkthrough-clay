@@ -21,6 +21,8 @@ export class Far {
   /** Which file brought the last piece and when, and the last one before it that was another file. */
   private last = { who: '', at: -Infinity }
   private other = this.last
+  /** Files that broke off or were refused since one last came whole. */
+  private broken = 0
   constructor(private at: string, private files: Record<string, string> = FAR_FILES, private now: () => number = () => performance.now(), private look = LOOK_MS) {}
   /** The address to try first, or nothing where that is the site's own. */
   of(url: string): string | null {
@@ -58,10 +60,11 @@ export class Far {
         piece(value, (n += value.byteLength))
       }
       if (n < whole) { status = 0; throw new Error(`${address} broke off at ${n} of ${whole}`) }
+      this.broken = 0
       return n
     } catch (e) {
-      // one file that is not there says nothing of the others; no answer, a broken one or silence does, unless others are coming
-      if ((status < 400 || status >= 500) && !this.alive(address)) this.until = this.now() + REST
+      // one file that is not there says nothing of the others; no answer, a broken one or silence does. While others are coming one such file is an accident, and a second is not
+      if ((status < 400 || status >= 500) && (++this.broken > 1 || !this.alive(address))) { this.until = this.now() + REST; this.broken = 0 }
       throw e
     } finally { clearInterval(bell) }
   }

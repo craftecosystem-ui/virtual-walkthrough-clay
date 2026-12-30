@@ -14,13 +14,13 @@
  * line (HARD_MS) opens it, and so does the visitor (`skipDownloads`). What is left goes on downloading behind the visit.
  */
 import { create } from 'zustand'
-import { zoneAt, type ZoneId } from '../config/layout'
+import type { ZoneId } from '../config/layout'
 import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
-import { seenFrom } from '../navigation/sight'
 import { soonest } from '../navigation/soonest'
+import { drawnFrom } from '../navigation/zoneSets'
 import { far } from '../utils/far'
 
 const STALL_MS = 30000
@@ -56,7 +56,10 @@ export interface ModelFile {
   due: number
 }
 
-/** The files to fetch for a level, in the order in which they can be seen from where the visit starts. */
+/** When a file has to be begun: a large one, which shares the line with others, well before it is due. */
+const begin = (f: ModelFile) => f.due && Math.max(0.01, f.due - f.size / 3e6)
+
+/** The files to fetch for a level, what can be seen first from where the visit starts at the head. */
 export function modelFiles(tier: QualityTier, start: { x: number; z: number }, objects = SCENE_OBJECTS): ModelFile[] {
   const seen = soonest(start), files = new Map<string, ModelFile & { d: number }>()
   for (const o of objects) {
@@ -74,17 +77,24 @@ export function modelFiles(tier: QualityTier, start: { x: number; z: number }, o
       }
     }
   }
-  return [...files.values()].sort((a, b) => a.due - b.due || a.d - b.d).map(({ url, size, zones, due }) => ({ url, size, zones, due }))
+  return [...files.values()].sort((a, b) => begin(a) - begin(b) || a.d - b.d).map(({ url, size, zones, due }) => ({ url, size, zones, due }))
 }
 
-/** Seconds until the door may open: from then on every file, coming in this order at `rate` bytes a second, is here when it is due. */
-export function doorWait(left: readonly { bytes: number; due: number }[], rate: number): number {
-  let sum = 0, wait = 0
-  for (const f of left) {
-    sum += f.bytes
-    wait = Math.max(wait, sum / rate - f.due)
+/**
+ * Seconds until the door may open: from then on every file is here when it is due. They come in this order, `atOnce` at a time
+ * that share the line, `rate` bytes a second, evenly: a large file among small ones takes far longer than its own bytes would.
+ */
+export function doorWait(left: readonly { bytes: number; due: number }[], rate: number, atOnce = AT_ONCE): number {
+  let t = 0, wait = 0, next = 0
+  let coming: { bytes: number; due: number }[] = []
+  for (;;) {
+    while (coming.length < atOnce && next < left.length) coming.push({ ...left[next++] })
+    if (!coming.length) return wait
+    const least = Math.min(...coming.map((f) => f.bytes))
+    t += (least * coming.length) / rate
+    for (const f of coming) if ((f.bytes -= least) <= 0) wait = Math.max(wait, t - f.due)
+    coming = coming.filter((f) => f.bytes > 0)
   }
-  return wait
 }
 
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
@@ -98,8 +108,7 @@ const here = new Set<string>()
 /** Whether a file's bytes are here (or it failed: whoever wants it asks for it then). */
 export const isHere = (url: string) => here.has(url)
 const seenAt = (x: number, z: number) => {
-  const zones = new Set<ZoneId>(seenFrom(x, z)), own = zoneAt(x, z)?.id
-  if (own) zones.add(own)
+  const zones = drawnFrom(x, z)
   return (f: ModelFile) => [...f.zones].some((q) => zones.has(q))
 }
 /** Whether all that is downloaded ahead for what is seen from a place is here. */

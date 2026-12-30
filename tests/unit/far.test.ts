@@ -73,6 +73,12 @@ test('on a slow line a file that waits behind another is waited for, and one tha
   } finally { globalThis.fetch = was }
 })
 
+test('a store that breaks off every file is left alone also when several come at once', async () => {
+  const was = globalThis.fetch, far = at()
+  globalThis.fetch = (async () => new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(1)); setTimeout(() => c.error(new TypeError('network error')), 5) } }))) as unknown as typeof fetch
+  try { await Promise.allSettled([far.read(far.of(POT)!, () => {}), far.read(far.of(JAR)!, () => {})]); assert.equal(far.of(POT), null) } finally { globalThis.fetch = was }
+})
+
 /** The service worker on a device that has kept something already. */
 function worker(userAgent: string, kept: Record<string, string> = {}, answer = 'pot') {
   const heard: Record<string, (e: unknown) => void> = {}, store = new Map(Object.entries(kept).map(([k, v]) => [HERE + k, new Response(v, { headers: { date: new Date().toUTCString() } })])), asked: string[] = [], name = (k: string | { url: string }) => (typeof k === 'string' ? k : k.url)

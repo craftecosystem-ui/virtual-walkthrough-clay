@@ -21,7 +21,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib'
 import { create } from 'zustand'
-import { zoneAt } from '../config/layout'
+import type { ZoneId } from '../config/layout'
 import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { useMuseum } from '../state/store'
@@ -29,7 +29,7 @@ import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { visitor } from '../state/visitor'
 import { forgetMerged } from './GLTFModel'
 import { usePrecompileProgress } from '../effects/precompileProgress'
-import { seenFrom } from '../navigation/sight'
+import { drawnFrom } from '../navigation/zoneSets'
 import { isHere, modelFiles, roomHere, startModelDownload, useModelDownload } from './modelDownload'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
@@ -110,11 +110,10 @@ function teamUrls(): string[] {
   return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel))]
 }
 
-/** Whether every piece seen from a place stands there whole. */
+/** Whether every piece drawn from a place stands there whole. */
 export function teamHere(x: number, z: number): boolean {
-  const zones = new Set<string>(seenFrom(x, z)), own = zoneAt(x, z)?.id, { urls } = useReady.getState()
-  if (own) zones.add(own)
-  return SCENE_OBJECTS.every((o) => !isTeamModel(o.model) || !zones.has(o.zone) || urls.has(o.model))
+  const zones = drawnFrom(x, z), { urls } = useReady.getState()
+  return SCENE_OBJECTS.every((o) => !isTeamModel(o.model) || !zones.has(o.zone as ZoneId) || urls.has(o.model))
 }
 
 const finish = (url: string, ok: boolean) => useReady.setState((s) => (s.urls.has(url) ? s : { urls: new Map(s.urls).set(url, ok) }))
