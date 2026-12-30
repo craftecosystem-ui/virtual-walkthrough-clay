@@ -62,8 +62,10 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # five Macs run at once for the whole organisation, which its museums share
+      max-parallel: 2
       matrix:
-        part: [high, low, way]
+        part: [way, high, low]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

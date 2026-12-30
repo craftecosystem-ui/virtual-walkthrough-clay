@@ -16,12 +16,24 @@ const LOOK_MS = 250
 
 export class Far {
   private until = -Infinity
-  /** Goes up with every piece of any file that comes from there. */
+  /** Goes up with every piece of any file that comes from there: a file that waits behind others on a slow line is not silence. */
   private heard = 0
+  /** Which file brought the last piece and when, and the last one before it that was another file. */
+  private last = { who: '', at: -Infinity }
+  private other = this.last
   constructor(private at: string, private files: Record<string, string> = FAR_FILES, private now: () => number = () => performance.now(), private look = LOOK_MS) {}
   /** The address to try first, or nothing where that is the site's own. */
   of(url: string): string | null {
     return this.at && Object.hasOwn(this.files, url) && this.now() >= this.until ? `${this.at}/${this.files[url]}${url}` : null
+  }
+  private came(who: string) {
+    this.heard++
+    if (who !== this.last.who) this.other = this.last
+    this.last = { who, at: this.now() }
+  }
+  /** Whether anything (but this file) has come from there in the last seconds: then the store is alive, whatever became of one file. */
+  alive(but = ''): boolean {
+    return this.now() - (this.last.who === but ? this.other : this.last).at < LOOKS * LOOK_MS
   }
   /** Reads a file from there to its end, or fails at once if it breaks off or falls silent: the site has it too. */
   async read(address: string, piece: (b: Uint8Array<ArrayBuffer>, soFar: number) => void): Promise<number> {
@@ -34,22 +46,22 @@ export class Far {
     over.catch(() => {})
     try {
       const r = await Promise.race([fetch(address, { signal: stop.signal }), over])
-      this.heard++
       status = r.status
+      if (r.ok) this.came(address)
       if (!r.ok || !r.body) throw new Error(`${address} answers ${r.status}`)
       const whole = Number(r.headers.get('content-length')) || 0, from = r.body.getReader()
       let n = 0
       for (;;) {
         const { done, value } = await Promise.race([from.read(), over])
         if (done) break
-        this.heard++
+        this.came(address)
         piece(value, (n += value.byteLength))
       }
       if (n < whole) { status = 0; throw new Error(`${address} broke off at ${n} of ${whole}`) }
       return n
     } catch (e) {
-      // one file that is not there says nothing of the others; no answer, a broken one or silence does
-      if (status < 400 || status >= 500) this.until = this.now() + REST
+      // one file that is not there says nothing of the others; no answer, a broken one or silence does, unless others are coming
+      if ((status < 400 || status >= 500) && !this.alive(address)) this.until = this.now() + REST
       throw e
     } finally { clearInterval(bell) }
   }

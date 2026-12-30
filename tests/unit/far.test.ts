@@ -57,6 +57,22 @@ test('a store that is gone, broken, silent or breaks off is left alone for five 
   }
 })
 
+test('on a slow line a file that waits behind another is waited for, and one that breaks off does not turn the others away', async () => {
+  const was = globalThis.fetch, t = performance.now(), far = new Far(AT, FILES, () => performance.now(), 2), pause = (ms: number) => new Promise((k) => setTimeout(k, ms))
+  let broke = 0
+  // the pot trickles in for 160 ms, four times as long as the silence that counts; the jar's first byte comes only then
+  globalThis.fetch = (async (u: string) => {
+    if (u.endsWith('broken')) { broke++; throw new TypeError('network error') }
+    if (u.endsWith(JAR)) { await pause(170); return new Response('jar') }
+    return new Response(new ReadableStream<Uint8Array>({ async start(c) { for (let i = 0; i < 16; i++) { await pause(10); c.enqueue(new Uint8Array(1)) } c.close() } }))
+  }) as unknown as typeof fetch
+  try {
+    const both = Promise.all([far.read(far.of(POT)!, () => {}), far.read(far.of(JAR)!, () => {})])
+    await pause(60); await assert.rejects(far.read(`${AT}/broken`, () => {}))
+    assert.ok(far.of(POT), 'the store is still asked'); assert.deepEqual(await both, [16, 3]); assert.ok(far.of(POT)); assert.equal(broke, 1); assert.ok(performance.now() - t > 150)
+  } finally { globalThis.fetch = was }
+})
+
 /** The service worker on a device that has kept something already. */
 function worker(userAgent: string, kept: Record<string, string> = {}, answer = 'pot') {
   const heard: Record<string, (e: unknown) => void> = {}, store = new Map(Object.entries(kept).map(([k, v]) => [HERE + k, new Response(v, { headers: { date: new Date().toUTCString() } })])), asked: string[] = [], name = (k: string | { url: string }) => (typeof k === 'string' ? k : k.url)
