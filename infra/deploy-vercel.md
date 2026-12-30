@@ -82,7 +82,9 @@ vercel deploy                                 # preview deployment
 vercel deploy --prod                          # production
 ```
 
-Build settings come from `vercel.json` (framework **Next.js**, functions in `bom1`) and `npm run build`.
+Build settings come from `vercel.json` (framework **Next.js**, functions in `bom1`) and `npm run vercel-build`,
+which first looks whether the store holds every large file (`scripts/deploy/files.mjs build`, see
+[cloudfront.md](cloudfront.md)) and then runs `next build`. `FILES=inside` in the build's environment builds without the store.
 Set Project → Settings → Functions → Region to `bom1` (Mumbai) as well, so the project's default
 matches the file and a deployment that ignores it cannot fall back to `iad1`.
 

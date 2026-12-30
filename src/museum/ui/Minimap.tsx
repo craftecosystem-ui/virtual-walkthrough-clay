@@ -26,10 +26,17 @@ const VEIL_MAX_MS = 25000
 type FadeListener = (on: boolean | 'waiting') => void
 const fadeListeners = new Set<FadeListener>()
 let travelling = false
+/** The veil only waits for what stands where one is: a new place may take the old one's place. */
+let waiting = false
 
 /** Fade to warm white, run `move` while hidden, fade back. */
 export function travel(move: () => void) {
-  if (travelling) return
+  if (travelling) {
+    if (!waiting) return
+    move()
+    bringFirst(visitor.x, visitor.z)
+    return
+  }
   travelling = true
   if (fadeListeners.size === 0) {
     move()
@@ -43,6 +50,7 @@ export function travel(move: () => void) {
     } finally {
       // what stands there may still be on its way in the first moments of a visit: the veil stays until it is here
       bringFirst(visitor.x, visitor.z)
+      waiting = true
       const began = performance.now()
       const lift = () => {
         const waited = performance.now() - began
@@ -52,7 +60,7 @@ export function travel(move: () => void) {
           return
         }
         fadeListeners.forEach((l) => l(false))
-        travelling = false
+        travelling = waiting = false
       }
       window.setTimeout(lift, 120)
     }
