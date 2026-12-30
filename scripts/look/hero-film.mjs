@@ -19,8 +19,6 @@ const H = 1080
 export const SHOTS = {
   court: { tod: 'golden', from: [0, 1.25, 11.2, 352, 4, 58], to: [0, 2.5, 8.4, 4, 15, 60] },
   approach: { tod: 'golden', from: [-5, 1.8, 68, 5, 7, 52], to: [-1.5, 2.6, 54, 1, 9, 54] },
-  aerial: { tod: 'golden', from: [-66, 30, 60, 46, -14, 44], to: [-52, 25, 66, 37, -13, 44] },
-  high: { tod: 'golden', from: [44, 34, 62, 325, -23, 46], to: [30, 30, 66, 336, -21, 46] },
   dome: { tod: 'midday', from: [0, 1.6, 8.2, 350, 34, 66], to: [0, 1.9, 6.4, 372, 58, 70] },
   herd: { tod: 'golden', from: [7.2, 1.55, 1.6, 86, 5, 56], to: [8.3, 1.75, -0.6, 98, 8, 56] },
   women: { tod: 'golden', from: [4.2, 1.6, -7.2, 24, 4, 58], to: [6, 1.7, -8.6, 38, 6, 58] },
@@ -28,6 +26,7 @@ export const SHOTS = {
   serpentine: { tod: 'golden', from: [-12.5, 1.6, -14.9, 50, 2, 60], to: [-10.6, 1.6, -16.4, 56, 3, 60] },
   red: { tod: 'golden', from: [23.4, 1.6, -7.7, 70, 18, 64], to: [24.6, 2.1, -8.1, 75, 26, 66] },
   fire: { tod: 'dusk', from: [9.6, 1.6, 20.1, 141, 2, 54], to: [11, 1.7, 21.8, 146, 1, 54] },
+  lotus: { tod: 'golden', from: [6.6, 1.5, 7.4, 318, -4, 50], to: [3.4, 1.7, 8.9, 339, 1, 50] },
   night: { tod: 'night', festival: true, from: [1.6, 1.5, 10.8, 350, 6, 60], to: [-1.2, 1.9, 9.6, 8, 11, 60] },
 }
 
@@ -102,7 +101,11 @@ async function shoot(name, out, base) {
   await p.waitForFunction(() => window.__museum.store.getState().sceneCompiled !== false, { timeout: 300_000, polling: 500 })
   await new Promise((r) => setTimeout(r, 5000))
   console.log(name, 'canvas', await p.evaluate(() => `${window.__museum.gl.domElement.width}x${window.__museum.gl.domElement.height}`))
-  const n = Math.round(FPS * SECONDS)
+  await p.addStyleTag({ content: 'nextjs-portal { display: none !important; } #root > *:not(.museum-canvas), body > *:not(#root) { visibility: hidden !important; } .museum-canvas, .museum-canvas * { visibility: visible !important; }' })
+  await p.screenshot({ path: path.join(out, `${name}-0.jpg`), type: 'jpeg', quality: 92 })
+  const n = Math.round((process.env.FRAMES ?? FPS * SECONDS))
+  /** On High the last pass leaves nothing in the canvas to read: then the page itself is photographed. */
+  let photograph = false
   const turn = ((((s.to[3] - s.from[3]) % 360) + 540) % 360) - 180
   await p.evaluate(() => window.__film.start())
   for (let i = -30; i < n; i++) {
@@ -118,19 +121,28 @@ async function shoot(name, out, base) {
         const c = (window.__paper ??= Object.assign(document.createElement('canvas'), { width: w, height: h }))
         const g = c.getContext('2d')
         g.imageSmoothingQuality = 'high'
-        g.drawImage(window.__museum.gl.domElement, 0, 0, w, h)
+        g.drawImage(document.querySelector('.museum-canvas canvas'), 0, 0, w, h)
+        const d = g.getImageData(0, 0, w, h).data
+        let light = 0
+        for (let q = 0; q < d.length; q += 4004) light += d[q] + d[q + 1] + d[q + 2]
+        if (light < 2000) return 'black'
         return c.toDataURL('image/jpeg', 0.97).split(',')[1]
       },
       pose,
       W,
       H,
-      i >= 0,
+      i >= 0 && !photograph,
     )
-    if (i >= 0) fs.writeFileSync(path.join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(jpg, 'base64'))
+    if (jpg === 'black') photograph = true
+    if (i >= 0 && photograph) {
+      // what the step has drawn is on the screen with the next picture of the browser
+      await p.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 97 })
+      if (i === 0) console.log('  photographing the page')
+    } else if (i >= 0) fs.writeFileSync(path.join(dir, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(jpg, 'base64'))
     if (i % 40 === 0) console.log('  picture', i, 'of', n)
   }
   await b.close()
-  ff('-framerate', String(FPS), '-i', path.join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '8', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', path.join(out, `${name}.mkv`))
+  ff('-framerate', String(FPS), '-i', path.join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '8', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-vf', 'scale=1920:1080:flags=lanczos:in_range=pc:out_range=tv:out_color_matrix=bt709', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', path.join(out, `${name}.mkv`))
   for (const [i, k] of [0, n >> 1, n - 1].entries()) fs.copyFileSync(path.join(dir, `${String(k).padStart(4, '0')}.jpg`), path.join(out, `${name}-${i + 1}.jpg`))
   fs.rmSync(dir, { recursive: true })
 }
