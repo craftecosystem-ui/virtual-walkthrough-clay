@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { ZONES, zoneAt } from '../../src/museum/config/layout'
 import { resolveCircle } from '../../src/museum/navigation/collision'
+import { findWay } from '../../src/museum/navigation/way'
 import { lookFrom, pointOn, spotIn } from '../../src/museum/navigation/mapSpot'
 
 /** Those drawn on the plan: the others lie over or under one of them. */
@@ -12,6 +13,7 @@ const R = MUSEUM.visitor.collisionRadius + 0.02
 test('a click on the map leads to the very spot that was clicked, in every room', () => {
   for (const room of ROOMS) {
     const s = room.spawn
+    const door = resolveCircle(s.x, s.z, R)
     let free = 0
     let exact = 0
     for (let i = -6; i <= 6; i++)
@@ -24,13 +26,13 @@ test('a click on the map leads to the very spot that was clicked, in every room'
         assert.ok(at, `${room.id}: nowhere to stand near ${x.toFixed(1)}, ${z.toFixed(1)}`)
         const still = resolveCircle(at.x, at.z, R - 0.01)
         assert.ok(Math.hypot(still.x - at.x, still.z - at.z) < 0.02, `${room.id}: set down in something`)
-        if (Math.hypot(p.x - x, p.z - z) > 1e-6) continue
+        // inside a hollow wall nobody can stand, for nobody gets there
+        if (Math.hypot(p.x - x, p.z - z) > 1e-6 || !(findWay(door, p)?.whole === true)) continue
         free++
         if (Math.hypot(at.x - x, at.z - z) < 1e-6) exact++
       }
     assert.ok(free > 3, `${room.id}: ${free} free spots`)
-    // the few that differ lie in a corner with no way out
-    assert.ok(exact >= free * 0.95, `${room.id}: ${exact} of ${free}`)
+    assert.equal(exact, free, room.id)
   }
 })
 
