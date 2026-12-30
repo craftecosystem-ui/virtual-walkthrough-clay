@@ -1,11 +1,12 @@
 /**
  * Sun shaft shaders (SPECTACLE F8): the column of light through the oculus and the dust in it.
  *
- * The column is a unit cylinder sheared along the light in the vertex shader: each generator
- * line leaves the opening at the collar top (y 22.2) and runs down along the light until it meets
- * the floor, the gallery ring's wall or the dome's shell, whichever comes first, so the back faces
- * (all that is drawn) always end inside the rotunda and the depth test against the architecture
- * stays honest.
+ * The column is a unit cylinder shaped in the vertex shader to the lit volume itself: each generator
+ * line leaves the lens the two openings leave (the collar's shadow on the lowest terrace's) just
+ * under the light-well and runs down along the light until it meets the floor, the gallery ring's
+ * wall or, a hand before it, the dome's shell, whichever comes first. The back faces (all that is
+ * drawn) stand in clear air at every height of the sun: a face behind the well or the coffers would
+ * lose the whole beam in front of it to the depth test, a jagged dark hole at the shaft's top.
  *
  * The fragment integrates the beam along the view ray from where it enters the column to the
  * back face, with a few samples: a sample is lit when its projections onto the oculus's lip and
@@ -36,9 +37,10 @@ float shaftEnd(vec3 a, vec3 L) {
   // the dome's interior face, where the line leaves the sphere
   vec3 oc = a - vec3(0.0, ${f(KEY.domeCentreY)}, 0.0);
   float b = -dot(oc, L);
-  float c = dot(oc, oc) - ${f((KEY.domeSphereR - 0.05) ** 2)};
+  float c = dot(oc, oc) - ${f((KEY.domeSphereR - 0.3) ** 2)};
   float ds = b * b - c;
-  float sDome = ds > 0.0 ? -b + sqrt(ds) : sFloor;
+  // (a line that misses the sphere runs into the terraces at once)
+  float sDome = ds > 0.0 ? -b + sqrt(ds) : 0.0;
   return max(min(sFloor, min(max(sWall, 0.0), max(sDome, 0.0))), 0.0);
 }
 `
@@ -46,10 +48,24 @@ float shaftEnd(vec3 a, vec3 L) {
 export const SHAFT_VERT = /* glsl */ `
 ${COMMON}
 varying vec3 vWorld;
+// from o (inside the opening's circle) along the unit direction u to its edge
+float toEdge(vec2 o, vec2 u) {
+  float b = dot(o, u);
+  return -b + sqrt(max(b * b - dot(o, o) + ${f((OC.r - 0.06) ** 2)}, 0.0));
+}
 void main() {
   // position: x, z on the unit circle (or the cap's centre), y = 0 at the opening … 1 at the end
-  vec3 a = vec3(position.x * ${f(OC.r)}, ${f(ROOF_Y1)}, position.z * ${f(OC.r)});
   vec3 L = normalize(uSunDir);
+  // the lens: the opening just under the well, and the collar's circle carried down onto it by the light
+  vec2 top = -L.xz / L.y * ${f(ROOF_Y1 - ROOF_Y0 + 0.05)};
+  vec2 mid = top * 0.5;
+  vec2 q = vec2(0.0);
+  float open = step(dot(mid, mid), ${f((OC.r - 0.06) ** 2)});
+  if (dot(position.xz, position.xz) > 0.25) {
+    vec2 u = normalize(position.xz);
+    q = u * min(toEdge(mid, u), toEdge(mid - top, u)) * open;
+  }
+  vec3 a = vec3(mid.x * open + q.x, ${f(ROOF_Y0 - 0.05)}, mid.y * open + q.y);
   vec3 p = a - L * (position.y * shaftEnd(a, L));
   vWorld = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -176,7 +192,7 @@ void main() {
   float near = exp(-dot(dv, dv) / 0.3);
   p += (uVisVel * 0.55 + normalize(dv + vec3(1e-3)) * length(uVisVel) * 0.25) * near;
   // fade at the ends of the beam and where the lace shades it
-  float ends = smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.9, 1.0, h)) * step(0.05, p.y);
+  float ends = smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.9, 1.0, h)) * step(0.05, p.y) * step(0.01, sEnd);
   float tw = pow(0.5 + 0.5 * sin(uTime * (0.6 + 1.6 * aSeed.w) + aSeed.w * 60.0), 6.0);
   vBright = ends * (0.25 + 0.75 * tw);
   vec4 mv = viewMatrix * vec4(p, 1.0);
