@@ -740,7 +740,7 @@ const rooms: SceneObjectConfig[] = [
     { slug: 'ph-folding-wooden-stool', dr: 0.0, da: 0, fp: [0.53, 0.55] as [number, number], h: 0.44 },
     { slug: 'ph-wooden-bucket-01', dr: -0.7, da: 0.9, fp: [0.37, 0.34] as [number, number], h: 0.55 },
     { slug: 'ph-wicker-basket-01', dr: 0.75, da: 1.1, fp: undefined, h: 0.12 },
-    { slug: 'ph-trowel-01', dr: 0.75, da: 1.6, fp: undefined, h: 0.1 },
+    { slug: 'ph-trowel-01', dr: 0.3, da: 1.6, fp: undefined, h: 0.1 },
     { slug: 'ph-wooden-spoon', dr: 0.62, da: 1.85, fp: undefined, h: 0.03 },
     { slug: 'ph-wooden-stool-01', dr: -0.55, da: -1.3, fp: [0.43, 0.44] as [number, number], h: 0.44 },
   ].map<SceneObjectConfig>((d, i) => ({

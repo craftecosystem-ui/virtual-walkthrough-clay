@@ -19,6 +19,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { atmosKey, injectAtmosphere } from '../lighting/atmosphere/inject'
+import { GLASS, isGlass } from './seeThrough'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export interface MergedModel {
@@ -134,10 +135,11 @@ function mergeScene(url: string, scene: THREE.Object3D): MergedModel {
     // three.js render every opaque object a second time into a transmission target, every
     // frame, for the whole scene. Plain alpha reads the same at gallery distance.
     const phys = material as THREE.MeshPhysicalMaterial
-    if (phys.transmission > 0) {
-      phys.transmission = 0
+    const glass = isGlass(phys.name, phys.transmission)
+    if (phys.transmission > 0) phys.transmission = 0
+    if (glass) {
       phys.transparent = true
-      phys.opacity = Math.min(phys.opacity, 0.35)
+      phys.opacity = Math.min(phys.opacity, GLASS)
       phys.depthWrite = false
     }
   }
