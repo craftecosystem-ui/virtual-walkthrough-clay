@@ -47,6 +47,7 @@ import { lathe } from '../models/kit'
 import { tinted } from '../models/modelMaterials'
 import { theatreHouseState } from '../models/theatreHouse'
 import { ZoneGroup } from '../navigation/zoneCulling'
+import { forTheRoomOnly } from './haatCloth'
 import { useSpectacle } from '../spectacle/settings'
 import { useMuseum } from '../state/store'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
@@ -261,6 +262,8 @@ function buildNorthWingMaterials(m: ReturnType<typeof useMaterials>, px: number)
   // the scrim over the lattice: a warm glow through the stars (never a view of blue sky), the
   // sun's light softened by it, so the floor takes a soft dapple (HaatDapple), not a disco grid
   const scrim = new THREE.MeshBasicMaterial({ name: 'haatScrim', color: '#ffcf96', side: THREE.FrontSide })
+  // seen from the room only, never over its walls
+  Object.assign(scrim, forTheRoomOnly)
   return { m, walls, ceilings, roof, meadow, vault: vaultMat, lattice: latticeMat, latticeDepth, clerestory, cove, pendant, skylight, dapple, scrim }
 }
 
