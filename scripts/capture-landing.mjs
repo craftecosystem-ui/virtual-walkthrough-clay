@@ -219,7 +219,7 @@ async function waitFor(fn, arg, ms = 20000) {
 async function setLang(label) {
   await click('.ui-lang .ui-icon-btn')
   await sleep(400)
-  await click('.ui-lang .ui-quality__opt', label)
+  await click('.ui-lang .ui-tongues__one', label)
   await sleep(800)
 }
 
