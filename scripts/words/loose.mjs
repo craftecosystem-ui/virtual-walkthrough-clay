@@ -30,6 +30,7 @@ const OUT = [
 const STAYS = {
   'src/museum/config/home.ts': ['The exhibition', 'What one can do', 'How to visit', 'For everyone', 'Presented by', 'The last picture'], // names of the sections, which only curators read
   'src/museum/content/artisans.ts': [/^Maker profile/], // stand-ins, never public
+  'src/museum/content/oldTexts.ts': [/./], // only compared with, never shown; tests/unit/old-texts.test.ts holds the list to its six sentences
   'src/museum/exhibits/motifs.ts': [/./], // names of the drawings, not shown
   'src/museum/models/artisan.tsx': [/./], // the stand-in of a place that is not in the museum yet; a curator's text replaces it
   'src/museum/models/credits.tsx': ['Indian Institute of Technology Kharagpur'], // for the tests of the logos, not shown
