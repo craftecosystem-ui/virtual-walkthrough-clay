@@ -317,6 +317,9 @@ const PRE = /* glsl */ `
 #endif
 `
 
+/** Where the lamps' light on coloured clay starts to be held (radiance: about 0.8 of white on the screen, just before the tone curve bleaches; nothing below it changes), and how slowly it still climbs. */
+const LAMP_HOLD = { knee: 0.7, soft: 0.12 }
+
 const POST = /* glsl */ `
 #ifdef USE_ATMOS
   {
@@ -425,6 +428,24 @@ const POST = /* glsl */ `
         atmosSpecCol += E * nl;
         atmosSpecDir += l * dot(E, vec3(0.3333));
         #endif
+      }
+    }
+    #endif
+    // 8. red clay under strong lamps keeps its hue: what the cones make of a coloured surface is held by one
+    // factor on all three channels once it nears white (a slow, endless shoulder, so the modelling stays), where
+    // the tone curve would bleach it to pink. Grey and white surfaces, and the scans with a key of their own
+    // (never the podium columns, which are architecture), take the light as it comes.
+    #if ATMOS_ACCENTS > 0 && (!defined(USE_ATMOS_KEY) || defined(USE_ATMOS_COVE))
+    {
+      vec3 dc = material.diffuseColor;
+      float hi = max(dc.r, max(dc.g, dc.b));
+      float hue = smoothstep(0.35, 0.7, 1.0 - min(dc.r, min(dc.g, dc.b)) / max(hi, 1e-4));
+      vec3 lampLit = atmosSpecCol * BRDF_Lambert(dc);
+      float peak = max(lampLit.r, max(lampLit.g, lampLit.b));
+      if (peak > ${f(LAMP_HOLD.knee)} && hue > 0.0) {
+        float held = mix(1.0, (${f(LAMP_HOLD.knee)} + ${f(LAMP_HOLD.soft)} * log(1.0 + (peak - ${f(LAMP_HOLD.knee)}) / ${f(LAMP_HOLD.soft)})) / peak, hue);
+        atmosIrr -= atmosSpecCol * (1.0 - held);
+        atmosSpecCol *= held;
       }
     }
     #endif

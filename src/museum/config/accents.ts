@@ -74,6 +74,8 @@ const wareGain = (zone: string) => DARK_WARE_GAIN[zone] ?? 1
 
 /** The light on the pieces themselves (podiums, plinths, the Herd, the Wine Hall): four times the first design's, so they read clearly. */
 const PIECE_GAIN = 4.05
+/** The rock of the Earth Room is a setting, not a piece: a third of that, or its pale bands bleach to white. */
+const ROCK_GAIN = 1.35
 
 export { SCONCE }
 
@@ -381,7 +383,7 @@ export function objectAccent(o: SceneObjectConfig): Accent | null {
     colorK: COOL_KEY.has(o.kind) ? 4500 : GALLERY_K[o.zone] ?? (o.zone === 'sphere-well' ? 2700 : o.zone === 'annex' ? 3300 : 3000),
     // ≈ 3 at a piece (4.5 at a big one) whatever the throw: a clear pool over the dark ground
     // the workshop's figure and masks: a stronger cool key (a studio's north light), kept first on the low tiers' few slots
-    intensity: (big ? 4.5 : 3) * PIECE_GAIN * d * d * wareGain(o.zone) * (COOL_KEY.has(o.kind) ? 1.8 : 1),
+    intensity: (big ? 4.5 : 3) * (o.kind === 'eroded-formation' ? ROCK_GAIN : PIECE_GAIN) * d * d * wareGain(o.zone) * (COOL_KEY.has(o.kind) ? 1.8 : 1),
     weight: COOL_KEY.has(o.kind) ? 8 : Math.min(6, 1 + h + foot * 0.5),
     fixture: fixture ?? 'track',
     stemTo,
