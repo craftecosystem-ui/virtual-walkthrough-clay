@@ -34,19 +34,21 @@ p.on('requestfailed', (r) => { if (r.method() === 'GET' && big.test(new URL(r.ur
 await wait(5000)
 const come = () => p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
 await come().catch((e) => { if (!/NETWORK_CHANGED/.test(e.message)) throw e; return come() })
-let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missing = null, whole = 0, idle = 0
+let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missing = null, podiums = null, whole = 0, idle = 0
 // on past the door, until nothing comes any more: only then is everything there that was meant to be downloaded ahead
 for (let k = 0; !whole && Date.now() - t0 < Number(minutes) * 60000; k++) {
   await wait(10000)
-  const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
+  const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__missing?.(11.6, 4.6).length ?? null } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
   if (!enter) { still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still) }
   if (look?.button) button ||= s; if (look?.made) made ||= s; if (!enter && /^(ready|entered)/.test(look?.phase)) { enter = s; missing = look.missing }
+  // so long somebody in a hurry needs to the podiums
+  if (enter && podiums === null && s >= enter + 23 && look) podiums = look.podiums
   idle = enter && now - before < 60000 ? idle + 1 : 0; if (idle >= 3) whole = s - 30
   if (k % 3 === 0 || enter === s) console.log(`${String(s).padStart(4)} s  ${look?.phase ?? 'busy'}  ${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
   before = now
 }
 const both = [...asked].filter(([, [f, s]]) => f && s).map(([k]) => k), MB = +((came() - began) / 1e6).toFixed(1)
-console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10 }))
+console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10 }))
 for (const l of [...both.slice(0, 8).map((k) => `at both: ${k}`), ...lost.slice(0, 8), ...new Set(said)].slice(0, 30)) console.log('  ', l)
 await Promise.race([b.close(), wait(5000)])
-process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing) ? 1 : 0)
+process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing || podiums) ? 1 : 0)

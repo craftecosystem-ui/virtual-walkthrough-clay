@@ -103,8 +103,9 @@ export function doorWait(left: readonly { bytes: number; due: number }[], rate: 
  */
 export class Pace {
   private marks: { at: number; bytes: number }[] = []
-  private first: { at: number; bytes: number } | null = null
   private skip = 0
+  /** `began`: when the first file was asked for, in ms. Not when the first byte was seen: a page that stood still till then sees megabytes at once. */
+  constructor(private began: number) {}
   /** `at` in ms, `bytes` all that has come by then. */
   look(at: number, bytes: number): number {
     const last = this.marks.at(-1)
@@ -112,9 +113,8 @@ export class Pace {
     if (this.skip > 0) { this.skip--; this.marks = [] }
     this.marks.push({ at, bytes })
     if (this.marks.length > 2 * CLEAR) this.marks.shift()
-    if (!this.first && bytes > 0) this.first = { at, bytes: 0 }
-    const over = (a: { at: number; bytes: number } | null | undefined) => (a && at > a.at ? ((bytes - a.bytes) * 1000) / (at - a.at) : 0)
-    return Math.max(over(this.first), this.marks.length > CLEAR ? over(this.marks[0]) : 0)
+    const over = (a: { at: number; bytes: number }) => (at > a.at ? ((bytes - a.bytes) * 1000) / (at - a.at) : 0)
+    return Math.max(over({ at: this.began, bytes: 0 }), this.marks.length > CLEAR ? over(this.marks[0]) : 0)
   }
 }
 
@@ -151,7 +151,8 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   const get = useModelDownload.getState
   set({ total: files.length, settled: false })
 
-  const pace = new Pace()
+  const began = performance.now()
+  const pace = new Pace(began)
   const got = new Map<string, number>()
 
   const fetchOne = async ({ url }: ModelFile) => {
@@ -192,7 +193,6 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   }
   for (let i = 0; i < AT_FIRST; i++) void lane(i)
 
-  const began = performance.now()
   const id = setInterval(() => {
     const now = performance.now()
     let bytes = 0

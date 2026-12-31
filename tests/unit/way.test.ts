@@ -143,7 +143,7 @@ describe('the picture and its models', () => {
   })
 
   it('a quick line is not taken for a slow one because the page was busy, nor what piled up meanwhile for its speed', () => {
-    const p = new Pace(), looks: [number, number][] = []
+    const p = new Pace(0), looks: [number, number][] = []
     // 20 s in which the page is held 5 s at a time and takes in 1 MB after each, then it is free on a line of 8 MB a second
     let at = 0, bytes = 0
     for (let k = 0; k < 4; k++) { at += 5000; bytes += 1e6; looks.push([at, bytes]) }
@@ -155,5 +155,12 @@ describe('the picture and its models', () => {
     at += 5000; bytes += 10e6; p.look(at, bytes)
     for (let k = 0; k < 20; k++) { at += 250; bytes += 0.5e6; rate = p.look(at, bytes) }
     assert.ok(rate < 3e6, `${rate}`)
+  })
+
+  it('what a page finds when it first looks after standing still is no measure of the line', () => {
+    const p = new Pace(0)
+    // 17 s on a line of 3 Mbit/s before the first look, then a look every quarter of a second
+    let bytes = 17 * 375e3
+    for (let k = 0; k < 40; k++) { const rate = p.look(17000 + 250 * k, bytes); assert.ok(rate < 4e5, `${rate} at look ${k}`); bytes += 0.25 * 375e3 }
   })
 })
