@@ -1871,8 +1871,10 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
 
 /* Account chip -------------------------------------------------------- */
 
+/* its menu lies over the bar, which stands under the button on a phone and took the presses */
 .ui-account {
   position: relative;
+  z-index: 1;
 }
 
 .ui-account__chip {
