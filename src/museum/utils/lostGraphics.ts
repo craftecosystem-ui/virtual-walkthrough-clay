@@ -5,6 +5,7 @@
  * this browser cannot show it (App.tsx). The lower level holds for this visit only: the visitor's own choice stays.
  * A browser may also refuse the graphics for a while, as after its graphics process has fallen over in an earlier visit: then the
  * page asks again by itself, and only after a quarter of a minute says that it cannot be shown; behind that notice it goes on asking.
+ * Whoever then loads the page again stands where they stood: the place is kept for this browser tab until they are inside.
  */
 import { QUALITY_ORDER, type QualityTier } from '../config/quality'
 
@@ -25,4 +26,45 @@ export async function graphicsBack(has: () => boolean, wanted: () => boolean, pa
     if (has()) return true
   }
   return false
+}
+
+/** Where a visitor stood when the graphics were lost (angles in radians), and the level to go on at. */
+export interface Place {
+  x: number
+  z: number
+  yaw: number
+  pitch: number
+  tier: QualityTier
+}
+const PLACE = 'museum.place'
+/** An older place is no longer the same visit. */
+const PLACE_MS = 30 * 60000
+
+/** This page took a kept place: a link to a work that brought the visitor in at first does not lead them away again. */
+export const cameBack = { yes: false }
+
+export function keepPlace(p: Place, now = Date.now()) {
+  try {
+    sessionStorage.setItem(PLACE, JSON.stringify({ ...p, at: now }))
+  } catch {
+    /* then they begin at the entrance */
+  }
+}
+
+export function placeKept(now = Date.now()): Place | null {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(PLACE) ?? 'null') as (Place & { at: number }) | null
+    const good = !!p && [p.x, p.z, p.yaw, p.pitch].every(Number.isFinite) && QUALITY_ORDER.includes(p.tier) && now - p.at < PLACE_MS
+    return good ? { x: p.x, z: p.z, yaw: p.yaw, pitch: p.pitch, tier: p.tier } : null
+  } catch {
+    return null
+  }
+}
+
+export function forgetPlace() {
+  try {
+    sessionStorage.removeItem(PLACE)
+  } catch {
+    /* nothing was kept */
+  }
 }

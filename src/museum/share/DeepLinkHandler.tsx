@@ -14,6 +14,7 @@ import { goToItem } from '../tour/navigate'
 import { useTour } from '../tour/engine'
 import { itemSummary } from '../ui/items'
 import { travel } from '../ui/Minimap'
+import { cameBack } from '../utils/lostGraphics'
 import { parseDeepLink, type DeepLink } from './deepLink'
 
 function follow(link: DeepLink) {
@@ -48,6 +49,8 @@ export function DeepLinkHandler() {
     const t = window.setTimeout(() => {
       if (initialDone) return
       initialDone = true
+      // back after the graphics were lost: they stay where they stood
+      if (cameBack.yes) return
       if (!parseDeepLink(window.location.hash)) return
       // a shared link skips the cinematic arrival flight
       if (useArrival.getState().active) {

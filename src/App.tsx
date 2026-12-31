@@ -9,7 +9,7 @@ import { MUSEUM } from './museum/config/museum'
 import { autoBounds, dprFloor, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
-import { useArrival } from './museum/navigation/ArrivalFlight'
+import { suppressArrival, useArrival } from './museum/navigation/ArrivalFlight'
 import { useMuseum } from './museum/state/store'
 import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
@@ -20,7 +20,7 @@ import { hasWebGL, WebGLUnsupported } from './museum/ui/WebGLUnsupported'
 import { ErrorBoundary } from './museum/utils/ErrorBoundary'
 import { getLang, numberIn, tr, useT } from './museum/i18n'
 import { reportError } from './museum/utils/errorReporter'
-import { graphicsBack, LATER, levelAfterLoss, SOON } from './museum/utils/lostGraphics'
+import { cameBack, forgetPlace, graphicsBack, keepPlace, LATER, levelAfterLoss, placeKept, SOON } from './museum/utils/lostGraphics'
 import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 import { setSpectacleOff } from './museum/spectacle/settings'
 
@@ -31,6 +31,15 @@ declare global {
   }
 }
 window.__museum = { teleport, visitor, store: useMuseum, culling }
+
+// The graphics were lost for good and the page was loaded again: the visitor goes on where they stood, at the level that was left
+const kept = placeKept()
+if (kept) {
+  Object.assign(visitor, { x: kept.x, z: kept.z, yaw: kept.yaw, pitch: kept.pitch })
+  useMuseum.setState({ tier: kept.tier })
+  cameBack.yes = true
+  suppressArrival()
+}
 
 /**
  * Adaptive quality, for "Auto" only: a level the visitor picked is pinned, whatever the frame rate.
@@ -139,10 +148,13 @@ export default function App() {
       wanted = false
     }
   }, [graphics, lost])
+  // the picture is there again: the next page begins at the entrance as ever
+  useEffect(() => {
+    if (entered && compiled) forgetPlace()
+  }, [entered, compiled])
 
-  if (graphics === 'no' || lost) return <WebGLUnsupported />
+  if (graphics === 'no' || lost) return <WebGLUnsupported inside={entered} />
 
-  const s = MUSEUM.visitor.start
   return (
     <>
       <div className="museum-canvas">
@@ -162,7 +174,9 @@ export default function App() {
               toneMapping: THREE.NeutralToneMapping,
               toneMappingExposure: LIGHTING.exposure,
             }}
-            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
+            // where the visitor stands, not at the start: no picture runs while a scene is made ready, so nothing else would move the camera there, and after a loss
+            // or another level it would be the forecourt that is made ready and not the room they are in (effects/Precompile.tsx)
+            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [visitor.x, MUSEUM.visitor.eyeHeight, visitor.z], rotation: [visitor.pitch, visitor.yaw, 0, 'YXZ'] }}
             onCreated={({ gl }) => {
               if (window.__museum) window.__museum.gl = gl
               // asking the driver whether each program is sound makes the page wait for it: the tests do that, not the visit
@@ -175,6 +189,7 @@ export default function App() {
                 answered = true
                 const { tier, rebuilt, rebuildAt } = useMuseum.getState()
                 const next = levelAfterLoss(tier, rebuilt)
+                if (useMuseum.getState().phase === 'entered') keepPlace({ x: visitor.x, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch, tier: next ?? levelAfterLoss(tier, false) ?? tier })
                 reportError(new Error(next ? `WebGL context lost, picture built anew (${tier} to ${next})` : 'WebGL context lost again'), { kind: 'webgl' })
                 if (!next) return setLost(true)
                 if (!hasWebGL()) setGraphics('asking')
@@ -185,8 +200,8 @@ export default function App() {
                 e.preventDefault()
                 // R3F disposes (and deliberately loses) the old context whenever the Canvas
                 // remounts — e.g. on a quality change. Only a loss on the LIVE canvas is a genuine GPU
-                // failure; the browser gets 3 s to give the graphics back.
-                window.setTimeout(answer, 3000)
+                // failure; the picture is built anew in any case, so a second for the browser to come to itself is enough.
+                window.setTimeout(answer, 1000)
               })
             }}
           >

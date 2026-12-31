@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { useMuseum } from '../../src/museum/state/store'
-import { graphicsBack, LATER, levelAfterLoss, SOON } from '../../src/museum/utils/lostGraphics'
+import { forgetPlace, graphicsBack, keepPlace, LATER, levelAfterLoss, placeKept, SOON } from '../../src/museum/utils/lostGraphics'
 
 it('goes one level down, stays on Low, and gives up the second time', () => {
   assert.equal(levelAfterLoss('ultra', false), 'high')
@@ -40,4 +40,25 @@ it('graphics refused at first are asked for again, with growing pauses, and no l
   // the door would open by itself after 40 s of silence; the notice has to come first, and what follows has to outlast Chrome's two minutes
   assert.ok(SOON.reduce((a, b) => a + b) < 40000)
   assert.ok(LATER.reduce((a, b) => a + b) > 120000)
+})
+
+it('the place is kept for the page that is loaded again, half an hour at most, and nothing broken is taken for one', () => {
+  const kept = new Map<string, string>(), g = globalThis as { sessionStorage?: unknown }, before = g.sessionStorage
+  g.sessionStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }
+  try {
+    const place = { x: 11.6, z: 4.6, yaw: -1.7, pitch: 0.1, tier: 'medium' as const }
+    assert.equal(placeKept(0), null)
+    keepPlace(place, 1000)
+    assert.deepEqual(placeKept(2000), place)
+    assert.equal(placeKept(1000 + 31 * 60000), null)
+    kept.set('museum.place', '{"x":null,"z":1,"yaw":0,"pitch":0,"tier":"high","at":1000}')
+    assert.equal(placeKept(2000), null)
+    kept.set('museum.place', 'no')
+    assert.equal(placeKept(2000), null)
+    keepPlace(place, 1000)
+    forgetPlace()
+    assert.equal(placeKept(2000), null)
+  } finally {
+    g.sessionStorage = before
+  }
 })

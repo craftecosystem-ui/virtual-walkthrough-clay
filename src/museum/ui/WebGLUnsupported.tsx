@@ -14,7 +14,8 @@ export function hasWebGL(): boolean {
   }
 }
 
-export function WebGLUnsupported() {
+/** `inside`: the graphics were there and were taken away; loading the page again brings the visitor back to where they stood. */
+export function WebGLUnsupported({ inside = false }: { inside?: boolean }) {
   const t = useT()
   return (
     <div className="ui-nogl" role="alert">
@@ -25,16 +26,18 @@ export function WebGLUnsupported() {
         </div>
         <h1 className="ui-nogl__title">{t('site.name')}</h1>
         <p>
-          {t('nogl.text')}
+          {t(inside ? 'stopped.text' : 'nogl.text')}
         </p>
-        <ul>
-          <li>{t('nogl.tip1')}</li>
-          <li>{t('nogl.tip2')}</li>
-          <li>{t('nogl.tip3')}</li>
-        </ul>
+        {!inside && (
+          <ul>
+            <li>{t('nogl.tip1')}</li>
+            <li>{t('nogl.tip2')}</li>
+            <li>{t('nogl.tip3')}</li>
+          </ul>
+        )}
         <p>
           <button type="button" className="ui-btn ui-btn--ghost" onClick={() => window.location.reload()}>
-            {t('nogl.again')}
+            {t(inside ? 'update.now' : 'nogl.again')}
           </button>
         </p>
       </div>
