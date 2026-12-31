@@ -1,7 +1,7 @@
 /**
  * A browser that refuses the graphics at first, or takes them away: the museum has to come up by itself.
  *   node scripts/look/refused.mjs <address> [tier]
- * Three visits: refused for 5 s (the loading screen stays, no notice), refused for 30 s (the notice with its button comes, then the museum), and taken away once inside, with the graphics refused for 5 s after it.
+ * Three visits: refused for 5 s (the loading screen stays, no notice), refused for 30 s (the notice with its button comes, then the museum), and taken away once inside, with the graphics refused for 5 s from the moment the page asks for new ones (a page that draws in software may take long to ask).
  */
 import pp from 'puppeteer-core'
 
@@ -13,7 +13,7 @@ for (const [name, refuse, lose] of [['refused for 5 s', 5, 0], ['refused for 30 
   await p.evaluateOnNewDocument((s) => {
     window.__shut = performance.now() + s * 1000; window.__no = 0; window.__notice = 0
     const of = HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext = function (k, ...a) { if (/webgl/.test(k) && performance.now() < window.__shut) { window.__no++; return null } return of.call(this, k, ...a) }
+    HTMLCanvasElement.prototype.getContext = function (k, ...a) { if (/webgl/.test(k) && performance.now() < window.__shut) { window.__no++; if (window.__then) { window.__shut = performance.now() + window.__then; window.__then = 0 } return null } return of.call(this, k, ...a) }
     setInterval(() => { if (document.querySelector('.ui-nogl')) window.__notice ||= Math.round(performance.now() / 1000) }, 200)
   }, refuse)
   const t0 = Date.now(), look = () => p.evaluate(() => { const s = window.__museum?.store.getState(); return { phase: s?.phase, compiled: !!s?.sceneCompiled, tier: s?.tier, refused: window.__no, notice: window.__notice, button: !!document.querySelector('.ui-nogl button'), canvas: !!document.querySelector('.museum-canvas canvas') } })
@@ -24,7 +24,7 @@ for (const [name, refuse, lose] of [['refused for 5 s', 5, 0], ['refused for 30 
   const door = Math.round((Date.now() - t0) / 1000)
   if (good && lose) {
     await p.evaluate(() => window.__museum.store.getState().setPhase('entered')); await wait(3000)
-    await p.evaluate((n) => { window.__was = window.__museum.gl; window.__shut = performance.now() + (n + 4) * 1000; window.__was.getContext().getExtension('WEBGL_lose_context').loseContext() }, lose)
+    await p.evaluate((n) => { window.__was = window.__museum.gl; window.__shut = Infinity; window.__then = n * 1000; window.__was.getContext().getExtension('WEBGL_lose_context').loseContext() }, lose)
     good = await until((x) => x.refused > 0 && x.compiled && x.canvas, 400) && await p.evaluate(() => window.__museum.gl !== window.__was && !window.__museum.gl.getContext().isContextLost())
   }
   good &&= (refuse || lose ? s.refused > 0 : true) && (refuse === 30 ? !!s.notice && !!seen : !s.notice)
