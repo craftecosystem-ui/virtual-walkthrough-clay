@@ -42,7 +42,7 @@ for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
   }
   if (way === 'keys') await p.keyboard.up('w')
   if (touch) await p.touchscreen.touchEnd()
-  const r = await p.evaluate(() => { const w = window.__held, h = w.rows.filter((q) => q[2]); return { heldFor: +(h.length / 10).toFixed(1), heldAt: h.length ? [h[0][1], h.at(-1)[1]] : null, moved: h.length ? +(Math.max(...h.map((q) => q[1])) - Math.min(...h.map((q) => q[1]))).toFixed(2) : null, veils: w.veils, paused: w.paused, jumped: w.jumped, z: +window.__museum.visitor.z.toFixed(1) } })
+  const r = await p.evaluate(() => { const w = window.__held, h = w.rows.filter((q) => q[2]), places = []; w.rows.forEach((q, i) => { if (q[2]) w.rows[i - 1]?.[2] ? (places.at(-1)[1] = q[1]) : places.push([q[1], q[1]]) }); return { heldFor: +(h.length / 10).toFixed(1), places, moved: +Math.max(0, ...places.map((q) => Math.abs(q[0] - q[1]))).toFixed(2), veils: w.veils, paused: w.paused, jumped: w.jumped, z: +window.__museum.visitor.z.toFixed(1) } })
   const good = r.heldFor > 0 && r.moved < 0.6 && !r.veils && !r.paused && !r.jumped && r.z <= PAST + 0.1
   if (!good) red = 1
   console.log(JSON.stringify({ name: 'held', way, good, seconds: Math.round((Date.now() - t0) / 1000), ...r }))
