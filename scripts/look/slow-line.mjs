@@ -58,7 +58,7 @@ const seconds = () => Math.round((Date.now() - t0) / 1000)
 /** Presses once and never again: the visitor goes in by themselves, or this visit fails. */
 const hurry = async () => {
   fs.mkdirSync('slow-pictures', { recursive: true })
-  while (!pressed) { await wait(1000); if (await p.evaluate(() => { const b = document.querySelector('.ui-entry__skip'); if (!b?.checkVisibility()) return false; b.click(); return true }).catch(() => false)) pressed = seconds() }
+  while (!pressed) { await wait(1000); if (await p.evaluate(() => { const b = document.querySelector('.ui-entry__skip'); if (!b?.checkVisibility({ visibilityProperty: true })) return false; b.click(); return true }).catch(() => false)) pressed = seconds() }
   while (!inside) { await wait(1000); if (await p.evaluate(() => window.__museum?.store.getState().phase === 'entered').catch(() => false)) inside = seconds() }
   await wait(4000)
   await p.screenshot({ path: `slow-pictures/${tier}-first.jpg`, quality: 80 }).catch(() => {})
@@ -118,7 +118,7 @@ let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missi
 // on past the door, until nothing comes any more: only then is everything there that was meant to be downloaded ahead
 for (let k = 0; (!whole || !looked || (name === 'new' && !podiums)) && Date.now() - t0 < Number(minutes) * 60000; k++) {
   await wait(10000)
-  const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__walk?.missing ?? null, own: +(window.__walk?.own ?? 0).toFixed(1), at: window.__walk?.at } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
+  const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility({ visibilityProperty: true }), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__walk?.missing ?? null, own: +(window.__walk?.own ?? 0).toFixed(1), at: window.__walk?.at } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
   // an idle line counts only when more came after it: at the end all is here, and a machine without a graphics card builds for a minute more
   if (!enter) { if (now - before < 20000) still++; else { stood = Math.max(stood, still); still = 0 } }
   if (look?.button) button ||= s; if (look?.made) made ||= s; if (!enter && /^(ready|entered)/.test(look?.phase)) {

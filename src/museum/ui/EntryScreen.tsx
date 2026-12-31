@@ -48,6 +48,19 @@ const TIPS_TOUCH: DictKey[] = ['entry.tip1Touch', 'entry.tip3', 'entry.tip2Touch
 type Step = 0 | 1 | 2
 const STEPS: DictKey[] = ['entry.stepTextiles', 'entry.stepLight', 'entry.stepReady']
 
+/** One of several lines is shown; the room of the largest is kept from the first moment, so that nothing on the screen grows, shrinks or moves when they change. */
+function OneOf({ lines, at, className }: { lines: string[]; at: number; className?: string }) {
+  return (
+    <span className={`ui-entry__oneof${className ? ` ${className}` : ''}`}>
+      {lines.map((line, i) => (
+        <span key={i} className={i === at ? 'is-on' : undefined} aria-hidden={i !== at || undefined}>
+          {line}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 /** A pot rises on a turning wheel head, its throwing lines running round (pure SVG + CSS). */
 function ThrowMotif() {
   // A round-bellied pot, base on the wheel head at y = 80 (outline, then the shoulder and rim).
@@ -222,15 +235,12 @@ export function EntryScreen() {
   const pct = Math.round(shown)
   const coarse = isCoarse()
   const step: Step = ready ? 2 : assetsDone ? 1 : 0
-  const label = ready
-    ? t('entry.phaseReady')
-    : assetsDone
-      ? t('entry.phaseLight')
-      : total === 0
-        ? t('entry.phaseOpening')
-        : t('entry.phaseTextiles')
+  const phases: DictKey[] = ['entry.phaseOpening', 'entry.phaseTextiles', 'entry.phaseLight', 'entry.phaseReady']
+  const at = ready ? 3 : assetsDone ? 2 : total === 0 ? 0 : 1
+  const label = t(phases[at])
   const tips = coarse ? TIPS_TOUCH : TIPS_DESKTOP
-  const tipKey = tips[tipIndex % tips.length]
+  // the way in without waiting; its room is kept while it is not offered
+  const skippable = slow > 0 && (!rest.settled || rest.skipped)
 
   return (
     <div
@@ -310,7 +320,7 @@ export function EntryScreen() {
                   aria-label={t('entry.loading')}
                 >
                   <div className="ui-progress__meta" aria-hidden="true">
-                    <span className="ui-progress__label">{label}</span>
+                    <OneOf className="ui-progress__label" lines={phases.map((k) => t(k))} at={at} />
                     <span className="ui-progress__pct">
                       {!assetsDone && !rest.settled && mb > 0
                         ? t('unit.mb', { n: Math.round(mb) })
@@ -332,16 +342,15 @@ export function EntryScreen() {
                 </div>
                 <p className="ui-entry__tip">
                   <span className="ui-entry__tip-label">{t('entry.tipLabel')}</span>
-                  <span key={tipKey} className="ui-entry__tip-text">
-                    {t(tipKey)}
-                  </span>
+                  <OneOf className="ui-entry__tip-text" lines={tips.map((k) => t(k))} at={tipIndex % tips.length} />
                 </p>
-                {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || assetPct > 80) ? 'entry.slower' : 'entry.slow')}</p>}
-                {slow > 0 && (!rest.settled || rest.skipped) && (
-                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={goInSoon} disabled={rest.skipped}>
-                    {t('entry.skipDownload')}
-                  </button>
-                )}
+                <p className="ui-entry__wait">
+                  {/* "Almost there" only when it is */}
+                  <OneOf lines={[t('entry.slow'), t('entry.slower')]} at={slow === 0 ? -1 : slow > 1 && (assetsDone || assetPct > 80) ? 1 : 0} />
+                </p>
+                <button type="button" className={`ui-btn ui-btn--ghost ui-entry__skip${skippable ? ' is-on' : ''}`} onClick={goInSoon} disabled={rest.skipped || !skippable}>
+                  {t('entry.skipDownload')}
+                </button>
               </div>
             ) : (
               <div className="ui-entry__actions">

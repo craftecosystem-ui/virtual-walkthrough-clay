@@ -346,6 +346,20 @@
 
 .ui-entry__tip-text {
   text-align: start;
+}
+
+/* one of several lines is shown, the room of the largest is kept: nothing moves when they change */
+.ui-entry__oneof {
+  display: inline-grid;
+}
+.ui-entry__oneof > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.ui-entry__oneof > .is-on {
+  visibility: visible;
+}
+.ui-entry__tip-text > .is-on {
   animation: ui-rise-sm 0.6s var(--ease) both;
 }
 
@@ -353,11 +367,18 @@
   margin: 0;
   font-size: 11.5px;
   color: rgba(111, 102, 92, 0.85);
+}
+.ui-entry__wait .is-on {
   animation: ui-fade-in 0.8s var(--ease) both;
 }
 
+/* its room is kept from the first moment */
 .ui-entry__skip {
   margin-top: 14px;
+  visibility: hidden;
+}
+.ui-entry__skip.is-on {
+  visibility: visible;
 }
 
 .ui-entry__note {
@@ -524,6 +545,6 @@
 
 .ui-entry.is-still .ui-progress__bar::after,
 .ui-entry.is-still .ui-entry__inner,
-.ui-entry.is-still .ui-entry__tip-text {
+.ui-entry.is-still .ui-entry__tip-text > .is-on {
   animation: none;
 }

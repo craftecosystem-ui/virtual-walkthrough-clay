@@ -38,7 +38,7 @@ try {
     const page = await context.newPage()
     await page.emulateNetworkConditions({ download: 2.5e6, upload: 1e6, latency: 40 })
     await page.goto(`${base}/gallery?static&noarrival&noanalytics&quality=medium`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    const skip = await page.waitForSelector('.ui-entry__skip', { timeout: 60000 }).catch(() => null)
+    const skip = await page.waitForSelector('.ui-entry__skip', { visible: true, timeout: 60000 }).catch(() => null)
     const figure = await page.$eval('.ui-progress__pct', (e) => e.textContent).catch(() => '')
     await page.screenshot({ path: path.join(out, 'visit-loading.png') })
     say(!!skip && /\d+ \/ \d+ MB/.test(figure), `the loading screen says "${figure}" and offers to go in`)
