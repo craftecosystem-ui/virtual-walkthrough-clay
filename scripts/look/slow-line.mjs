@@ -68,9 +68,11 @@ const hurry = async () => {
     if (!m.store.getState().mapOpen) m.store.getState().setMapOpen(true)
     return new Promise((k) => setTimeout(() => {
       const room = [...document.querySelectorAll('.ui-map__svg [role="button"]')].find((e) => /Gallery A/.test(e.getAttribute('aria-label') ?? '')), t = performance.now(), v = (window.__veil = { room: !!room, down: false, lifted: null, said: [] })
-      const look = () => { const on = document.querySelector('.ui-fade.is-on'), n = on?.querySelector('p')?.textContent, s = +((performance.now() - t) / 1000).toFixed(1); if (n && v.said.at(-1)?.[1] !== n) v.said.push([s, n]); if (on) v.down = true; if (!on && v.down) v.lifted = s; else requestAnimationFrame(look) }
+      // told by the page itself: between two pictures of a page that draws in software a whole veil can pass
+      const look = () => { const on = document.querySelector('.ui-fade.is-on'), n = on?.querySelector('p')?.textContent, s = +((performance.now() - t) / 1000).toFixed(1); if (n && v.said.at(-1)?.[1] !== n) v.said.push([s, n]); if (on) v.down = true; else if (v.down) v.lifted ??= s }
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] })
       // chosen with the keyboard: one arrives at the room's own place
-      room?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); requestAnimationFrame(look); k(!!room)
+      room?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); k(!!room)
     }, 500))
   })
   if (!byMap) await p.evaluate(() => window.__museum.teleport(11.6, 6.6, 0, 0))

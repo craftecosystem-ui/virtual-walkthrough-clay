@@ -1,3 +1,5 @@
+// before anything that may start a worker
+import './museum/utils/ownWorkers'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
