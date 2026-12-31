@@ -90,6 +90,15 @@
   outline-offset: 2px;
 }
 
+.inspect-coming {
+  position: absolute;
+  inset: 50% 1rem auto;
+  margin: 0;
+  text-align: center;
+  color: #4a382c;
+  pointer-events: none;
+}
+
 .inspect-hint {
   position: absolute;
   left: 0;

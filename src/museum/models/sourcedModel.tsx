@@ -11,8 +11,8 @@
  * The object's height (config.height, else the registry's) fits the model; origin at the base
  * centre, front +z as authored.
  *
- * Loading never shows a hole: until the GLB arrives (or if it fails) a soft clay silhouette of
- * the registry's bounding box stands in its place. Files stream by zone: the models of the
+ * Nothing stands in for a work that has not come (or has failed): its stand is empty, and it fades in when it is here
+ * (coming.ts). Files stream by zone: the models of the
  * visitor's zone and of the zones seen from it load first, the entrance's during the entry
  * screen, the rest once the visit has settled (`SourcedStreamer`, mounted by the crafts mount).
  *
@@ -37,7 +37,10 @@ import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, letGoOfModel, preloadModel, useMergedModel } from './GLTFModel'
 import { copiesFile, fullWithin, more, nearestWhole } from './copiesFile'
-import { lathe } from './kit'
+import { useComing } from './useComing'
+import { bringFirst, standsBack } from './modelDownload'
+import { compileForFrames, throughComposer } from '../effects/compileFor'
+import { caughtUp, drawAlone, isDrawable, smallTarget } from '../effects/firstDraw'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { str, type ModelProps } from './types'
@@ -110,11 +113,16 @@ export function useStreamed(zone: ZoneId, inScene: boolean): boolean {
 export function SourcedStreamer() {
   const phase = useMuseum((s) => s.phase)
   const acc = useRef(0)
+  const at = useRef<ZoneId | undefined>(undefined)
   useFrame((_, dt) => {
     acc.current += dt
-    if (acc.current < 0.4 || wanted === null) return
+    if (acc.current < 0.4) return
     acc.current = 0
     const here = perchZone() ?? zoneAt(visitor.x, visitor.z)?.id
+    // the room one walks into comes before all that is only fetched ahead
+    if (phase === 'entered' && here !== at.current) bringFirst(visitor.x, visitor.z)
+    if (phase === 'entered') at.current = here
+    if (wanted === null) return
     if (here) want(ZONE_VISIBILITY[here] ?? [here])
     if (!perchZone()) want(seenFrom(visitor.x, visitor.z))
   })
@@ -159,13 +167,16 @@ function pump() {
     let best = ''
     let bd = Infinity
     for (const [k, w] of waiting) {
+      // one of another room that has not come yet: asking for it here would take the line from the room one stands in
+      if (standsBack(k.slice(0, k.indexOf('|')), visitor.x, visitor.z)) continue
       const d = Math.hypot(w.x - visitor.x, w.z - visitor.z)
       if (d < bd) {
         bd = d
         best = k
       }
     }
-    const w = waiting.get(best)!
+    const w = waiting.get(best)
+    if (!w) return
     waiting.delete(best)
     loading.set(best, now)
     w.grant()
@@ -199,6 +210,19 @@ function useLoadTicket(key: string, position: [number, number, number], active: 
   return [granted || !queued, again]
 }
 
+/** One draw of a hidden work by itself. */
+function firstDraw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, g: THREE.Group) {
+  const things = new Set<THREE.Object3D>(), target = smallTarget(throughComposer())
+  g.traverse((o) => void (isDrawable(o) && things.add(o)))
+  g.visible = true
+  try {
+    drawAlone(gl, scene, camera, things, target)
+  } finally {
+    g.visible = false
+    target?.dispose()
+  }
+}
+
 /**
  * Shows its children only once their programs are compiled (KHR_parallel_shader_compile, off the main thread), the
  * shared light engine patched in first (lighting/atmosphere/inject.ts): a streamed model never compiles on its first
@@ -222,11 +246,15 @@ function Shown({ ticket, show = true, onReady, children }: { ticket: string; sho
     }
     try {
       injectAtmosphereTree(g, gl)
-      // compileAsync walks visible objects, synchronously, before its promise: hidden again right after
+      // walks the visible objects at once, before its promise: hidden again right after
       g.visible = true
-      const p = gl.compileAsync(g, camera, scene)
+      const p = compileForFrames(gl, g, camera, scene)
       g.visible = false
-      p.then(done, done)
+      p.then(async () => {
+        // drawn once out of sight: a room whose works have all come while one was elsewhere would put them on the graphics chip in its first frame
+        if (live) firstDraw(gl, scene, camera, g)
+        await caughtUp(gl)
+      }).then(done, done)
     } catch {
       done()
     }
@@ -239,44 +267,6 @@ function Shown({ ticket, show = true, onReady, children }: { ticket: string; sho
     if (ref.current) ref.current.visible = ready && show
   }, [ready, show])
   return <group ref={ref}>{children}</group>
-}
-
-/* ------------------------------------------------------------------ */
-/* Fallback: a soft clay silhouette of the bounding box                */
-/* ------------------------------------------------------------------ */
-
-const silhouettes = new Map<string, THREE.BufferGeometry>()
-
-function silhouette(e: SourcedEntry, h: number): THREE.BufferGeometry {
-  const [w, d] = sourcedFootprint(e, h)
-  const key = `${w.toFixed(3)}|${d.toFixed(3)}|${h.toFixed(3)}`
-  let g = silhouettes.get(key)
-  if (!g) {
-    const r = Math.max(0.02, Math.min(w, d) / 2)
-    g = lathe(
-      [
-        [0, 0],
-        [r * 0.78, 0],
-        [r, h * 0.32],
-        [r * 0.9, h * 0.7],
-        [r * 0.62, h * 0.94],
-        [r * 0.5, h],
-        [0, h],
-      ],
-      20,
-    )
-    // an oval plan for long pieces (reliefs, benches)
-    g.scale(w / Math.min(w, d), 1, d / Math.min(w, d))
-    silhouettes.set(key, g)
-  }
-  return g
-}
-
-function Silhouette({ entry, height }: { entry: SourcedEntry; height: number }) {
-  const m = useModelMaterials()
-  const geo = silhouette(entry, height)
-  const mat = tinted(m.terracotta, '#a98a72', { roughness: 1, transparent: true, opacity: 0.55, depthWrite: false })
-  return <mesh geometry={geo} material={mat} />
 }
 
 /* ------------------------------------------------------------------ */
@@ -332,11 +322,16 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   const [go0, waitAgain] = useLoadTicket(k0, config.position, streamed && near, inScene)
   // the pieces on show (labelled) each get a key light of their own; scenery (heads, tools, trees) does not
   const keyed = inScene && !!config.interactive
-  const fallback = <Silhouette entry={entry} height={height} />
   // both levels stay mounted once loaded, and the finer one takes over only when it is ready to be drawn: the piece
   // is never missing for a frame, and coming back to it loads and compiles nothing (on Low it is read again, see below)
   const [fineReady, setFineReady] = useState(false)
   const onFine = useCallback(() => setFineReady(true), [])
+  // nothing stands in for a work that is still on its way (coming.ts); a failed one is not waited for
+  const [plainReady, setPlainReady] = useState(false)
+  const onPlain = useCallback(() => setPlainReady(true), [])
+  const [plainWhole, setPlainWhole] = useState(false)
+  const onWhole = useCallback(() => setPlainWhole(true), [])
+  useComing(config, inScene && !plainReady && !fineReady)
   const [fineAsked, setFineAsked] = useState(false)
   if (near && go0 && !fineAsked) setFineAsked(true)
   // on Low the full file of what one has walked away from is let go: held, a round of the pavilion fills the memory of a phone
@@ -357,18 +352,22 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
     left.current = false
     letGoOfModel(entry.url)
   }, [fineAsked, entry.url])
-  if (!streamed || !go1) return fallback
+  // the finer one takes the place of the other only when that one has faded in to its end
+  const [fineOn, setFineOn] = useState(false)
+  if (fineOn ? !fineReady : near && fineReady && (plainWhole || !plainReady)) setFineOn(!fineOn)
+  const fine = near && fineReady && fineOn
+  if (!streamed || !go1) return null
   return (
     <>
-      <Loaded fallback={near && fineReady ? null : fallback} ticket={k1}>
-        <Shown ticket={k1} show={!(near && fineReady)}>
-          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} />
+      <Loaded ticket={k1} onFailed={onPlain}>
+        <Shown ticket={k1} show={!fine} onReady={onPlain}>
+          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} fade={!fineReady} onWhole={onWhole} />
         </Shown>
       </Loaded>
       {fineAsked && (
-        <Loaded fallback={null} ticket={k0}>
-          <Shown ticket={k0} show={near} onReady={onFine}>
-            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
+        <Loaded ticket={k0}>
+          <Shown ticket={k0} show={fine} onReady={onFine}>
+            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} fade={!plainReady} />
           </Shown>
         </Loaded>
       )}
@@ -376,18 +375,18 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   )
 }
 
-function Loaded({ fallback, children, ticket }: { fallback: ReactNode; children: ReactNode; ticket: string }) {
+function Loaded({ children, ticket, onFailed }: { children: ReactNode; ticket: string; onFailed?: () => void }) {
   return (
     // a file that fails gives its load ticket back too
-    <ErrorBoundary fallback={<GiveBack ticket={ticket}>{fallback}</GiveBack>}>
-      <Suspense fallback={fallback}>{children}</Suspense>
+    <ErrorBoundary fallback={<GiveBack ticket={ticket} />} onError={onFailed}>
+      <Suspense fallback={null}>{children}</Suspense>
     </ErrorBoundary>
   )
 }
 
-function GiveBack({ ticket, children }: { ticket: string; children: ReactNode }) {
+function GiveBack({ ticket }: { ticket: string }) {
   useEffect(() => giveBack(ticket), [ticket])
-  return <>{children}</>
+  return null
 }
 
 /** On Low: the works that would show their full file, and those that do. */

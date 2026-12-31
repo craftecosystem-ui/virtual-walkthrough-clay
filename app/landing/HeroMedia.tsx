@@ -8,13 +8,14 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
  * but only on wider screens, with motion allowed and no data-saver. `style`: the place of the still
  * that stays in sight, for the film too, whose first frame it is.
  */
-export function HeroMedia({ poster, video, mp4, alt, style }: { poster: string | null; video: string | null; /** the same film for whoever cannot play the first form */ mp4?: string | null; alt: string; style?: CSSProperties }) {
+export function HeroMedia({ poster, films, alt, style }: { poster: string | null; /** the same film at its addresses and in its forms, asked for one after the other until one plays */ films: string[]; alt: string; style?: CSSProperties }) {
   const [useVideo, setUseVideo] = useState(false)
   const [playing, setPlaying] = useState(false)
   const ref = useRef<HTMLVideoElement>(null)
+  const any = films.length > 0
 
   useEffect(() => {
-    if (!video) return
+    if (!any) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
     const wide = window.matchMedia('(min-width: 700px)')
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
@@ -26,7 +27,7 @@ export function HeroMedia({ poster, video, mp4, alt, style }: { poster: string |
       reduce.removeEventListener('change', decide)
       wide.removeEventListener('change', decide)
     }
-  }, [video])
+  }, [any])
 
   // Only reveal the film once a real (non-black) frame is on screen; on a stall or a decode
   // error it hides again, so the hero never shows an empty black rectangle over the still.
@@ -74,12 +75,13 @@ export function HeroMedia({ poster, video, mp4, alt, style }: { poster: string |
   return (
     <div className="lp-hero__media" role="img" aria-label={alt}>
       {poster ? <img className="lp-hero__still" src={poster} alt="" style={style} fetchPriority="high" decoding="async" /> : <div className="lp-hero__still lp-hero__still--empty" />}
-      {useVideo && video && (
+      {useVideo && any && (
         <video
           ref={ref}
           className={`lp-hero__video${playing ? ' is-playing' : ''}`}
           style={style}
           poster={poster ?? undefined}
+          crossOrigin="anonymous"
           muted
           loop
           playsInline
@@ -91,8 +93,7 @@ export function HeroMedia({ poster, video, mp4, alt, style }: { poster: string |
           onWaiting={() => setPlaying(false)}
           onError={giveUp}
         >
-          <source src={video} type="video/webm" onError={mp4 ? undefined : giveUp} />
-          {mp4 && <source src={mp4} type="video/mp4" onError={giveUp} />}
+          {films.map((f, i) => <source key={f} src={f} type={f.endsWith('.webm') ? 'video/webm' : 'video/mp4'} onError={i === films.length - 1 ? giveUp : undefined} />)}
         </video>
       )}
     </div>

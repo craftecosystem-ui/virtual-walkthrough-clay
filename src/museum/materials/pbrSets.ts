@@ -27,6 +27,7 @@
  * `pbrTint` turns it into the multiply that lands the neutral sets (levelled to a mean of 0.82
  * sRGB) on that swatch.
  */
+import { onceUp } from '../utils/breath'
 import * as THREE from 'three'
 import type { QualityTier } from '../config/quality'
 
@@ -137,10 +138,11 @@ function baseTexture(set: PbrSetId, kind: MapKind, size: number, ready: (t: THRE
     const slot: Slot = { tex: null as unknown as THREE.Texture, loaded: false, waiting: [] }
     slot.tex = loader.load(
       `/textures/pbr/${set}/${kind}.${size}.webp`,
-      (t) => {
-        slot.loaded = true
-        for (const w of slot.waiting.splice(0)) w(t)
-      },
+      (t) =>
+        onceUp(() => {
+          slot.loaded = true
+          for (const w of slot.waiting.splice(0)) w(t)
+        }),
       undefined,
       () => {
         // a missing map leaves the procedural one in place

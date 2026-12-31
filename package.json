@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "node scripts/deploy/files.mjs build && next build",
     "typecheck": "node node_modules/@typescript/native/lib/tsc.js --noEmit",
     "lint": "eslint .",
     "test": "tsx --conditions=react-server --test \"tests/unit/*.test.ts\"",

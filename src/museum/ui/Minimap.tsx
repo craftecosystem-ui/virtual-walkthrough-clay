@@ -6,6 +6,8 @@ import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { FLOOR_PLAN } from '../config/plan'
 import { MUSEUM } from '../config/museum'
+import { bringFirst } from '../models/modelDownload'
+import { stillToCome } from '../models/teamPiece'
 import { IconMap, IconMinus } from './icons'
 import { RoomName, useRoomNames } from './RoomName'
 import { K, PLAN_OBJECTS } from './planRooms'
@@ -19,13 +21,26 @@ import { setting } from '../sutradhar/settings'
 /* ------------------------------------------------------------------ */
 
 const FADE_MS = 450
-type FadeListener = (on: boolean) => void
+/** The veil is lifted after so long whatever is missing: a line that has failed does not keep anybody in the dark. */
+const VEIL_MAX_MS = 25000
+/** And not before this: the works of the room one arrives in are only then asked for, and counted. */
+const VEIL_MIN_MS = 400
+/** Down, up, or down with what is still to come: how many works, and how much of the way there is done (0 to 1). */
+type Veil = boolean | { works: number; share: number }
+type FadeListener = (on: Veil) => void
 const fadeListeners = new Set<FadeListener>()
 let travelling = false
+/** The veil only waits for what stands where one is: a new place may take the old one's place. */
+let waiting = false
 
 /** Fade to warm white, run `move` while hidden, fade back. */
 export function travel(move: () => void) {
-  if (travelling) return
+  if (travelling) {
+    if (!waiting) return
+    move()
+    bringFirst(visitor.x, visitor.z)
+    return
+  }
   travelling = true
   if (fadeListeners.size === 0) {
     move()
@@ -37,23 +52,52 @@ export function travel(move: () => void) {
     try {
       move()
     } finally {
-      window.setTimeout(() => {
+      // what stands there may still be on its way in the first moments of a visit: the veil stays until it is here
+      bringFirst(visitor.x, visitor.z)
+      waiting = true
+      const began = performance.now()
+      let all = 0, share = 0, at = ''
+      const lift = () => {
+        const waited = performance.now() - began, left = stillToCome(visitor.x, visitor.z), to = `${visitor.x},${visitor.z}`
+        // taken on to another place meanwhile: its own way begins
+        if (to !== at) { at = to; all = left.bytes; share = 0 }
+        if (waited < VEIL_MAX_MS && (left.works || waited < VEIL_MIN_MS)) {
+          share = Math.max(share, all ? 1 - left.bytes / all : 0)
+          if (waited > 700 && left.works) fadeListeners.forEach((l) => l({ works: left.works, share }))
+          window.setTimeout(lift, 120)
+          return
+        }
         fadeListeners.forEach((l) => l(false))
-        travelling = false
-      }, 120)
+        travelling = waiting = false
+      }
+      window.setTimeout(lift, 120)
     }
   }, FADE_MS)
 }
 
 export function TravelFade() {
-  const [on, setOn] = useState(false)
+  const [on, setOn] = useState<Veil>(false)
+  const wait = typeof on === 'object' ? on : null
+  const t = useT()
   useEffect(() => {
     fadeListeners.add(setOn)
     return () => {
       fadeListeners.delete(setOn)
     }
   }, [])
-  return <div className={`ui-fade${on ? ' is-on' : ''}`} aria-hidden="true" />
+  return (
+    <div className={`ui-fade${on ? ' is-on' : ''}`} aria-hidden={!wait}>
+      {wait && (
+        <div className="ui-fade__wait">
+          <p role="status">{t('entry.phaseTextiles')}</p>
+          <div className="ui-fade__bar" aria-hidden="true">
+            <i style={{ transform: `scaleX(${wait.share})` }} />
+          </div>
+          <p aria-hidden="true">{t('hud.stillComing', { n: wait.works })}</p>
+        </div>
+      )}
+    </div>
+  )
 }
 
 /* ------------------------------------------------------------------ */
@@ -168,6 +212,8 @@ export function Minimap() {
     const at = click ? spotIn(z, click.x, click.z) : null
     const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arriveIn(z)
     travel(() => teleport(a.x, a.z, a.yawDeg))
+    // the keys go to the museum again, whether the room was clicked or chosen with the keyboard: the arrows walk and Enter opens a work
+    ;(document.activeElement as HTMLElement | SVGElement | null)?.blur()
     if (narrow) setMapOpen(false)
   }
 
@@ -214,11 +260,7 @@ export function Minimap() {
                     aria-label={t(isClosed(z.id) ? 'rooms.closed' : 'map.goTo', { room: zoneName(z.id, lang) })}
                     aria-current={isCur ? 'location' : undefined}
                     aria-disabled={isClosed(z.id) || undefined}
-                    onClick={(e) => {
-                      // whoever clicked walks on with the keys: the frame is for those who chose the room with the keyboard
-                      if (e.detail) e.currentTarget.blur()
-                      go(z, pointOn(svgRef.current, e))
-                    }}
+                    onClick={(e) => go(z, pointOn(svgRef.current, e))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()

@@ -43,11 +43,14 @@ function StudioRig({
   resetToken,
   onInteract,
   autoRotate,
+  onHere,
 }: {
   children: ReactNode
   resetToken: number
   onInteract: () => void
   autoRotate: boolean
+  /** Something to look at has come. */
+  onHere: () => void
 }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const scene = useThree((s) => s.scene)
@@ -82,6 +85,7 @@ function StudioRig({
     if (!g) return
     box.current.setFromObject(g)
     if (box.current.isEmpty()) return
+    onHere()
     box.current.getBoundingSphere(sphere.current)
     const r = Math.max(sphere.current.radius, 0.01)
     const prev = fit.current
@@ -197,6 +201,9 @@ export function InspectModal() {
   const dialogRef = useRef<HTMLDivElement>(null)
   const objectRef = useRef<THREE.Group>(null)
   const [cut, setCut] = useState(false)
+  // the work itself may still be on its way
+  const [here, setHere] = useState(false)
+  const onHere = useCallback(() => setHere(true), [])
   const t = useT()
   const x = useXT()
   const lang = useLang()
@@ -211,6 +218,7 @@ export function InspectModal() {
       setAutoRotate(!useMuseum.getState().reducedMotion)
       setResetToken(0)
       setCut(false)
+      setHere(false)
       if (document.pointerLockElement) document.exitPointerLock?.()
       return
     }
@@ -281,7 +289,7 @@ export function InspectModal() {
           camera={{ fov: FOV, near: 0.005, far: 20, position: [0.25, 0.3, 0.45] }}
         >
           <StudioLights />
-          <StudioRig resetToken={resetToken} autoRotate={autoRotate} onInteract={() => setAutoRotate(false)}>
+          <StudioRig resetToken={resetToken} autoRotate={autoRotate} onInteract={() => setAutoRotate(false)} onHere={onHere}>
             {ex ? (
               <Artifact3D exhibit={ex} />
             ) : obj ? (
@@ -296,6 +304,11 @@ export function InspectModal() {
           </StudioRig>
         </Canvas>
 
+        {!here && (
+          <p className="inspect-coming" role="status">
+            {t('entry.phaseTextiles')}
+          </p>
+        )}
         <div className="inspect-toolbar">
           <button
             type="button"

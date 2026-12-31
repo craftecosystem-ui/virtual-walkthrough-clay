@@ -82,3 +82,5 @@ export function drawnZones(here: ZoneId | null, x: number, z: number): Set<ZoneI
 
 /** The zone of a place on the ground, the nearest one in a doorway or a wall. */
 export const zoneOn = (x: number, z: number): ZoneId | null => zoneAt(x, z)?.id ?? nearestZone(x, z)
+/** The zones drawn from a place on the ground. */
+export const drawnFrom = (x: number, z: number) => drawnZones(zoneOn(x, z), x, z)

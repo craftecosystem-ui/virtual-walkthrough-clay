@@ -14,6 +14,7 @@ import { useT } from '../../i18n'
 import { bucketOf, hoursNow, noonElevation, today } from '../../lighting/atmosphere/dayCurve'
 import { canLocate, locate } from '../../lighting/place'
 import { useWeather } from '../../lighting/weather/weatherState'
+import { useArrival } from '../../navigation/ArrivalFlight'
 import { useMuseum } from '../../state/store'
 import { useAtmosText } from '../../ui/atmosphereText'
 import { usePlace } from '../../ui/usePlace'
@@ -34,10 +35,12 @@ function PlaceOffer({ onOver }: { onOver: () => void }) {
   const phase = useMuseum((s) => s.phase)
   const mode = useMuseum((s) => s.timeMode)
   const { exact } = usePlace()
+  // not over the arrival film and its title
+  const flying = useArrival((s) => s.active)
   const [offer, setOffer] = useState<Offer>('wait')
 
   useEffect(() => {
-    if (phase !== 'entered' || mode !== 'live' || offer !== 'wait') return
+    if (phase !== 'entered' || mode !== 'live' || offer !== 'wait' || flying) return
     let seen = false
     try {
       seen = localStorage.getItem(PLACE_KEY) === '1'
@@ -54,7 +57,7 @@ function PlaceOffer({ onOver }: { onOver: () => void }) {
       }
     }, 2500)
     return () => window.clearTimeout(id)
-  }, [phase, mode, exact, offer])
+  }, [phase, mode, exact, offer, flying])
   useEffect(() => {
     if (offer === 'over') return onOver()
     if (offer === 'wait' || offer === 'asking') return

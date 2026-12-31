@@ -5,6 +5,8 @@
  *   cache-first     hashed build assets (/_next/static), /fonts, web fonts, /videos, /deepzoom
  *   stale-while-    /artworks /models /textures /decor /brand /audio — URLs are not content-hashed,
  *   revalidate      so a replaced file is picked up on the next visit (revalidated at most every 6 h)
+ *   by content      the same large files where our own store sends them (FAR): kept under the name they have here, one copy wherever it came from,
+ *                   and handed out as long as it is what the address says (its folder is the beginning of the sha256)
  *   network-first   GET /api/* (public content: falls back to the last good copy offline)
  *   network-first   page navigations (falls back to the cached page, then /gallery)
  *   never touched   /sutradhar: another program, forwarded (next.config.ts)
@@ -34,6 +36,10 @@ const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand
     So in Safari, and in every browser on an iPhone or iPad, the large files go straight to the browser, whose own store keeps them. */
 const AGENT = (self.navigator && self.navigator.userAgent) || ''
 const OWN_STORE = /AppleWebKit\//.test(AGENT) && !/Chrome\//.test(AGENT) ? ['/models/', '/artworks/', '/videos/'] : []
+/** A large file at our own store (src/museum/utils/far.ts): the folder says what is in it. */
+const FAR = /^\/clay\/assets\/([0-9a-f]{12})(\/.+)$/
+/** On a kept copy: the beginning of its sha256. */
+const MARK = 'x-content'
 const NEVER_API = ['/api/admin', '/api/auth', '/api/me', '/api/live', '/api/errors', '/api/analytics']
 
 self.addEventListener('install', (event) => {
@@ -91,6 +97,30 @@ async function cacheFirst(req, cacheName, max) {
   return res
 }
 
+const marked = (body, type, hash) => new Response(body, { headers: { 'content-type': type || 'application/octet-stream', date: new Date().toUTCString(), [MARK]: hash } })
+
+/** The copy on this device if it is the very file that is asked for, even if the site brought it before there was a store; otherwise from there. */
+async function byContent(event, req, name, hash) {
+  const c = await caches.open(STATIC)
+  const key = self.location.origin + name
+  const hit = await c.match(key)
+  if (hit) {
+    const type = hit.headers.get('content-type')
+    if (hit.headers.get(MARK) === hash) return hit
+    if (!hit.headers.get(MARK)) {
+      const body = await hit.arrayBuffer()
+      const is = Array.from(new Uint8Array(await self.crypto.subtle.digest('SHA-256', body)).slice(0, 6), (b) => b.toString(16).padStart(2, '0')).join('')
+      if (is === hash) {
+        event.waitUntil(c.put(key, marked(body, type, hash)).catch(() => undefined))
+        return marked(body, type, hash)
+      }
+    }
+  }
+  const res = await fetch(req)
+  if (cacheable(res)) event.waitUntil(c.put(key, marked(res.clone().body, res.headers.get('content-type'), hash)).then(() => trim(STATIC, MAX_STATIC)).catch(() => undefined))
+  return res
+}
+
 /** Serve the cached copy immediately; refresh it in the background when it is older than REVALIDATE_MS. */
 async function staleWhileRevalidate(event, req, cacheName, max) {
   const c = await caches.open(cacheName)
@@ -130,7 +160,12 @@ self.addEventListener('fetch', (event) => {
   // Sutradhar is another program under this address: neither kept nor answered from here
   if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
   // lost once and asked for again (src/museum/utils/again.ts), or too large for this browser's worker: the browser fetches it itself
-  if (sameOrigin && (url.searchParams.has('again') || OWN_STORE.some((p) => url.pathname.startsWith(p)))) return
+  if (url.searchParams.has('again') || (sameOrigin && OWN_STORE.some((p) => url.pathname.startsWith(p)))) return
+  const far = sameOrigin ? null : FAR.exec(url.pathname)
+  if (far) {
+    if (!OWN_STORE.some((p) => far[2].startsWith(p))) event.respondWith(byContent(event, req, far[2], far[1]))
+    return
+  }
   const isFont = req.destination === 'font' || /^https:\/\/fonts\.(gstatic|googleapis)\.com$/.test(url.origin)
 
   if (sameOrigin && url.pathname.startsWith('/api/')) {

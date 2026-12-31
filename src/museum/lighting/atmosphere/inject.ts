@@ -175,6 +175,7 @@ uniform int uAtmosAccentN;
 uniform vec4 uAtmosKeyPos;
 uniform vec4 uAtmosKeyDir;
 uniform vec4 uAtmosKeyCol;
+uniform float uAtmosShow;
 #endif
 uniform vec4 uAtmosWet;
 
@@ -414,6 +415,8 @@ const POST = /* glsl */ `
     // 7. the piece's own key (USE_ATMOS_KEY): one cone that lights only this material's model, aimed at it from
     // above and in front (models/GLTFModel.tsx keyLight) — every model lit, whatever the accent field's slots hold
     #ifdef USE_ATMOS_KEY
+    // a work that has just come fades in, grain by grain: no other program, as making it transparent would need
+    if (uAtmosShow < 1.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= uAtmosShow) discard;
     {
       vec3 d = uAtmosKeyPos.xyz - atmosP;
       float d2 = dot(d, d);
@@ -535,6 +538,8 @@ export interface AtmosKey {
   pos: { value: THREE.Vector4 }
   dir: { value: THREE.Vector4 }
   col: { value: THREE.Vector4 }
+  /** How much of the work is there: 0 nothing, 1 whole. */
+  show: { value: number }
 }
 const keys = new WeakMap<THREE.Material, AtmosKey>()
 /** The key cone of a material opted in with `key` (undefined otherwise). */
@@ -552,14 +557,14 @@ export function injectAtmosphere(mat: THREE.Material, flags: AtmosFlags = {}): b
   if (opted.has(mat) || skipped.has(mat) || !isLit(mat)) return false
   if (!patchAtmosphereChunks()) return false
   opted.add(mat)
-  const key: AtmosKey | undefined = flags.key ? { pos: { value: new THREE.Vector4() }, dir: { value: new THREE.Vector4(0, -1, 0, 1) }, col: { value: new THREE.Vector4() } } : undefined
+  const key: AtmosKey | undefined = flags.key ? { pos: { value: new THREE.Vector4() }, dir: { value: new THREE.Vector4(0, -1, 0, 1) }, col: { value: new THREE.Vector4() }, show: { value: 1 } } : undefined
   if (key) keys.set(mat, key)
   mat.defines = { ...(mat.defines ?? {}), USE_ATMOS: '', ...(flags.coves ? { USE_ATMOS_COVE: '' } : {}), ...(key ? { USE_ATMOS_KEY: '' } : {}) }
   const prev = mat.onBeforeCompile
   mat.onBeforeCompile = (shader, renderer) => {
     prev?.call(mat, shader, renderer)
     Object.assign(shader.uniforms, ATMOS)
-    if (key) Object.assign(shader.uniforms, { uAtmosKeyPos: key.pos, uAtmosKeyDir: key.dir, uAtmosKeyCol: key.col })
+    if (key) Object.assign(shader.uniforms, { uAtmosKeyPos: key.pos, uAtmosKeyDir: key.dir, uAtmosKeyCol: key.col, uAtmosShow: key.show })
     shader.fragmentShader = `#define ATMOS_ACCENTS ${accentSlots}\n${shader.fragmentShader}`
   }
   const prevKey = mat.customProgramCacheKey.bind(mat)

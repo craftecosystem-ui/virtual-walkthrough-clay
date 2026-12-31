@@ -1,3 +1,5 @@
+// before anything that may start a worker
+import './museum/utils/ownWorkers'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
@@ -9,7 +11,7 @@ import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
 import { useMuseum } from './museum/state/store'
-import { usePrecompileProgress } from './museum/effects/Precompile'
+import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
 import { teleport, visitor } from './museum/state/visitor'
 import { InspectModal } from './museum/ui/InspectModal'
@@ -18,7 +20,7 @@ import { hasWebGL, WebGLUnsupported } from './museum/ui/WebGLUnsupported'
 import { ErrorBoundary } from './museum/utils/ErrorBoundary'
 import { getLang, numberIn, tr, useT } from './museum/i18n'
 import { reportError } from './museum/utils/errorReporter'
-import { levelAfterLoss } from './museum/utils/lostGraphics'
+import { graphicsBack, LATER, levelAfterLoss, SOON } from './museum/utils/lostGraphics'
 import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 import { setSpectacleOff } from './museum/spectacle/settings'
 
@@ -119,22 +121,36 @@ export default function App() {
   const rebuilt = useMuseum((s) => s.rebuilt)
   const compiled = useMuseum((s) => s.sceneCompiled)
   const entered = useMuseum((s) => s.phase === 'entered')
+  const loading = useMuseum((s) => s.phase === 'loading')
   // entered before the first view was ready (the entry screen's safety timeout): say what is happening
   const prep = usePrecompileProgress()
   const preset = withDevOverrides(QUALITY_PRESETS[tier])
-  const [supported] = useState(hasWebGL)
+  // no: this browser has said so for a while; only the notice is shown then
+  const [graphics, setGraphics] = useState<'here' | 'asking' | 'no'>(() => (hasWebGL() ? 'here' : 'asking'))
   const [lost, setLost] = useState(false)
 
-  if (!supported || lost) return <WebGLUnsupported />
+  useEffect(() => {
+    if (graphics === 'here' || lost) return
+    let wanted = true
+    void graphicsBack(hasWebGL, () => wanted, graphics === 'asking' ? SOON : LATER).then((back) => {
+      if (wanted && (back || graphics === 'asking')) setGraphics(back ? 'here' : 'no')
+    })
+    return () => {
+      wanted = false
+    }
+  }, [graphics, lost])
+
+  if (graphics === 'no' || lost) return <WebGLUnsupported />
 
   const s = MUSEUM.visitor.start
   return (
     <>
       <div className="museum-canvas">
         <ErrorBoundary key={`${tier}${rebuilt ? ' again' : ''}`} fallback={<SceneError />}>
-          <Canvas
+          {graphics === 'here' && <Canvas
             key={`${tier}${rebuilt ? ' again' : ''}`}
-            frameloop={compiled ? 'always' : 'never'}
+            // behind the loading screen only now and then (effects/BehindTheDoor.tsx)
+            frameloop={!compiled ? 'never' : loading ? 'demand' : 'always'}
             dpr={preset.dpr}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
             shadows={preset.shadows ? 'percentage' : false}
@@ -149,6 +165,8 @@ export default function App() {
             camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
             onCreated={({ gl }) => {
               if (window.__museum) window.__museum.gl = gl
+              // asking the driver whether each program is sound makes the page wait for it: the tests do that, not the visit
+              gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
               const canvas = gl.domElement
               let answered = false
               // The live canvas lost its graphics: a new picture one level lower, or the page that says it cannot be shown
@@ -158,8 +176,9 @@ export default function App() {
                 const { tier, rebuilt, rebuildAt } = useMuseum.getState()
                 const next = levelAfterLoss(tier, rebuilt)
                 reportError(new Error(next ? `WebGL context lost, picture built anew (${tier} to ${next})` : 'WebGL context lost again'), { kind: 'webgl' })
-                if (next && hasWebGL()) rebuildAt(next)
-                else setLost(true)
+                if (!next) return setLost(true)
+                if (!hasWebGL()) setGraphics('asking')
+                rebuildAt(next)
               }
               canvas.addEventListener('webglcontextrestored', answer)
               canvas.addEventListener('webglcontextlost', (e) => {
@@ -173,7 +192,7 @@ export default function App() {
           >
             <MuseumScene />
             <AdaptiveQuality />
-          </Canvas>
+          </Canvas>}
         </ErrorBoundary>
       </div>
       {!compiled && entered && (

@@ -32,10 +32,10 @@ guide is for the code and the bundled defaults in `src/museum/config`.
 | Input | Action |
 |---|---|
 | Drag, or **L** for mouse-look, without a mark in the middle | look around |
-| **W A S D**, **↑ ↓** | walk; **← →** turn; **Shift** walks briskly |
+| **W A S D**, **↑ ↓** | walk; **← →** turn; **Page Up / Page Down** look up and down (on a guided tour: previous and next stop); **Shift** walks briskly |
 | Click the floor | walk there |
 | Click a piece, panel or work | open its details |
-| **E** | the nearest item, a stamp post, or a ride's door |
+| **E**, or **Enter** when nothing has the focus | the nearest item, a stamp post, or a ride's door |
 | **M**, **H**, **T**, **P** | map, help, cycle the time of day, photo mode |
 | **Space**, **]** | pause the guided tour, next stop |
 | **Esc** | close help, then the item panel, then the tour; on a ride, come down |
@@ -264,8 +264,12 @@ The podiums hold the workshop team's own pieces: `TEAM_PIECES` in `config/object
 description of what can be seen; it stands on the podium top facing the court, flat pieces upright in a slotted
 brass stand (`props.stand: 'slot'`). `node scripts/import-team-models.mjs <dir of GLBs> --verify` writes the GLBs:
 every triangle and every texture byte kept, the geometry quantised and meshopt-compressed, each orientated, sized
-and checked against its source in side-by-side renders. Every team model is loaded, textures on the GPU, before
-the entry screen offers Enter (`models/teamPiece.tsx`). A live museum gets them through
+and checked against its source in side-by-side renders. Two of them came with 4096 px pictures and 20 MB each;
+`node scripts/pack-large-pieces.mjs` packs those pictures closer (JPEG 97, 95 for roughness, the normal map without
+any loss), with no visible difference as near as 5 cm. `node scripts/low-team-models.mjs` writes the files for Low
+(`public/models/team/low/`, pictures of 512 px without any loss, named by `models/teamFile.ts`); run it after a piece
+has changed, and `node scripts/deploy/files.mjs send` after that. How the pieces come to the visitor: *Models before entry* below
+(`models/teamPiece.tsx`). A live museum gets them through
 `scripts/sync-team-models.mjs`, which also removes the stand-ins they replaced (`TEAM_REPLACES`). The other
 pieces, islands and furniture live in `config/grandObjects/` and `config/spectacleObjects/`.
 
@@ -279,7 +283,7 @@ full file is let go, from the graphics chip and from the page, and read again fr
 
 A scan textured in islands too small for the simplifier tears when it is clustered. `node scripts/paint-light-model.mjs <slug> <triangles>` makes its
 light file another way: the skin is closed, the picture's colour goes into the vertices. Used for `hm-medieval-storage-jar` and
-`sf-gupta-relief-fragment`; run it after `optimize-sourced.mjs`, then `model-sizes.mjs`. The tall jar's full file (194,592 triangles) does not fit
+`sf-gupta-relief-fragment`; run it after `optimize-sourced.mjs`, then `model-sizes.mjs` and `node scripts/deploy/files.mjs list`. The tall jar's full file (194,592 triangles) does not fit
 beside its neighbours on Low, so its light file is what one sees there: smoother and a little paler.
 
 Freely licensed models from elsewhere go through `node scripts/optimize-sourced.mjs`, which writes LOD0 and LOD1
@@ -351,10 +355,13 @@ All twenty-two are drafts (`draft: true`) until a fluent reader has gone through
 | Arrival flight | `navigation/ArrivalFlight.tsx` | *The wheel turns*: high over the oculus, round the crescent roofs, down to the annex door; 13 s on Medium and up, 8 s on Low, three held views for reduced motion; first entry of a session only, skippable |
 | WebGPU | `?renderer=webgpu`, `utils/renderer.ts` | experimental; the composer, probes and path tracer are WebGL-only and skipped |
 | Adaptive quality | `config/quality.ts`, `src/App.tsx` | `detectInitialTier()` picks the start; the tier never changes during a visit (a change rebuilds the canvas and recompiles every shader): below about 32 fps the resolution drops, on Auto only and never below one picture pixel per page pixel (0.75 on Low), and the spectacle's costly extras switch off, and the next visit starts a tier lower |
-| Models before entry | `src/museum/models/modelDownload.ts`, `teamPiece.tsx` | The loading screen downloads every scan (both levels of detail, 56 MB) beside the workshop's pieces (55 MB) and shows the megabytes; not on Low or with Save-Data. A stall of 30 s, 4 minutes or *Enter without waiting* opens the door, and the rest carries on behind |
+| Models before entry | `src/museum/models/modelDownload.ts`, `teamPiece.tsx`, `navigation/soonest.ts` | From the loading screen on, the workshop's pieces (44 MB, on Low 17 MB) and every scan (both levels of detail, 61 MB; not on Low or with Save-Data) are downloaded, what is seen first at the head. A file that would keep the line to itself for more than 12 s (on a slow line the two figures of about 15 MB) comes after all the small ones, unless one stands in its room and the small works of that room are here. The door does not wait for all of it: it opens when, at the speed the line has shown, each file still to come will be here before anybody could have its room before their eyes, walking at the briskest pace straight through the walls. Nothing stands in for a work that has not come: its stand is empty, the work fades in once it is on the graphics card, and one quiet line counts the works of the room that are still on their way (`models/coming.ts`, `ui/StillComing.tsx`). Who is taken somewhere at once (the map, a link, the tour) stays behind the white veil, which counts the works still to come and shows a bar, until the works of that room stand there, 25 s at most; it does not wait for such a large file. As long as anything comes, however slowly, the door stays shut until then; 40 s in which nothing at all comes opens it, and the rest carries on behind. Who presses *Enter without waiting* goes in by themselves as soon as the first room stands; from then on at most six files are under way, on a slow line only what it brings in 8 s (but two), and the room one is in comes first, its large work with the line to itself: plain forms before fine ones, the nearest first (`nextFile`, `orderFor`, `mayBegin`) |
+| Large files from the store | `src/museum/utils/far.ts`, `again.ts`, `scripts/deploy/files.mjs`, `public/sw.js` | Models, surfaces, works and films are asked for in our own store first ([infra/cloudfront.md](../infra/cloudfront.md)); a file the store lacks comes from the site, and a store that gives no byte of any file for 5 s and then no answer to a small question (HEAD, 8 s) either, or breaks off eight files in a row, is left alone for 5 minutes. Six files at a time share the line (20 while the first room is made ready, when the page cannot ask for the next), those the scene waits for first; when nothing at all has come for a minute although the store lives, what is under way is asked for there once more, past the service worker. The service worker keeps one copy, by content |
 | Clicks on the floor | `src/museum/navigation/way.ts`, `goalMark.ts`, `FloorMark.tsx` | A* over a 0.3 m grid of the colliders, pulled tight, for clicks on the floor, a work or a stamp post; a ring stays at the goal and two ripples run out from it |
 | Steady picture | `scripts/steady-picture.mjs`, `scripts/depth-fight.mjs` (surfaces in the same place), `scripts/visit-test.mjs`, `.github/workflows/check.yml` | Pixels that jump while standing still and in a very slow turn, before and after; push a branch `check/…` to run it on a Mac runner (no deploy) |
-| Start-up | `effects/Precompile.tsx` | the door opens once the shaders seen from the forecourt are compiled and first-drawn; the rest of the museum is prepared afterwards, a zone at a time between frames; anything mounted later is held off the frame until its shader is compiled (`LateCompile`), and scans stream in two at a time, nearest first (`models/sourcedModel.tsx`) |
+| Start-up | `effects/Precompile.tsx`, `compileFor.ts`, `firstDraw.ts`, `utils/breath.ts` | programs are always compiled for what the frames are drawn into (the composer's buffer on High), or the first frame would build them again; first draws go a few at a time into a small buffer, each batch only when the graphics chip has done the one before; the walls' lettering is drawn in pieces with a breath between; a work's fade begins with the first frame it is drawn in. The door opens once the shaders seen from the forecourt are compiled and first-drawn; the rest of the museum is prepared afterwards, a zone at a time between frames; anything mounted later is held off the frame until its shader is compiled (`LateCompile`), and scans stream in two at a time, nearest first (`models/sourcedModel.tsx`). The parts of the scene go up one after the other and the material pictures are painted one by one (`utils/inTurn.tsx`), so that the page is free in between; the programs begin when the last part is up |
+| Graphics refused or lost | `src/App.tsx`, `utils/lostGraphics.ts` | A browser that gives no WebGL is asked again after 1, 2, 4 and 8 s behind the loading screen; then the notice with *Try again* comes, and behind it the page goes on asking every 10 s for three minutes and comes up by itself. Graphics lost during a visit: the picture is built anew once, one level lower, where the visitor stands; the second time the notice stays. `node scripts/look/refused.mjs <address>` plays all of it |
+| Helpers of the page (workers) | `utils/ownWorkers.ts`, imported first in `src/App.tsx` | The build starts every worker from one small file and says behind the `#` which it is to be; Chrome then made the second kind a copy of the first. Each kind now has an address of its own. Used in one visit, both ways round, by `scripts/look/workers.mjs`. |
 | Lights and shaders | `navigation/zoneCulling.tsx` `Unculled` | every lit shader is built for the scene's light count: lights are never culled with a zone (a light that came into view recompiled every material) |
 | A light for every piece | `models/GLTFModel.tsx` `keyLight`, `architecture/Pavilion.tsx`, `lighting/atmosphere/inject.ts` (`USE_ATMOS_KEY`) | every podium and every exhibited piece carries its own key light, aimed from in front and above and computed in its own shader (a material clone per piece), so a piece is never dark when the shared cones are elsewhere and no light count changes. `config/accents.ts` `PIECE_GAIN` sets the pooled cones' strength on the pieces |
 | Pooled cones | `lighting/atmosphere/AccentField.tsx`, `lighting/SpotPool.tsx` | the cones go to the nearest pieces in view, with a smooth penalty for what is behind the visitor and a hold for cones already lit, and every change cross-fades: turning the head no longer swaps them back and forth (the pieces at the edge of the view pulsed) |
@@ -445,6 +452,7 @@ These need Chrome and a running server; CI runs the unit tests, the Postgres que
 | `node scripts/live-presence-test.mjs`, `node scripts/xr-emulator-test.mjs` | presence and a live tour across two browsers; the XR emulator |
 | `npm run optimize:assets` | meshopt and WebP GLBs, WebP artwork variants, then a render check |
 | `node scripts/look/still.mjs <url>`, `node scripts/look/fit.mjs` | the opening screen rests and opens at the first click; the loading screen fits every window, in every language |
+| `node scripts/look/entrance.mjs <url> [tier] [line]` | a first visit on a line held back (`70/16`: 70 Mbit/s from the store, 16 from the site): seconds to Enter, bytes and from where, halts, pictures of four rooms; `CDN=refuse`, `hang`, `missing` or `half` plays a store that fails, `HOW=hurry` runs for the podiums, `HOW=link` is taken there. On Mac runners beside `main`: push a branch `files/…` (`.github/workflows/entrance.yml`, no deploy) |
 | `node scripts/gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `npm run test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
 

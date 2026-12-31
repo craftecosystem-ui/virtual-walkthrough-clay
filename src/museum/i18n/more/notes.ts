@@ -10,6 +10,7 @@ export const NOTES: Record<string, string> = {
   'entry.stepTextiles': 'one of three steps while the museum loads: the works are fetched',
   'entry.stepLight': 'one of three steps while the museum loads: the light, not the weight',
   'entry.tip3': 'the words in quotation marks are those of info.examine: write them the same',
+  'hud.stillComing': 'a quiet line while files are still being downloaded; {n} is how many works are not there yet',
   'hud.mouseLook': 'the mouse turns the view without a button being held. (L) is the key and stays',
   'hud.quality': '{label} is Low, Medium, High, Ultra or Auto',
   'quality.low': 'of the picture', 'quality.medium': 'of the picture', 'quality.high': 'of the picture', 'quality.ultra': 'the very best picture',

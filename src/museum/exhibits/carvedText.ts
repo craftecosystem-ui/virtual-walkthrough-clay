@@ -16,6 +16,7 @@
  * (i18n/paint.ts). Shapes only — nothing here is placed; exhibits/WallGraphics.tsx and the
  * experience models mount the results.
  */
+import { breath } from '../utils/breath'
 import * as THREE from 'three'
 import type { Lang } from '../i18n/languages'
 import { airy, brush, cutIn, lined, readIn, space } from '../i18n/paint'
@@ -102,6 +103,7 @@ function isolated(rows: string[]): string[] {
 /** Lay the lines out and draw their coverage (white on black). */
 export async function glyphMask(L: CarvedLayout): Promise<CarvedMaps> {
   await ensureWallFonts(L.lang)
+  await breath()
   const s = Math.min(L.pxPerM ?? 900, MAX_PX / Math.max(L.width, L.height))
   const W = Math.max(2, Math.round(L.width * s))
   const H = Math.max(2, Math.round(L.height * s))
@@ -267,7 +269,9 @@ export async function carvedMaps(L: CarvedLayout, o: CarvedOptions): Promise<{ m
   const g = await glyphMask(L)
   const depth = o.depth ?? Math.max(0.004, Math.min(0.014, (L.lines[0]?.cap ?? 0.1) * 0.03))
   const wall = o.wall ?? depth * 0.9
+  await breath()
   const h = heightField(g, wall)
+  await breath()
   const col = document.createElement('canvas')
   col.width = g.W
   col.height = g.H
@@ -310,6 +314,7 @@ export async function carvedMaps(L: CarvedLayout, o: CarvedOptions): Promise<{ m
     img.data[j + 2] = img.data[j + 2] * (1 - k) + fb * k
   }
   ctx.putImageData(img, 0, 0)
+  await breath()
   const nrm = normalCanvas(h, g.W, g.H, g.m, depth, -1)
   return { map: tex(col, 'carved', true), normalMap: tex(nrm, 'carvedNormal', false), W: g.W, H: g.H }
 }
@@ -320,6 +325,7 @@ export async function inlayMaps(
   o: { ground: string; brass?: string },
 ): Promise<{ map: THREE.CanvasTexture; metalnessMap: THREE.CanvasTexture; normalMap: THREE.CanvasTexture }> {
   const g = await glyphMask({ ...L, level: true })
+  await breath()
   const mctx = g.mask.getContext('2d')!
   const md = mctx.getImageData(0, 0, g.W, g.H).data
   const col = document.createElement('canvas')
@@ -350,7 +356,9 @@ export async function inlayMaps(
   ctx.putImageData(img, 0, 0)
   mrc.putImageData(mi, 0, 0)
   // a hairline bevel where brass meets lacquer
+  await breath()
   const h = heightField(g, g.m * 2)
+  await breath()
   const nrm = normalCanvas(h, g.W, g.H, g.m, 0.0015, 1)
   return { map: tex(col, 'inlay', true), metalnessMap: tex(mr, 'inlayMR', false), normalMap: tex(nrm, 'inlayNormal', false) }
 }

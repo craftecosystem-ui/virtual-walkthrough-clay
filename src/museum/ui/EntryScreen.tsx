@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useMuseum } from '../state/store'
-import { usePrecompileProgress } from '../effects/Precompile'
+import { usePrecompileProgress } from '../effects/precompileProgress'
 import { chooseWalk, walksOffered, type Walk } from '../tour/walks'
 import { EXHIBITION_TITLE } from '../config/infographics'
 import { ExhibitionPicker } from './ExhibitionPicker'
@@ -14,8 +14,10 @@ import { LanguageSwitch } from './LanguageMenu'
 import { DraftNote } from './Tongues'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
-import { skipTeamWait, teamModels, useTeamModels } from '../models/teamPiece'
-import { useModelDownload } from '../models/modelDownload'
+import { skipDownloads, useModelDownload } from '../models/modelDownload'
+import { teamDone, teamWaiting } from '../models/teamPiece'
+import { far } from '../utils/far'
+import { Patience } from '../utils/patience'
 import { useFit } from './useFit'
 import './entry.css'
 import { setting } from '../sutradhar/settings'
@@ -23,9 +25,10 @@ import { setting } from '../sutradhar/settings'
 /** Delay before the tour starts walking, so the entry fade has cleared. */
 const TOUR_DELAY_MS = 1300
 
-// the door opens without the first view's shaders only after this (a GPU that never finishes): the bar shows their
-// progress meanwhile (effects/Precompile.tsx), and a visitor who enters early sees it as a percentage
-const SAFETY_TIMEOUT_MS = 120000
+/** Nothing came and nothing was made ready for so long: the door opens without the rest. */
+const SILENCE_MS = 40000
+/** The first room's programs are being built: nothing can be seen moving meanwhile, and so long it is not taken for silence. */
+const BUILD_MS = 120000
 /** If no loader ever reports (fully procedural scene), declare ready after this. */
 const IDLE_GRACE_MS = 1600
 const LEAVE_MS = 1150
@@ -36,12 +39,6 @@ const SLOW_MS = 9000
 const SLOWER_MS = 22000
 /** Share of the bar given to asset downloads; the rest is shader compilation ("Preparing light"). */
 const ASSET_SHARE = 82
-
-/** Go in without waiting for the downloads: they carry on, and each piece appears when it is here. */
-function skipDownloads() {
-  skipTeamWait()
-  useModelDownload.setState({ settled: true })
-}
 
 const isCoarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 
@@ -85,9 +82,8 @@ export function EntryScreen() {
   const compiled = useMuseum((s) => s.sceneCompiled)
   const still = useMuseum((s) => s.reducedMotion)
   const { progress, loaded, total } = useProgress()
-  // the workshop team's pieces load in full before the door opens (models/teamPiece.tsx)
-  const team = useTeamModels()
-  // …and the scans of every other room are downloaded (models/modelDownload.ts), to be decoded as one walks
+  const roomHere = usePrecompileProgress((s) => s.roomHere)
+  // the models of every room are downloaded (models/modelDownload.ts), to be decoded as one walks
   const rest = useModelDownload()
   const [gone, setGone] = useState(phase === 'entered')
   const [shown, setShown] = useState(0)
@@ -111,21 +107,29 @@ export function EntryScreen() {
   // Loading → ready.
   useEffect(() => {
     if (phase !== 'loading') return
+    const patience = new Patience(SILENCE_MS)
+    // on a slow line one has waited for the page itself already: then the way in without waiting is offered from the first moment on
+    const opened = performance.getEntriesByType('navigation')[0]?.name, before = opened && new URL(opened).pathname === window.location.pathname ? mountedAt.current : 0
+    let last = performance.now(), built = 0
     const check = () => {
+      const now = performance.now(), beat = now - last
+      last = now
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
-      // …and every piece of the workshop's on the GPU (or given up on: its preload gives up on a stall)
-      const tm = teamModels()
       const rest = useModelDownload.getState()
-      const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)) && tm.settled && rest.settled
+      // the first room's files are here (later on the loaders bring what is farther in), and every other will be in time
+      const done = (usePrecompileProgress.getState().roomHere || (!s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)))) && rest.settled && (rest.skipped || teamWaiting() === 0)
       setAssetsDone(done)
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = done && useMuseum.getState().sceneCompiled
-      // the safety timeout never cuts the workshop's pieces short while they are still arriving
-      if (finished || (elapsed > SAFETY_TIMEOUT_MS && (tm.settled || tm.total === 0) && (rest.settled || rest.total === 0))) {
+      // as long as anything comes, or is being made ready, however slowly, the door stays shut: nobody is shown a room half done
+      const { done: drawn, roomHere: begun } = usePrecompileProgress.getState()
+      if (begun && !useMuseum.getState().sceneCompiled) built += Math.min(beat, 1000)
+      if (patience.over(finished, s.loaded + teamDone() + far.pieces + rest.bytes + drawn + (built < BUILD_MS ? built : 0), beat)) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
-      setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
+      const waited = elapsed + before
+      setSlow(waited > SLOWER_MS ? 2 : waited > SLOW_MS ? 1 : 0)
     }
     check()
     const id = window.setInterval(check, 250)
@@ -141,15 +145,9 @@ export function EntryScreen() {
 
   // Progress figure: downloads fill the first ASSET_SHARE %, then shader compilation creeps
   // toward the end (it reports no progress of its own), and "ready" completes the bar.
-  // the share of the downloads done: the slower of the loaders' file count and the team's bytes (its
-  // 4096 px textures are most of the bytes, so the bar keeps moving while they arrive)
-  const teamFrac = team.settled ? 1 : team.bytesTotal > 0 ? Math.min(1, team.bytes / team.bytesTotal) : team.total > 0 ? team.done / team.total : 1
-  const restFrac = rest.settled ? 1 : rest.bytesTotal > 0 ? Math.min(1, rest.bytes / rest.bytesTotal) : rest.total > 0 ? rest.done / rest.total : 1
-  const mb = (team.bytes + rest.bytes) / 1048576
-  const mbTotal = team.bytesTotal > 0 && rest.bytesTotal > 0 ? (team.bytesTotal + rest.bytesTotal) / 1048576 : 0
-  // both together by their bytes once every size is known, else the slower of the two
-  const modelFrac = mbTotal > 0 && !(team.settled && rest.settled) ? Math.min(1, mb / mbTotal) : Math.min(teamFrac, restFrac)
-  const assetPct = Math.min(progress, modelFrac * 100)
+  // the share of the downloads done: the slower of the first room's files and the way to the door by the models' bytes
+  const mb = rest.bytes / 1048576
+  const assetPct = Math.min(roomHere ? 100 : progress, rest.settled ? 100 : rest.share * 100)
   const targetRef = useRef({ phase, progress: assetPct, total, assetsDone, compiled })
   useEffect(() => {
     targetRef.current = { phase, progress: assetPct, total, assetsDone, compiled }
@@ -191,9 +189,17 @@ export function EntryScreen() {
     if (withTour) window.setTimeout(() => tour.start(0), TOUR_DELAY_MS)
   }
 
+  // pressed once is enough: they go in by themselves; the sound has to be asked for in the press itself, or Safari stays silent
+  const goInSoon = () => {
+    skipDownloads()
+    if (useMuseum.getState().soundOn) requestAmbientStart()
+  }
+
   // Autostart / focus when ready.
   useEffect(() => {
     if (phase !== 'ready') return
+    // whoever pressed "Enter without waiting" has asked already
+    if (useModelDownload.getState().skipped) return enter()
     if (autostart.current) {
       enter(new URLSearchParams(window.location.search).has('tour'))
       return
@@ -306,10 +312,8 @@ export function EntryScreen() {
                   <div className="ui-progress__meta" aria-hidden="true">
                     <span className="ui-progress__label">{label}</span>
                     <span className="ui-progress__pct">
-                      {!assetsDone && !(team.settled && rest.settled) && mb > 0
-                        ? mbTotal > 0
-                          ? t('unit.mbOf', { n: Math.round(mb), all: Math.round(mbTotal) })
-                          : t('unit.mb', { n: Math.round(mb) })
+                      {!assetsDone && !rest.settled && mb > 0
+                        ? t('unit.mb', { n: Math.round(mb) })
                         : total > 0 && !assetsDone
                           ? `${numberIn(lang, loaded)} / ${numberIn(lang, total)}`
                           : `${numberIn(lang, pct)}%`}
@@ -332,9 +336,9 @@ export function EntryScreen() {
                     {t(tipKey)}
                   </span>
                 </p>
-                {slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
-                {slow > 0 && !(team.settled && rest.settled) && (
-                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={skipDownloads}>
+                {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || assetPct > 80) ? 'entry.slower' : 'entry.slow')}</p>}
+                {slow > 0 && (!rest.settled || rest.skipped) && (
+                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={goInSoon} disabled={rest.skipped}>
                     {t('entry.skipDownload')}
                   </button>
                 )}

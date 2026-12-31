@@ -383,7 +383,7 @@ export function CurvedShelf({ config }: ModelProps) {
             key={key}
             slug={resolveSlug(key)}
             spots={list.map<InstanceSpot>((p) => ({ p: p.p, rotY: p.rotY, h: p.h }))}
-            fallback={<VesselInstances form="vase" pieces={list} seg={seg} />}
+            fallback={null}
           />
         ),
       )}

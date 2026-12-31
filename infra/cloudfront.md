@@ -62,6 +62,25 @@ Results observed on 2026-09-23:
 - text was served with `Content-Encoding: br`;
 - HTTP/2 negotiated, and `Alt-Svc: h3=":443"` was advertised.
 
+## The museum's own large files
+
+Models, surfaces, works on the walls and films (438 files, 221 MB) are served from here too, because the site's host
+brings a visitor in India only a part of what their line can carry. Each lies under
+`clay/assets/<first 12 letters of its sha256>/<its path on the site>` for ever, and stays on the site as well: that is
+where it comes from when the store does not answer (`src/museum/utils/far.ts`).
+
+After adding or replacing one of these files, **before the release**:
+
+```bash
+node scripts/deploy/files.mjs list    # writes farFiles.generated.ts; commit it (a unit test fails without)
+node scripts/deploy/files.mjs dry     # what would be sent; needs no key
+S3_BUCKET=<bucket> node scripts/deploy/files.mjs send    # adds what is missing, never overwrites or deletes, then checks
+node scripts/deploy/files.mjs check   # every file as a visitor gets it; needs no key
+```
+
+The production build asks for every file on the list and stops if one is missing, so a forgotten `send` leaves the live
+site as it is. To go back to the site's own files, build with `FILES=inside`.
+
 ## Cache invalidation
 
 Uploaded objects have unique names and `Cache-Control: public, max-age=31536000, immutable`, so they never need invalidating. If you

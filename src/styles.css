@@ -1183,6 +1183,39 @@ button {
   pointer-events: auto;
 }
 
+/* the room one is taken to is still on its way */
+.ui-fade__wait {
+  position: absolute;
+  inset: 50% 1rem auto;
+  color: #4a382c;
+  text-align: center;
+}
+
+.ui-fade__wait p {
+  margin: 0;
+}
+
+.ui-fade__bar {
+  width: min(240px, 60vw);
+  height: 3px;
+  margin: 14px auto;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(74, 56, 44, 0.16);
+}
+
+.ui-fade__bar i {
+  display: block;
+  height: 100%;
+  background: #a2502f;
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+[dir='rtl'] .ui-fade__bar i {
+  transform-origin: right;
+}
+
 /* ================================================================== */
 /* Help                                                                */
 /* ================================================================== */
@@ -1382,6 +1415,33 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
   }
   .ui-hint.is-visible {
     transform: none;
+  }
+}
+
+/* works of this room still on their way: above the prompt and the hint, below them on a phone */
+.ui-coming {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--edge) + var(--safe-b) + 116px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
+  margin: 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(251, 246, 238, 0.82);
+  color: #4a382c;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.ui-coming:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .ui-coming {
+    top: calc(var(--edge) + var(--safe-t) + 156px);
+    bottom: auto;
   }
 }
 

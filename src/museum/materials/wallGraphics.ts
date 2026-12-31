@@ -10,6 +10,7 @@
  * "Inter" (400–600). Each factory awaits `document.fonts.load` first.
  */
 
+import { breath } from '../utils/breath'
 import * as THREE from 'three'
 import { loc, numberIn, translate, type Lang } from '../i18n/core'
 import { airy, brush, cutIn, facesOf, lined, readIn, space } from '../i18n/paint'
@@ -212,6 +213,7 @@ export async function createTitleWallTexture(widthM: number, heightM: number, op
  */
 export async function createFacadeLetteringTexture(text: string, widthM: number, heightM: number, lang: Lang, opts: { capM?: number; inlay?: boolean } = {}): Promise<THREE.CanvasTexture> {
   await ensureWallFonts(lang)
+  await breath()
   const { ctx, m, W, H } = surface(widthM, heightM, 420)
   brush(ctx, lang)
   const SERIF = cutIn(lang)
@@ -246,6 +248,7 @@ export async function createFacadeLetteringTexture(text: string, widthM: number,
 
 export async function createInfographicTexture(cfg: InfographicConfig, widthM: number, heightM: number, lang: Lang): Promise<THREE.CanvasTexture> {
   await ensureWallFonts(lang)
+  await breath()
   const { ctx, m } = surface(widthM, heightM, 1000)
   const { from, bar } = brush(ctx, lang)
   const SERIF = cutIn(lang), SANS = readIn(lang), wide = m(widthM)
@@ -746,6 +749,7 @@ export interface LabelLine {
 
 export async function createLabelTexture(lines: LabelLine[], widthM: number, heightM: number, lang: Lang): Promise<THREE.CanvasTexture> {
   await ensureWallFonts(lang)
+  await breath()
   const { ctx, m } = surface(widthM, heightM, 2400)
   const { from } = brush(ctx, lang)
   const SERIF = cutIn(lang), SANS = readIn(lang)

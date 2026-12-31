@@ -31,6 +31,7 @@ import { visitor } from '../state/visitor'
 import { cutAt } from '../sutradhar/focus'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { Unculled } from '../navigation/zoneCulling'
+import { far } from '../utils/far'
 import { VR_MODE } from '../utils/vr'
 import { inverseDistanceGain, isAudioUnsupported, onAudioUnlock, onUserGesture, setVideoAudibility } from './audioEngine'
 import { curveRadius, DEFAULT_ASPECT, MASK, screenDepth, screenPlacement } from './screenMath'
@@ -107,12 +108,38 @@ function getMedia(cfg: VideoConfig): Media {
       notify(m)
       emitState(cfg.id, false)
     })
+    // from our store first; if it does not play from there, or has said nothing after a while and the store does not answer at all, from the site, at the same place
+    const there = far.of(cfg.src)
+    const fromSite = () => {
+      window.clearInterval(silent)
+      if (el.src !== there) return false
+      const at = el.currentTime, plays = !el.paused
+      el.src = cfg.src
+      if (at) el.currentTime = at
+      if (plays) void el.play().catch(() => undefined)
+      return true
+    }
+    const silent = there ? window.setInterval(() => (el.readyState > 0 ? window.clearInterval(silent) : void far.alive(there!).then((yes) => yes || (el.readyState === 0 && fromSite()))), 8000) : 0
+    let once = false
     el.addEventListener('error', () => {
+      // broken off while the store lives: asked for there once more before it is begun anew at the site
+      if (there && el.src === there && !once) {
+        once = true
+        const at = el.currentTime, plays = !el.paused
+        void far.alive(there).then((yes) => {
+          if (!yes) return void fromSite()
+          el.load()
+          if (at) el.currentTime = at
+          if (plays) void el.play().catch(() => undefined)
+        })
+        return
+      }
+      if (fromSite()) return
       m.status = 'failed'
       m.hasFrame = false
       notify(m)
     })
-    el.src = cfg.src
+    el.src = there ?? cfg.src
     m.el = el
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace

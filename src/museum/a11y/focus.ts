@@ -9,6 +9,16 @@
  */
 import { useEffect, useRef, type RefObject } from 'react'
 
+/** Whether nothing on the page has the focus but the museum itself: then Enter opens what is near, as E does. On a button Enter presses the button. */
+export const nothingFocused = () => {
+  const a = document.activeElement
+  return !a || a === document.body || a instanceof HTMLCanvasElement
+}
+let keyAt = -Infinity
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { if (/^(e|enter| )$/i.test(e.key)) keyAt = performance.now() }, true)
+/** Whether what opens now was opened with a key: then its panel takes the focus. */
+export const openedByKey = () => performance.now() - keyAt < 500
+
 const FOCUSABLE =
   'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 

@@ -1,0 +1,184 @@
+# How somebody comes in for the first time, on a line held back: for the branch fast-files or files/…, never a deploy. No secrets, no shared database.
+name: entrance
+
+on:
+  push:
+    branches: ['fast-files', 'files/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entrance-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+jobs:
+  code:
+    name: types, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - if: '!cancelled()'
+        run: npm run lint
+      - if: '!cancelled()'
+        run: npm test
+
+  # this branch, told that the store is where scripts/look/slow.mjs plays it, and main beside it
+  build:
+    name: build ${{ matrix.which }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        which: [before, after, real]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ matrix.which == 'before' && 'main' || github.sha }}" }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - if: matrix.which == 'after'
+        run: echo '{"files":"http://127.0.0.1:3998/clay/assets"}' > assets.json
+      - if: matrix.which == 'real'
+        run: node scripts/deploy/files.mjs build
+      - run: npx next build && rm -rf .next/cache && mkdir site && cp -R .next public next.config.ts package.json site/ && if [ -f assets.json ]; then cp assets.json site/; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'site-${{ matrix.which }}', path: site, include-hidden-files: true, compression-level: 1, retention-days: 3 }
+
+  # a line of 3 Mbit/s, held back by the system, with the real store and the real page: this branch and the live museum
+  slow-line:
+    name: 3 Mbit ${{ matrix.which }} ${{ matrix.tier }}
+    needs: [code, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [new, press, live]
+        tier: [low, medium]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -q && sudo apt-get install -yq socat ethtool
+      - if: matrix.which != 'live'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site-real, path: site-real }
+      - if: matrix.which != 'live'
+        run: |
+          ln -s "$PWD/node_modules" site-real/node_modules
+          (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
+      - run: node scripts/look/slow-line.mjs "$AT" "$TIER" 3 22 "$WHICH"
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          AT: ${{ matrix.which != 'live' && 'http://localhost:3197' || 'https://clay-traditions.vercel.app' }}
+          TIER: ${{ matrix.tier }}
+          WHICH: ${{ matrix.which }}
+      - if: always() && matrix.which == 'press'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'slow-${{ matrix.tier }}', path: slow-pictures, if-no-files-found: ignore }
+
+  refused:
+    name: graphics refused or taken away
+    needs: [code, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site-real, path: site-real }
+      - run: |
+          ln -s "$PWD/node_modules" site-real/node_modules
+          (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
+          node scripts/look/refused.mjs http://localhost:3197 low
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+  # the two helpers of the page used in one visit, a film first or the ray-traced view first
+  workers:
+    name: helpers, ${{ matrix.first }} first
+    needs: [code, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [film, ray]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site-real, path: site-real }
+      - run: |
+          ln -s "$PWD/node_modules" site-real/node_modules
+          (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
+          node scripts/look/workers.mjs http://localhost:3197 ${{ matrix.first }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+  # each pair of main and this branch by turns on one machine, in the order a, b, b, a; hurry, link, second, faults: somebody in a hurry, somebody taken to a room by a link, the real store and a second visit, a store that fails
+  visit:
+    name: visit ${{ matrix.part }}
+    needs: [code, build]
+    # a branch files/…-linux leaves the Macs alone
+    if: ${{ !endsWith(github.ref_name, '-linux') }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # five Macs run at once for the whole organisation, which its museums share: tell the others before a push
+      max-parallel: 3
+      matrix:
+        part: [high-16, high-70, hurry, low-70, low-16, link, faults]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'site-*' }
+      - run: |
+          for w in before after real; do ln -s "$PWD/node_modules" site-$w/node_modules; done
+          (cd site-before && npx next start -p 3198 > ../before.log 2>&1 &); (cd site-after && npx next start -p 3199 > ../after.log 2>&1 &); (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for p in 3197 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+      - run: |
+          bad=0; look() { echo; echo "=== $*"; node scripts/look/entrance.mjs "$@" || bad=1; }
+          case $PART in
+            hurry) HOW=hurry look http://localhost:3198 high 70 out before-hurry
+              for line in 70 16; do HOW=hurry look http://localhost:3199 high $line/16 out after-hurry; done ;;
+            link) HOW=link look http://localhost:3199 high 16/16 out after-link
+              VISITS=2 look http://localhost:3197 high 0 out real ;;
+            faults) for how in hang half refuse; do CDN=$how look http://localhost:3199 high 70/16 out after; done ;;
+            *) tier=${PART%-*} line=${PART#*-}
+              # the first visit on a new machine is slow whatever it looks at: it is not counted
+              look http://localhost:3199 $tier 0 out again
+              look http://localhost:3198 $tier $line out before; look http://localhost:3199 $tier $line/16 out after
+              look http://localhost:3199 $tier $line/16 out after2; look http://localhost:3198 $tier $line out before2 ;;
+          esac
+          exit $bad
+        env:
+          PART: ${{ matrix.part }}
+          QUERY: '&static'
+      - if: always()
+        run: tail -5 before.log after.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'visit-${{ matrix.part }}', path: out, if-no-files-found: ignore, retention-days: 14 }

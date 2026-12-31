@@ -16,6 +16,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { announce } from '../../a11y/A11yLayer'
+import { nothingFocused } from '../../a11y/focus'
 import { track } from '../../analytics/tracker'
 import { getAudioContext } from '../../media/audioEngine'
 import { SCENE_OBJECTS } from '../../config/objects'
@@ -233,7 +234,7 @@ function useKeys(target: Target) {
       const P = usePerch.getState()
       if (e.key === 'Escape' && P.perch && !P.ride && !usePhoto.getState().on) {
         descend()
-      } else if ((e.key === 'e' || e.key === 'E') && !s.nearby && ref.current && ref.current.kind !== 'frame') {
+      } else if ((e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && nothingFocused() && !usePhoto.getState().on)) && !s.nearby && ref.current && ref.current.kind !== 'frame') {
         act(ref.current)
       } else if ((e.key === 'p' || e.key === 'P') && !usePhoto.getState().on && ref.current?.kind === 'frame') {
         act(ref.current)

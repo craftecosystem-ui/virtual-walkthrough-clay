@@ -49,6 +49,7 @@ export const en = {
   'entry.tip6Touch': 'Turn your device sideways for the widest view.',
 
   // ── HUD ─────────────────────────────────────────────────────────
+  'hud.stillComing': 'Works of this room still coming: {n}',
   'hud.controls': 'Exhibition controls',
   'hud.more': 'More controls',
   'hud.less': 'Fewer controls',
