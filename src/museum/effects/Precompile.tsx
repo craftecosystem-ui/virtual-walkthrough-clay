@@ -24,7 +24,7 @@ import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { isWebGPU } from '../utils/renderer'
 import { projectionTargets } from '../media/projection/projectionTarget'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
-import { far } from '../utils/far'
+import { AT_FIRST, AT_ONCE, far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { usePrecompileProgress } from './precompileProgress'
 import { holdBack } from './holdBack'
@@ -266,6 +266,7 @@ export function Precompile() {
     setSceneCompiled(false)
     let cancelled = false
     const start = performance.now()
+    if (usePrecompileProgress.getState().first) far.limit = AT_FIRST
     ;(async () => {
       // Wait for the first room's loaders (artwork images, models) to go idle: for four looks on end, as a file that asks for
       // the next one leaves a gap between the two. When nothing has come for 20 s the programs are
@@ -332,6 +333,7 @@ export function Precompile() {
       }
       if (cancelled) return
       setSceneCompiled(true)
+      far.limit = AT_ONCE
       usePrecompileProgress.setState({ first: false })
       // 2. The rest of the museum, while the visit runs, a zone at a time (the one the visitor is in or nearest
       // first): compiled in parallel (KHR_parallel_shader_compile: off the main thread), then each program not drawn

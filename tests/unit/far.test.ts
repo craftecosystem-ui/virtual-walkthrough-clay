@@ -83,6 +83,14 @@ test('on a slow line 45 files wanted at once are each asked for once, a few at a
     assert.deepEqual(n, n.map(() => 1)); assert.equal(asked.length, 45); assert.equal(new Set(asked).size, 45); assert.ok(most() <= 6, `${most()}`); assert.ok(far.of('/models/a/0.glb'))
   })
 })
+test('while the museum is made ready more files are under way, and afterwards no more than six again', async () => {
+  await onLine(3, 2, async (far, asked, most) => {
+    far.limit = 20
+    const all = Object.keys(LIST).map((f) => far.read(far.of(f)!, () => {})); await new Promise((k) => setTimeout(k, 20)); assert.equal(most(), 20)
+    far.limit = 6; await Promise.all(all); assert.equal(asked.length, 45); assert.equal(most(), 20)
+    const more = far.blob(far.of('/models/a/1.glb')!); assert.equal((await more).size, 2)
+  })
+})
 test('what the scene waits for goes before what is fetched ahead, and a file under way is not asked for beside it', async () => {
   await onLine(3, 1, async (far, asked) => {
     const ahead = Object.keys(LIST).slice(0, 20).map((f) => far.read(far.of(f)!, () => {})), blob = far.blob(far.of('/models/a/40.glb')!), twice = far.read(far.of('/models/a/2.glb')!, () => {})

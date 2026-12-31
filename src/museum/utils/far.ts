@@ -4,15 +4,16 @@
  * from there. A folder there is named by what is in it, so a file never changes behind its address. Without FILES_AT in the build everything comes from the site.
  *
  * A slow line is not a dead store: the store counts as gone only when nothing of any file has come for a while AND a small question of its own stays without an answer too. Until then what has been begun is waited for, never begun a
- * second time at the site. Only AT_ONCE files share the line, so that each of them moves; the others wait here, unasked, those that the scene waits for first.
+ * second time at the site. Only a few files share the line, so that each of them moves; the others wait here, unasked, those that the scene waits for first.
  */
 import { FAR_FILES } from '../config/farFiles.generated'
 
 let told = ''
 try { told = process.env.NEXT_PUBLIC_FILES_AT ?? '' } catch { /* a page that no build has written into */ }
 
-/** Files at a time. */
+/** Files at a time; and while the museum is being made ready: the page then stands still for seconds and cannot ask for the next file, and with few under way the line would lie idle. */
 export const AT_ONCE = 6
+export const AT_FIRST = 20
 /** So long nothing more is asked of a store that is gone, in milliseconds. */
 const REST = 300000
 /** Looks, a quarter of a second apart, without a byte of any file from there: then the store is asked whether it is alive. Looks and not the clock: while the page is busy neither looks nor bytes come. */
@@ -22,8 +23,6 @@ const LOOK_MS = 250
 const ANSWER = 32
 /** Looks without a byte of this very file while the store lives (a minute): its download has been lost, as when a browser closes the service worker that passed it on. */
 const STUCK = 240
-/** So many files in a row that broke off: the store answers and is of no use all the same. More than are ever under way at once, which one hiccup of the line breaks off together. */
-const BROKEN = AT_ONCE + 2
 
 /** `head`: the scene waits for this file, it goes before those that are only fetched ahead. */
 export interface How { head?: boolean }
@@ -32,8 +31,10 @@ export class Far {
   private until = -Infinity
   /** Goes up with every piece of any file that comes from there. */
   private heard = 0
-  /** Files that broke off since one last came whole. */
+  /** Files that broke off since one last came whole. More of them than are under way at once, which one hiccup of the line breaks off together: the store answers and is of no use all the same. */
   private broken = 0
+  /** Files that may be under way at a time. */
+  limit = AT_ONCE
   private asking: Promise<boolean> | null = null
   private under = 0
   private waiting: { go: () => void; head: boolean }[] = []
@@ -67,14 +68,15 @@ export class Far {
     })().finally(() => { this.asking = null }))
   }
   private async turn(head: boolean) {
-    if (this.under < AT_ONCE) { this.under++; return }
+    if (this.under < this.limit) { this.under++; return }
     await new Promise<void>((go) => {
       const k = head ? this.waiting.findIndex((w) => !w.head) : -1
       this.waiting.splice(k < 0 ? this.waiting.length : k, 0, { go, head })
     })
   }
   private leave() {
-    const next = this.waiting.shift()
+    // fewer may be under way than before
+    const next = this.under > this.limit ? undefined : this.waiting.shift()
     if (next) next.go()
     else this.under--
   }
@@ -144,7 +146,7 @@ export class Far {
       return n
     } catch (e) {
       stop.abort()
-      if (!(e as { status?: number }).status && ++this.broken >= BROKEN) { this.until = this.now() + REST; this.broken = 0 }
+      if (!(e as { status?: number }).status && ++this.broken >= this.limit + 2) { this.until = this.now() + REST; this.broken = 0 }
       throw e
     } finally { clearInterval(bell) }
   }

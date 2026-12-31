@@ -22,7 +22,7 @@ import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
 import { soonest } from '../navigation/soonest'
 import { drawnFrom } from '../navigation/zoneSets'
-import { AT_ONCE, far } from '../utils/far'
+import { AT_FIRST, AT_ONCE, far } from '../utils/far'
 
 /** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
 const AHEAD = 1.5
@@ -182,10 +182,15 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
     }
   }
   queue = [...files]
-  const lane = async () => {
-    for (let f = queue.shift(); f; f = queue.shift()) await fetchOne(f)
+  const lane = async (i: number) => {
+    // as many at a time as the store is asked for, from wherever they come
+    while (i < far.limit) {
+      const f = queue.shift()
+      if (!f) return
+      await fetchOne(f)
+    }
   }
-  for (let i = 0; i < AT_ONCE; i++) void lane()
+  for (let i = 0; i < AT_FIRST; i++) void lane(i)
 
   const began = performance.now()
   const id = setInterval(() => {
