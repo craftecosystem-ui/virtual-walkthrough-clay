@@ -4,7 +4,7 @@
  */
 import './utils/again' // first: every loader asks again for what is lost on the way
 import { ClosedRooms } from './exhibits/ClosedRooms'
-import { Suspense } from 'react'
+import type { ReactNode } from 'react'
 import { Pavilion } from './architecture/Pavilion'
 import { WallDecor } from './architecture/WallDecor'
 import { ARTWORKS } from './config/artworks'
@@ -33,7 +33,9 @@ import { TeamModelPreload } from './models/teamPiece'
 import { Amenities } from './amenities/Amenities'
 import { Spectacle } from './spectacle/Spectacle'
 import { useMuseum } from './state/store'
+import { prepareMaterials } from './materials/materials'
 import { ErrorBoundary } from './utils/ErrorBoundary'
+import { InTurn } from './utils/inTurn'
 
 /**
  * R3F only raycasts objects that have handlers. These no-op handlers make the whole
@@ -42,11 +44,10 @@ import { ErrorBoundary } from './utils/ErrorBoundary'
  */
 const occlude = () => {}
 
-function Architecture() {
+function Architecture({ children }: { children: ReactNode }) {
   return (
     <group onClick={occlude} onPointerOver={occlude}>
-      <Pavilion />
-      <WallDecor />
+      {children}
     </group>
   )
 }
@@ -76,6 +77,29 @@ function Content() {
   )
 }
 
+/** Put up one after the other, in the order of the scene. */
+const PARTS = [
+  // draws nothing and starts the downloads: every model downloaded ahead, and the workshop team's GLBs put on the graphics card
+  <TeamModelPreload key="team" />,
+  <Architecture key="pavilion">
+    <Pavilion />
+  </Architecture>,
+  <Architecture key="decor">
+    <WallDecor />
+  </Architecture>,
+  <Content key="content" />,
+  <VideoScreens key="screens" />,
+  <SceneObjects key="objects" />,
+  <ErrorBoundary key="amenities" fallback={null}>
+    <Amenities />
+  </ErrorBoundary>,
+  <ErrorBoundary key="spectacle" fallback={null}>
+    <Spectacle />
+  </ErrorBoundary>,
+]
+
+const ready = () => prepareMaterials(useMuseum.getState().tier)
+
 export function MuseumScene() {
   const debug = useMuseum((s) => s.debug)
   const inXR = useXRMode((s) => s.mode === 'vr')
@@ -86,20 +110,7 @@ export function MuseumScene() {
       <ZoneCuller />
       <ClosedRooms />
       <Lighting />
-      <Architecture />
-      {/* every model downloaded ahead, and the workshop team's GLBs put on the graphics card */}
-      <TeamModelPreload />
-      <Suspense fallback={null}>
-        <Content />
-        <VideoScreens />
-        <SceneObjects />
-        <ErrorBoundary fallback={null}>
-          <Amenities />
-        </ErrorBoundary>
-        <ErrorBoundary fallback={null}>
-          <Spectacle />
-        </ErrorBoundary>
-      </Suspense>
+      <InTurn parts={PARTS} ready={ready} />
       {/* post-processing can't render into a WebXR framebuffer: off while in VR */}
       {!inXR && <PostFX />}
       {!inXR && <RayTraceManager />}

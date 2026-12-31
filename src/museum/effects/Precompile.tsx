@@ -264,9 +264,11 @@ export function Precompile() {
         const patience = new Patience(20000)
         for (let looks = 0; !cancelled; ) {
           // the walls' lettering changes its programs when it comes
-          looks = useProgress.getState().active || breathing() ? 0 : looks + 1
+          // and not before every part of the scene is up: a light that came later would have every program built again
+          const { mounted, parts } = usePrecompileProgress.getState()
+          looks = !mounted || useProgress.getState().active || breathing() ? 0 : looks + 1
           if (looks > 3 && performance.now() - start > 900) return usePrecompileProgress.setState({ roomHere: true })
-          if (patience.over(false, useProgress.getState().loaded + far.pieces, 150)) enough()
+          if (patience.over(false, useProgress.getState().loaded + far.pieces + parts, 150) && mounted) enough()
           await sleep(150)
         }
       })()

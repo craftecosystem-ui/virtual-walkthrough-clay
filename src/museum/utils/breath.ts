@@ -12,3 +12,19 @@ export function breath(): Promise<void> {
 }
 /** Whether somebody still waits for their turn. */
 export const breathing = () => waiting > 0
+
+let putting = false
+const later: (() => void)[] = []
+/**
+ * While the scene is put up part by part (utils/inTurn.tsx) a picture that arrives is only handed out when the last part is up. Many
+ * materials are copies of others, made as their part is: with a picture come in between, the copies would look one way or
+ * the other by the speed of the line.
+ */
+export function onceUp(f: () => void) {
+  if (putting) later.push(f)
+  else f()
+}
+export function puttingUp(on: boolean) {
+  putting = on
+  if (!on) for (const f of later.splice(0)) f()
+}

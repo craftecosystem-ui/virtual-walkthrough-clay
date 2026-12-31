@@ -6,6 +6,7 @@
  * `repeat = 1 / tileMetres` and reads at true physical scale.
  */
 
+import { breath } from '../utils/breath'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { QUALITY_PRESETS, withDevOverrides, type QualityTier } from '../config/quality'
@@ -458,6 +459,20 @@ function scheduleDisposal() {
 }
 
 /** Cached, non-hook factory. Switching tiers disposes the previous tier's set (deferred). */
+/** Makes the pictures these materials are painted with, one after the other and the page free in between; what is there already costs nothing. One forgotten here is made when the materials are. */
+export async function prepareMaterials(tier: QualityTier): Promise<void> {
+  const { textureSize: size, textureAnisotropy: aniso } = withDevOverrides(QUALITY_PRESETS[tier]), base = Math.min(size, 1024), wall = (n: number) => finishTextureSize(tier, n), F = FINISH_BASE
+  const all: [TextureKind, number][] = [
+    ['linen', base], ['plaster', base], ['oakFloor', size], ['timber', base], ['walnut', base], ['stone', base],
+    ['limewash', wall(F.limewash)], ['limewashStained', wall(F.stained)], ['ashlar', wall(F.ashlar)], ['brick', wall(F.brick)],
+    ['clayPlaster', wall(F.clayPlaster)], ['rawClay', wall(F.rawClay)], ['rammedEarth', wall(F.rammedEarth)], ['earthFloor', wall(F.earthFloor)],
+  ]
+  for (const [kind, px] of all) {
+    await breath()
+    getTextureSet(kind, px, aniso)
+  }
+}
+
 export function getMaterials(tier: QualityTier): MuseumMaterials {
   let mats = cache.get(tier)
   if (!mats) {
