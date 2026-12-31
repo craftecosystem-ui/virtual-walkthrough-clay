@@ -54,6 +54,19 @@ function flatNormal(): THREE.DataTexture {
 
 const cache = new Map<string, THREE.MeshStandardMaterial>()
 
+/** The copies of each finish that are drawn with: a labelled work has its own, for its own lamp (models/GLTFModel.tsx). */
+const copies = new WeakMap<THREE.Material, Set<THREE.MeshStandardMaterial>>()
+
+/** A copy of a material. A finish's copy gets the library's maps when they arrive, as the finish itself does: it may be made before they are here, and kept its stand-ins for the whole visit then. */
+export function copyOfFinish<M extends THREE.Material>(m: M): M {
+  const c = m.clone() as M, all = copies.get(m)
+  if (!all) return c
+  const own = c as unknown as THREE.MeshStandardMaterial
+  all.add(own)
+  c.addEventListener('dispose', () => void all.delete(own))
+  return c
+}
+
 /** The shared material of a finish on a tier (null for 'asis'). */
 export function sourcedFinishMaterial(finish: SourcedFinish | string | undefined, tier: QualityTier): THREE.MeshStandardMaterial | null {
   if (!finish || finish === 'asis' || !(finish in FINISHES)) return null
@@ -74,18 +87,18 @@ export function sourcedFinishMaterial(finish: SourcedFinish | string | undefined
   })
   m.normalScale.set(f.normal, f.normal)
   makeTriplanar(m, f.tile)
-  const mat = m
+  const mat = m, all = new Set<THREE.MeshStandardMaterial>()
+  copies.set(mat, all)
   // the library maps when (and if) this tier loads the set; until then the stand-ins hold
   pbrBase(f.set, 'color', tier, (t) => {
-    mat.map = t
+    for (const q of [mat, ...all]) q.map = t
   })
   pbrBase(f.set, 'normal', tier, (t) => {
-    mat.normalMap = t
+    for (const q of [mat, ...all]) q.normalMap = t
   })
   if (tier !== 'low')
     pbrBase(f.set, 'orm', tier, (t) => {
-      mat.roughnessMap = t
-      mat.aoMap = t
+      for (const q of [mat, ...all]) q.roughnessMap = q.aoMap = t
     })
   cache.set(key, m)
   return m
