@@ -220,7 +220,8 @@ export default function App() {
             left: '50%',
             top: '50%',
             transform: 'translate(-50%, -50%)',
-            zIndex: 40,
+            // under the menus: one may choose while it is prepared
+            zIndex: 9,
             padding: '12px 20px',
             borderRadius: 6,
             background: 'rgba(245, 241, 232, 0.92)',

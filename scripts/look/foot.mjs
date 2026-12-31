@@ -51,7 +51,7 @@ for (let v = 1; v <= +visits; v++) {
   // the Entry Ways at night, whose long wall was taken for a black picture
   if (r && !r.error) {
     await Promise.race([p.evaluate(() => window.__museum.store.getState().setTimeOfDay('night')).catch(() => {}), wait(40000)])
-    for (const yaw of [0, 90, 180, 270]) await Promise.race([(async () => { await p.evaluate((q) => window.__museum.teleport(5.5, 13.2, q, 0), yaw); await wait(yaw ? 3000 : 12000); await p.screenshot({ path: `foot-pictures/entry-ways-night-${yaw}-${name}-${how}.jpg`, quality: 85 }) })().catch(() => {}), wait(40000)])
+    for (const [n, yaw] of [165, 200, 0].entries()) await Promise.race([(async () => { await p.evaluate((q) => window.__museum.teleport(0, 14.2, q, 0), yaw); await wait(n ? 4000 : 12000); await p.screenshot({ path: `foot-pictures/entry-ways-night-${yaw}-${name}-${how}.jpg`, quality: 85 }) })().catch(() => {}), wait(40000)])
   }
   await Promise.race([b.close(), wait(8000)]); line.close()
 }

@@ -23,7 +23,7 @@ import { SCENE_OBJECTS } from '../../config/objects'
 import { perchZone } from '../../navigation/perch'
 import { useMuseum } from '../../state/store'
 import { visitor } from '../../state/visitor'
-import { sunState } from '../timeOfDayState'
+import { ambience, sunState } from '../timeOfDayState'
 import { weatherNow } from '../weather/weatherState'
 import { poolLit, spotModifiers, type SpotRequest } from '../SpotPool'
 import { lampShare, warm } from '../../sutradhar/lamps'
@@ -120,7 +120,7 @@ export function AccentField() {
       const fz = -Math.cos(visitor.yaw)
       const heldNow = new Set(slots.map((s) => s.p).filter((p): p is Prepared => !!p))
       const ranked = all
-        .filter((p) => seen.has(p.a.zone))
+        .filter((p) => seen.has(p.a.zone) && (!p.a.night || ambience.night > 0.02))
         .map((p) => {
           const dx = p.a.target[0] - visitor.x
           const dz = p.a.target[2] - visitor.z
@@ -152,6 +152,7 @@ export function AccentField() {
       const own = lampShare(p.req, dt)
       let gain = s.weight * accentMaster.gain * own.strength * (1 - pooled(p, own.strength))
       for (const m of spotModifiers) gain *= m(p.req)
+      if (p.a.night) gain *= ambience.night
       if (gain <= 0.001) continue
       const I = p.a.intensity * gain
       const c = own.warmth === 0 ? p.color : warm(tinted.copy(p.color), own.warmth)

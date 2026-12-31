@@ -322,6 +322,11 @@ body.ui-atmos-open .ui-hud {
   }
 }
 /* clear of the joystick */
+/* an open menu is what is being read: the question waits under it */
+body:has(.ui-hud [aria-haspopup][aria-expanded='true']) .ui-atmos-toast {
+  visibility: hidden;
+}
+
 body:has(.ui-joy) .ui-atmos-toast {
   bottom: calc(var(--edge) + var(--safe-b) + 164px);
 }
