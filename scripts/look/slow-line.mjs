@@ -2,7 +2,7 @@
  * Somebody who has never been here comes in on a really slow line, held back by the system itself (tc), so that the browser speaks with the real hosts as it always does. Linux, and root for the line.
  *   node scripts/look/slow-line.mjs <address> [low|medium] [megabits a second] [minutes at most] [name]
  * Looks every ten seconds (so its seconds are right to ten) and prints what has come over the line and how many files were asked of whom; at the end the seconds to "Enter", the files asked for at both homes or twice, and what the page complained of.
- * With the name "press" it presses "Enter without waiting" once, as soon as it is there, is set before the podiums when it is in, and photographs what stands there and what does not yet (folder slow-pictures).
+ * With the name "press" it presses "Enter without waiting" once, as soon as it is there, goes to Gallery A by a click on the map when it is in, notes how long the veil stays and what it says, and photographs what stands there and what does not yet (folder slow-pictures).
  * Somebody in a hurry is at the podiums 23 s after the door opens, by the page's own time: a page that draws in software walks as slowly as it draws (a frame counts for a tenth of a second at most). What is not there then is named.
  * It ends with an error when a file was asked for at the site as well though the store lives, or when nothing came for a minute before the door was open.
  */
@@ -53,7 +53,7 @@ for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => way.delete(
 const press = name === 'press', shots = []
 /** The works of the room at the podiums, and the seconds after arriving there until the first of them stands, the six small ones, and all. */
 const GALLERY = ['silent-sentinel', 'harvest-guardian', 'the-basket-weaver', 'festival-dancers', 'bankura-horse', 'bankura-horse-life-size', 'horse-figurine']
-let pressed = 0, inside = 0, most = 0, line = null, first = null, small = null, all = null
+let veil = null, pressed = 0, inside = 0, most = 0, line = null, first = null, small = null, all = null
 const seconds = () => Math.round((Date.now() - t0) / 1000)
 /** Presses once and never again: the visitor goes in by themselves, or this visit fails. */
 const hurry = async () => {
@@ -62,12 +62,24 @@ const hurry = async () => {
   while (!inside) { await wait(1000); if (await p.evaluate(() => window.__museum?.store.getState().phase === 'entered').catch(() => false)) inside = seconds() }
   await wait(4000)
   await p.screenshot({ path: `slow-pictures/${tier}-first.jpg`, quality: 80 }).catch(() => {})
-  await p.evaluate(() => window.__museum.teleport(11.6, 6.6, 0, 0))
+  // by the map, as a visitor goes: only so there is a veil
+  const byMap = await p.evaluate(() => {
+    const m = window.__museum
+    if (!m.store.getState().mapOpen) m.store.getState().setMapOpen(true)
+    return new Promise((k) => setTimeout(() => {
+      const room = [...document.querySelectorAll('.ui-map__svg [role="button"]')].find((e) => /Gallery A/.test(e.getAttribute('aria-label') ?? '')), t = performance.now(), v = (window.__veil = { room: !!room, down: false, lifted: null, said: [] })
+      const look = () => { const on = document.querySelector('.ui-fade.is-on'), n = on?.querySelector('p')?.textContent, s = +((performance.now() - t) / 1000).toFixed(1); if (n && v.said.at(-1)?.[1] !== n) v.said.push([s, n]); if (on) v.down = true; if (!on && v.down) v.lifted = s; else requestAnimationFrame(look) }
+      // chosen with the keyboard: one arrives at the room's own place
+      room?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); requestAnimationFrame(look); k(!!room)
+    }, 500))
+  })
+  if (!byMap) await p.evaluate(() => window.__museum.teleport(11.6, 6.6, 0, 0))
   const there = Date.now()
   void (async () => {
     while (all === null && Date.now() - there < 170000) {
       const not = await p.evaluate(() => window.__missing(11.6, 6.6).map((u) => u.split('/').pop().replace('.glb', ''))).catch(() => null), s = Math.round((Date.now() - there) / 1000)
       if (not) { const left = GALLERY.filter((g) => not.includes(g)); if (left.length < GALLERY.length) first ??= s; if (left.every((g) => g === 'harvest-guardian')) small ??= s; if (!left.length) all = s }
+      veil = await p.evaluate(() => window.__veil).catch(() => veil)
       await wait(1000)
     }
   })()
@@ -102,9 +114,9 @@ for (let k = 0; (!whole || !looked || (name === 'new' && !podiums)) && Date.now(
 }
 if (press) await Promise.race([hurried, wait(120000)])
 const both = [...asked].filter(([, [f, s]]) => f && s).map(([k]) => k), MB = +((came() - began) / 1e6).toFixed(1)
-console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, podiumsReachedAfter: walked, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10, ...(press && { pressed, inside, firstWorkOfGalleryA: first, itsSmallOnes: small, allOfIt: all, atThePodiums: shots, mostUnderWay: most }) }))
+console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, podiumsReachedAfter: walked, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10, ...(press && { pressed, inside, veil, firstWorkOfGalleryA: first, itsSmallOnes: small, allOfIt: all, atThePodiums: shots, mostUnderWay: most }) }))
 for (const l of [...both.slice(0, 8).map((k) => `at both: ${k}`), ...lost.slice(0, 8), ...new Set(said)].slice(0, 30)) console.log('  ', l)
 await Promise.race([b.close(), wait(5000)])
 // without all four looks nothing has been measured
-if (press) process.exit(both.length || !pressed || !inside || shots.length < 4 || first === null || small === null || most > 8 ? 1 : 0)
+if (press) process.exit(both.length || !pressed || !inside || shots.length < 4 || first === null || small === null || most > 8 || !veil?.lifted || veil.lifted > 24 || veil.said.some(([, n]) => Number(/\d+/.exec(n)?.[0]) > GALLERY.length) ? 1 : 0)
 process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing || !podiums || podiums.length) ? 1 : 0)
