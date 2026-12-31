@@ -4,25 +4,27 @@
  * Prints every ten seconds what has come over the line and how many files were asked of whom; at the end the seconds to "Enter", the files asked for at both homes or twice, and what the page complained of.
  * It ends with an error when a file was asked for at the site as well though the store lives, or when nothing came for a minute before the door was open.
  */
-import { execSync } from 'node:child_process'
+import { execSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import pp from 'puppeteer-core'
 
 const [at, tier = 'low', megabits = '3', minutes = '12', name = 'new'] = process.argv.slice(2), here = new URL(at), sh = (c) => execSync(c, { stdio: ['ignore', 'pipe', 'inherit'] }).toString().trim(), wait = (ms) => new Promise((k) => setTimeout(k, ms))
-// a room of its own for the browser, whose only way out is a pair of cables of which this end is slow
-const out = sh("ip route show default | awk '{print $5; exit}'")
-for (const c of ['ip netns add slow', 'ip link add far0 type veth peer name near0', 'ip link set near0 netns slow', 'ip addr add 10.77.0.1/24 dev far0', 'ip link set far0 up', 'ip netns exec slow ip addr add 10.77.0.2/24 dev near0', 'ip netns exec slow ip link set near0 up', 'ip netns exec slow ip link set lo up', 'ip netns exec slow ip route add default via 10.77.0.1',
-  'sysctl -qw net.ipv4.ip_forward=1', `iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -o ${out} -j MASQUERADE`, 'iptables -I FORWARD -s 10.77.0.0/24 -j ACCEPT', 'iptables -I FORWARD -d 10.77.0.0/24 -j ACCEPT', 'mkdir -p /etc/netns/slow', "sh -c 'echo nameserver 8.8.8.8 > /etc/netns/slow/resolv.conf'",
-  // the packets are cut to size before the line, or a whole parcel of them passes as one
-  'ethtool -K far0 tso off gso off gro off', `tc qdisc add dev far0 root handle 1: tbf rate ${megabits}mbit burst 16kb latency 400ms`, 'tc qdisc add dev far0 parent 1:1 handle 10: netem delay 40ms limit 200']) sh(`sudo ${c}`)
-// a build served on this machine is localhost to the browser too: only there does it have a service worker without a certificate
-if (here.hostname === 'localhost') sh(`sudo ip netns exec slow sh -c 'socat TCP-LISTEN:${here.port},fork,reuseaddr TCP:10.77.0.1:${here.port} >/dev/null 2>&1 &'`)
-const chrome = path.join(os.tmpdir(), 'chrome-slow.sh')
-fs.writeFileSync(chrome, `#!/bin/sh\nexec sudo ip netns exec slow sudo -u ${os.userInfo().username} ${process.env.CHROME_PATH ?? '/usr/bin/google-chrome'} "$@"\n`, { mode: 0o755 })
-const b = await pp.launch({ executablePath: chrome, pipe: true, headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'clay-')), protocolTimeout: 900000, defaultViewport: { width: 1100, height: 620 }, args: ['--no-sandbox', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const p = await b.newPage(), said = [], came = () => Number(fs.readFileSync('/sys/class/net/far0/statistics/tx_bytes', 'utf8')), began = came(), t0 = Date.now()
+// a room of its own for this program and its browser, whose only way out is a pair of cables of which the far end is slow
+if (!process.env.ON_THE_LINE) {
+  const out = sh("ip route show default | awk '{print $5; exit}'")
+  for (const c of ['ip netns add slow', 'ip link add far0 type veth peer name near0', 'ip link set near0 netns slow', 'ip addr add 10.77.0.1/24 dev far0', 'ip link set far0 up', 'ip netns exec slow ip addr add 10.77.0.2/24 dev near0', 'ip netns exec slow ip link set near0 up', 'ip netns exec slow ip link set lo up', 'ip netns exec slow ip route add default via 10.77.0.1',
+    'sysctl -qw net.ipv4.ip_forward=1', `iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -o ${out} -j MASQUERADE`, 'iptables -I FORWARD -s 10.77.0.0/24 -j ACCEPT', 'iptables -I FORWARD -d 10.77.0.0/24 -j ACCEPT', 'mkdir -p /etc/netns/slow', "sh -c 'echo nameserver 8.8.8.8 > /etc/netns/slow/resolv.conf'",
+    // the packets are cut to size before the line, or a whole parcel of them passes as one
+    'ethtool -K far0 tso off gso off gro off', `tc qdisc add dev far0 root handle 1: tbf rate ${megabits}mbit burst 16kb latency 400ms`, 'tc qdisc add dev far0 parent 1:1 handle 10: netem delay 40ms limit 200']) sh(`sudo ${c}`)
+  // a build served on this machine is localhost to the browser too: only there does it have a service worker without a certificate
+  if (here.hostname === 'localhost') sh(`sudo ip netns exec slow sh -c 'socat TCP-LISTEN:${here.port},fork,reuseaddr TCP:10.77.0.1:${here.port} >/dev/null 2>&1 &'`)
+  const r = spawnSync('sudo', ['ip', 'netns', 'exec', 'slow', 'sudo', '-u', os.userInfo().username, 'env', 'ON_THE_LINE=1', `CHROME_PATH=${process.env.CHROME_PATH ?? ''}`, `HOME=${os.homedir()}`, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit' })
+  process.exit(r.status ?? 1)
+}
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'clay-')), protocolTimeout: 900000, defaultViewport: { width: 1100, height: 620 }, args: ['--no-sandbox', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const p = await b.newPage(), said = [], came = () => Number(fs.readFileSync('/sys/class/net/near0/statistics/rx_bytes', 'utf8')), began = came(), t0 = Date.now()
 p.on('console', (m) => ['warn', 'warning', 'error'].includes(m.type()) && said.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${m.text().slice(0, 180)}`)); p.on('pageerror', (e) => said.push(e.message.slice(0, 200)))
 /** What the page itself asked for, large files only: path on the site -> [store, site] times. What a kept copy answers comes without a byte over the line, but it does count here as asked: the loader asks for what was fetched ahead. */
 const asked = new Map(), big = /\.(glb|webp|webm|mp4)$/, lost = []
