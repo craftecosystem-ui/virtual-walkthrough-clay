@@ -160,7 +160,7 @@ self.addEventListener('fetch', (event) => {
   // Sutradhar is another program under this address: neither kept nor answered from here
   if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
   // lost once and asked for again (src/museum/utils/again.ts), or too large for this browser's worker: the browser fetches it itself
-  if (sameOrigin && (url.searchParams.has('again') || OWN_STORE.some((p) => url.pathname.startsWith(p)))) return
+  if (url.searchParams.has('again') || (sameOrigin && OWN_STORE.some((p) => url.pathname.startsWith(p)))) return
   const far = sameOrigin ? null : FAR.exec(url.pathname)
   if (far) {
     if (!OWN_STORE.some((p) => far[2].startsWith(p))) event.respondWith(byContent(event, req, far[2], far[1]))

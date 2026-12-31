@@ -20,7 +20,7 @@ const broken = body((c) => setTimeout(() => c.error(new TypeError('network error
 /** The loaders of three.js as the museum has them, on a net where the store answers as told and the site always has the file. */
 async function loads(store: Answer, urls: string[], far: Far) {
   const was = globalThis.fetch, asked: string[] = [], counts = { begun: 0, ended: 0, least: 1 }, made = new Map<string, Blob>(), url = { make: URL.createObjectURL, drop: URL.revokeObjectURL }
-  globalThis.fetch = (async (u: string) => { asked.push('store'); assert.ok(u.startsWith(AT)); return store() }) as unknown as typeof fetch
+  globalThis.fetch = (async (u: string, how?: RequestInit) => { if (how?.method !== 'HEAD') asked.push('store'); assert.ok(u.startsWith(AT)); return store() }) as unknown as typeof fetch
   URL.createObjectURL = (b) => { const k = `blob:${made.size}`; made.set(k, b as Blob); return k }
   URL.revokeObjectURL = (k) => { made.delete(k) }
   const manager = { itemStart: () => { counts.begun++ }, itemEnd: () => { counts.ended++; counts.least = Math.min(counts.least, counts.begun - counts.ended) } }
@@ -48,35 +48,47 @@ test('while the store answers the site is not asked', async () => assert.deepEqu
 test('a file that is not there comes from the site, and the next is asked for in the store again', async () => {
   for (const s of [403, 404]) assert.deepEqual(await loads(says(s), [POT, JAR], at()), { out: ['site', 'site'], asked: ['store', 'site', 'store', 'site'] })
 })
-test('a store that is gone, broken, silent or breaks off is left alone for five minutes', async () => {
-  for (const bad of [gone, says(503), mute, broken, stuck, short]) {
+test('a store that is gone, refuses or says nothing, not even to a small question, is left alone for five minutes', async () => {
+  for (const bad of [gone, says(503), mute]) {
     let now = 0
     const far = at(() => now)
     assert.deepEqual(await loads(bad, [POT, JAR], far), { out: ['site', 'site'], asked: ['store', 'site', 'site'] })
     now = 299999; assert.equal(far.of(POT), null); now = 300001; assert.ok(far.of(POT))
   }
 })
-
-test('on a slow line a file that waits behind another is waited for, and one that breaks off does not turn the others away', async () => {
-  const was = globalThis.fetch, t = performance.now(), far = new Far(AT, FILES, () => performance.now(), 2), pause = (ms: number) => new Promise((k) => setTimeout(k, ms))
-  let broke = 0
-  // the pot trickles in for 160 ms, four times as long as the silence that counts; the jar's first byte comes only then
-  globalThis.fetch = (async (u: string) => {
-    if (u.endsWith('broken')) { broke++; throw new TypeError('network error') }
-    if (u.endsWith(JAR)) { await pause(170); return new Response('jar') }
-    return new Response(new ReadableStream<Uint8Array>({ async start(c) { for (let i = 0; i < 16; i++) { await pause(10); c.enqueue(new Uint8Array(1)) } c.close() } }))
-  }) as unknown as typeof fetch
-  try {
-    const both = Promise.all([far.read(far.of(POT)!, () => {}), far.read(far.of(JAR)!, () => {})])
-    await pause(60); await assert.rejects(far.read(`${AT}/broken`, () => {}))
-    assert.ok(far.of(POT), 'the store is still asked'); assert.deepEqual(await both, [16, 3]); assert.ok(far.of(POT)); assert.equal(broke, 1); assert.ok(performance.now() - t > 150)
-  } finally { globalThis.fetch = was }
+test('a download that is lost while the store lives is asked for there once more, then at the site; a store that only ever breaks off is given up', async () => {
+  for (const bad of [broken, short, stuck]) {
+    const far = at()
+    assert.deepEqual(await loads(bad, [POT], far), { out: ['site'], asked: ['store', 'store', 'site'] }); assert.ok(far.of(JAR))
+    await loads(bad, [JAR, POT, JAR], far); assert.equal(far.of(POT), null)
+  }
 })
-
-test('a store that breaks off every file is left alone also when several come at once', async () => {
-  const was = globalThis.fetch, far = at()
-  globalThis.fetch = (async () => new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(1)); setTimeout(() => c.error(new TypeError('network error')), 5) } }))) as unknown as typeof fetch
-  try { await Promise.allSettled([far.read(far.of(POT)!, () => {}), far.read(far.of(JAR)!, () => {})]); assert.equal(far.of(POT), null) } finally { globalThis.fetch = was }
+/** Files of a store on a line that is held back: `piece` ms between two pieces of any file at all, dealt out as they were asked for. */
+const LIST = Object.fromEntries(Array.from({ length: 45 }, (_, i) => [`/models/a/${i}.glb`, hash(`${i}`)]))
+async function onLine<T>(piece: number, pieces: number, go: (far: Far, asked: string[], most: () => number) => Promise<T>) {
+  const was = globalThis.fetch, asked: string[] = [], line: (() => void)[] = []; let open = 0, most = 0
+  const bell = setInterval(() => line.shift()?.(), piece)
+  globalThis.fetch = (async (u: string, how?: RequestInit) => {
+    if (how?.method === 'HEAD') return new Response(null)
+    asked.push(u); most = Math.max(most, ++open)
+    // the headers are here at once, the bytes when their turn comes
+    return new Response(new ReadableStream<Uint8Array>({ async start(c) { for (let i = 0; i < pieces; i++) { await new Promise<void>((k) => line.push(k)); c.enqueue(new Uint8Array(1)) } open--; c.close() } }))
+  }) as unknown as typeof fetch
+  try { return await go(new Far(AT, LIST, () => 0, 2), asked, () => most) } finally { clearInterval(bell); globalThis.fetch = was }
+}
+test('on a slow line 45 files wanted at once are each asked for once, a few at a time, and the store is not called dead between two pieces', async () => {
+  // 70 ms between two pieces, nearly twice the silence after which the store is asked whether it lives
+  await onLine(70, 1, async (far, asked, most) => {
+    const n = await Promise.all(Object.keys(LIST).map((f) => far.read(far.of(f)!, () => {})))
+    assert.deepEqual(n, n.map(() => 1)); assert.equal(asked.length, 45); assert.equal(new Set(asked).size, 45); assert.ok(most() <= 6, `${most()}`); assert.ok(far.of('/models/a/0.glb'))
+  })
+})
+test('what the scene waits for goes before what is fetched ahead, and a file under way is not asked for beside it', async () => {
+  await onLine(3, 1, async (far, asked) => {
+    const ahead = Object.keys(LIST).slice(0, 20).map((f) => far.read(far.of(f)!, () => {})), blob = far.blob(far.of('/models/a/40.glb')!), twice = far.read(far.of('/models/a/2.glb')!, () => {})
+    assert.equal((await blob).size, 1); await Promise.all([...ahead, twice])
+    assert.ok(asked.findIndex((u) => u.endsWith('/40.glb')) <= 6); assert.equal(asked.filter((u) => u.endsWith('/2.glb')).length, 1)
+  })
 })
 
 /** The service worker on a device that has kept something already. */
@@ -99,7 +111,7 @@ test('an older file under the same name is not taken for the new one', async () 
   const w = worker('Chrome/143', { [POT]: 'an older pot' }); assert.equal(await w.ask(FAR_POT), 'pot'); assert.deepEqual(w.asked, [FAR_POT]); assert.equal(await w.store.get(HERE + POT)?.text(), 'pot')
 })
 test('in Safari the browser keeps the large files itself, and other addresses are nobody’s business', async () => {
-  assert.equal(await worker('AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15').ask(FAR_POT), undefined); assert.equal(await worker('Chrome/143').ask('https://elsewhere.example/a.glb'), undefined)
+  assert.equal(await worker('AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15').ask(FAR_POT), undefined); assert.equal(await worker('Chrome/143').ask('https://elsewhere.example/a.glb'), undefined); assert.equal(await worker('Chrome/143').ask(`${FAR_POT}?again=1`), undefined)
 })
 
 test('the list is that of the files in public (else: node scripts/deploy/files.mjs list)', () => {

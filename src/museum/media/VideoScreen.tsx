@@ -108,7 +108,7 @@ function getMedia(cfg: VideoConfig): Media {
       notify(m)
       emitState(cfg.id, false)
     })
-    // from our store first; if it does not play from there, or has said nothing after a while in which no other file came from there either, from the site, at the same place
+    // from our store first; if it does not play from there, or has said nothing after a while and the store does not answer at all, from the site, at the same place
     const there = far.of(cfg.src)
     const fromSite = () => {
       window.clearInterval(silent)
@@ -119,7 +119,7 @@ function getMedia(cfg: VideoConfig): Media {
       if (plays) void el.play().catch(() => undefined)
       return true
     }
-    const silent = there ? window.setInterval(() => (el.readyState > 0 ? window.clearInterval(silent) : far.alive() || fromSite()), 8000) : 0
+    const silent = there ? window.setInterval(() => (el.readyState > 0 ? window.clearInterval(silent) : void far.alive(there!).then((yes) => yes || (el.readyState === 0 && fromSite()))), 8000) : 0
     el.addEventListener('error', () => {
       if (fromSite()) return
       m.status = 'failed'

@@ -29,10 +29,11 @@ export async function slow(line, base, port = 3998, files = 'public') {
     const packed = new Map()
     const store = async (q, r) => {
       const m = /^\/clay\/assets\/[0-9a-f]{12}(\/[\w./-]+)$/.exec(q.url.split('?')[0]), f = m && path.join(files, m[1]), open = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length,Content-Range,Accept-Ranges,ETag' }
-      if (cut && cut !== 'half') asked.turnedAway++; else asked.store++
+      if (q.method === 'HEAD') asked.probes = (asked.probes ?? 0) + 1; else if (cut && cut !== 'half') asked.turnedAway++; else asked.store++
       if (cut === 'refuse') return q.socket.destroy(); if (cut === 'hang') return; if (cut === 'missing' || !f || !fs.existsSync(f)) { r.writeHead(403, open); return r.end() }
       const b = await fs.promises.readFile(f), part = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range ?? ''), from = part ? +part[1] : 0, to = part?.[2] ? +part[2] : b.length - 1, give = b.subarray(from, to + 1)
       r.writeHead(part ? 206 : 200, { ...open, 'content-type': TYPES[path.extname(f).slice(1)] ?? 'application/octet-stream', 'content-length': give.length, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', ...(part ? { 'content-range': `bytes ${from}-${to}/${b.length}` } : {}) })
+      if (q.method === 'HEAD') return r.end()
       if (cut === 'half') { await send(give.subarray(0, give.length / 2), r, true); return r.destroy() }
       await send(give, r, true); r.end()
     }

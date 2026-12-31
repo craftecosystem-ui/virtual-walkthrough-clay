@@ -21,12 +21,10 @@ import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
 import { soonest } from '../navigation/soonest'
 import { drawnFrom } from '../navigation/zoneSets'
-import { far } from '../utils/far'
+import { AT_ONCE, far } from '../utils/far'
 
 const STALL_MS = 30000
 const HARD_MS = 240000
-/** Files at once: enough to fill a line, few enough that the first room's own files are not starved. */
-const AT_ONCE = 6
 /** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
 const AHEAD = 1.5
 const AHEAD_TEAM = 4
@@ -173,11 +171,15 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
 
   const began = performance.now()
   let tick = began
+  let pieces = far.pieces
   const id = setInterval(() => {
     const now = performance.now()
     // a late tick means the page was busy, not that the line stalled
     if (now - tick > 1000) last += now - tick
     tick = now
+    // the line is busy with what the scene itself waits for
+    if (pieces !== far.pieces) last = now
+    pieces = far.pieces
     let bytes = 0
     for (const n of got.values()) bytes += n
     const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: Math.max(0, f.size - (got.get(f.url) ?? 0)), due: f.due }))

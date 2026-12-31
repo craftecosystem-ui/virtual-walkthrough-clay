@@ -1,0 +1,44 @@
+/**
+ * Somebody who has never been here comes in on a really slow line, held back by the system itself (tc), so that the browser speaks with the real hosts as it always does. Linux, and root for the line.
+ *   node scripts/look/slow-line.mjs <address> [low|medium] [megabits a second] [minutes at most] [name]
+ * Prints every ten seconds what has come over the line and how many files were asked of whom; at the end the seconds to "Enter", the files asked for at both homes or twice, and what the page complained of.
+ * It ends with an error when a file was asked for at the site as well though the store lives, or when nothing came for a minute before the door was open.
+ */
+import { execSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import pp from 'puppeteer-core'
+
+const [at, tier = 'low', megabits = '3', minutes = '12', name = 'new'] = process.argv.slice(2), here = new URL(at), sh = (c) => execSync(c, { stdio: ['ignore', 'pipe', 'inherit'] }).toString().trim(), wait = (ms) => new Promise((k) => setTimeout(k, ms))
+// a room of its own for the browser, whose only way out is a pair of cables of which this end is slow
+const out = sh("ip route show default | awk '{print $5; exit}'")
+for (const c of ['ip netns add slow', 'ip link add far0 type veth peer name near0', 'ip link set near0 netns slow', 'ip addr add 10.77.0.1/24 dev far0', 'ip link set far0 up', 'ip netns exec slow ip addr add 10.77.0.2/24 dev near0', 'ip netns exec slow ip link set near0 up', 'ip netns exec slow ip link set lo up', 'ip netns exec slow ip route add default via 10.77.0.1',
+  'sysctl -qw net.ipv4.ip_forward=1', `iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -o ${out} -j MASQUERADE`, 'iptables -I FORWARD -s 10.77.0.0/24 -j ACCEPT', 'iptables -I FORWARD -d 10.77.0.0/24 -j ACCEPT', 'mkdir -p /etc/netns/slow', "sh -c 'echo nameserver 8.8.8.8 > /etc/netns/slow/resolv.conf'",
+  // the packets are cut to size before the line, or a whole parcel of them passes as one
+  'ethtool -K far0 tso off gso off gro off', `tc qdisc add dev far0 root handle 1: tbf rate ${megabits}mbit burst 16kb latency 400ms`, 'tc qdisc add dev far0 parent 1:1 handle 10: netem delay 40ms limit 200']) sh(`sudo ${c}`)
+// a build served on this machine is localhost to the browser too: only there does it have a service worker without a certificate
+if (here.hostname === 'localhost') sh(`sudo ip netns exec slow sh -c 'socat TCP-LISTEN:${here.port},fork,reuseaddr TCP:10.77.0.1:${here.port} >/dev/null 2>&1 &'`)
+const chrome = path.join(os.tmpdir(), 'chrome-slow.sh')
+fs.writeFileSync(chrome, `#!/bin/sh\nexec sudo ip netns exec slow sudo -u ${os.userInfo().username} ${process.env.CHROME_PATH ?? '/usr/bin/google-chrome'} "$@"\n`, { mode: 0o755 })
+const b = await pp.launch({ executablePath: chrome, pipe: true, headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'clay-')), protocolTimeout: 900000, defaultViewport: { width: 1100, height: 620 }, args: ['--no-sandbox', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const p = await b.newPage(), said = [], came = () => Number(fs.readFileSync('/sys/class/net/far0/statistics/tx_bytes', 'utf8')), began = came(), t0 = Date.now()
+p.on('console', (m) => ['warn', 'warning', 'error'].includes(m.type()) && said.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${m.text().slice(0, 180)}`)); p.on('pageerror', (e) => said.push(e.message.slice(0, 200)))
+/** What the page itself asked for, large files only: path on the site -> [store, site] times. What a kept copy answers comes without a byte over the line, but it does count here as asked: the loader asks for what was fetched ahead. */
+const asked = new Map(), big = /\.(glb|webp|webm|mp4)$/, lost = []
+p.on('request', (r) => { if (r.method() !== 'GET' || !/^https?:/.test(r.url())) return; const u = new URL(r.url()), far = /^\/clay\/assets\/[0-9a-f]{12}(\/.+)$/.exec(u.pathname), k = far ? far[1] : u.pathname; if (!big.test(k)) return; const n = asked.get(k) ?? [0, 0]; n[far ? 0 : 1]++; asked.set(k, n) })
+p.on('requestfailed', (r) => { if (r.method() === 'GET' && big.test(new URL(r.url()).pathname)) lost.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${new URL(r.url()).pathname.slice(-60)} ${r.failure()?.errorText}`) })
+await p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'commit', timeout: 300000 }).catch((e) => said.push(`goto: ${e.message}`))
+let enter = 0, before = began, still = 0, stood = 0
+for (let k = 0; !enter && Date.now() - t0 < Number(minutes) * 60000; k++) {
+  await wait(10000)
+  const phase = await Promise.race([p.evaluate(() => window.__museum?.store.getState().phase).catch(() => '?'), wait(8000).then(() => 'busy')]), now = came(), all = [...asked.values()]
+  still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still); if (phase === 'ready' || phase === 'entered') enter = (Date.now() - t0) / 1000
+  if (k % 3 === 0 || enter) console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s  ${phase}  ${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
+  before = now
+}
+const both = [...asked].filter(([, [f, s]]) => f && s).map(([k]) => k), MB = +((came() - began) / 1e6).toFixed(1)
+console.log(JSON.stringify({ name, tier, megabits: +megabits, enter: Math.round(enter) || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10 }))
+for (const l of [...both.slice(0, 8).map((k) => `at both: ${k}`), ...lost.slice(0, 8), ...new Set(said)].slice(0, 30)) console.log('  ', l)
+await Promise.race([b.close(), wait(5000)])
+process.exit(name === 'new' && (both.length || stood >= 6 || !enter) ? 1 : 0)

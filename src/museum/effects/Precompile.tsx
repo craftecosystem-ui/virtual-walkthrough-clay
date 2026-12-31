@@ -265,16 +265,17 @@ export function Precompile() {
     let cancelled = false
     const start = performance.now()
     ;(async () => {
-      // Wait for the first room's loaders (artwork images, models) to go idle, max 20 s.
-      // Idle for four looks on end: a file that asks for the next one leaves a gap between the two.
-      for (let idle = 0; ; ) {
-        if (cancelled) return
-        const elapsed = performance.now() - start
-        idle = useProgress.getState().active ? 0 : idle + 1
-        if ((idle > 3 && elapsed > 900) || elapsed > 20000) break
-        await sleep(150)
-      }
-      usePrecompileProgress.setState({ roomHere: true })
+      // Wait for the first room's loaders (artwork images, models) to go idle: for four looks on end, as a file that asks for
+      // the next one leaves a gap between the two. After 20 s the programs are begun on whatever is here; the door goes on waiting.
+      const idle = (async () => {
+        for (let looks = 0; !cancelled; ) {
+          looks = useProgress.getState().active ? 0 : looks + 1
+          if (looks > 3 && performance.now() - start > 900) return usePrecompileProgress.setState({ roomHere: true })
+          await sleep(150)
+        }
+      })()
+      await Promise.race([idle, sleep(20000)])
+      if (cancelled) return
       await sleep(300) // let Suspense commits and canvas typography settle
       // Every lit material mounted now joins the shared light engine before it compiles (SPECTACLE §3);
       // later ones are caught by the hook installed below.
