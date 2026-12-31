@@ -25,6 +25,7 @@ import { initSocial } from '../api/social'
 import { startAnalytics } from '../analytics/tracker'
 import { isCoarsePointer } from './HelpOverlay'
 import { A11yLayer } from '../a11y/A11yLayer'
+import { nothingFocused } from '../a11y/focus'
 import { ClayStudio } from '../studio/ClayStudio'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { StaffLayer } from '../staff/StaffGate'
@@ -89,7 +90,8 @@ function useShortcuts() {
           break
         case 'e':
         case 'E':
-          if (s.nearby && !s.helpOpen) s.select({ kind: s.nearby.kind, id: s.nearby.id })
+        case 'Enter':
+          if (s.nearby && !s.helpOpen && (e.key !== 'Enter' || (!s.selection && nothingFocused()))) s.select({ kind: s.nearby.kind, id: s.nearby.id })
           else return
           break
         default:

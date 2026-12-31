@@ -82,10 +82,11 @@ const hurry = async () => {
 }
 const come = () => p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
 await come().catch((e) => { if (!/NETWORK_CHANGED/.test(e.message)) throw e; return come() })
-const hurried = press ? hurry().catch((e) => said.push(`hurry: ${e.message}`)) : null
+let looked = !press
+const hurried = press ? hurry().catch((e) => said.push(`hurry: ${e.message}`)).finally(() => (looked = true)) : null
 let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missing = null, podiums = null, walked = null, whole = 0, idle = 0
 // on past the door, until nothing comes any more: only then is everything there that was meant to be downloaded ahead
-for (let k = 0; (!whole || (name === 'new' && !podiums)) && Date.now() - t0 < Number(minutes) * 60000; k++) {
+for (let k = 0; (!whole || !looked || (name === 'new' && !podiums)) && Date.now() - t0 < Number(minutes) * 60000; k++) {
   await wait(10000)
   const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__walk?.missing ?? null, own: +(window.__walk?.own ?? 0).toFixed(1), at: window.__walk?.at } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
   if (!enter) { still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still) }
@@ -100,5 +101,6 @@ const both = [...asked].filter(([, [f, s]]) => f && s).map(([k]) => k), MB = +((
 console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, podiumsReachedAfter: walked, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10, ...(press && { pressed, inside, firstWorkOfGalleryA: first, itsSmallOnes: small, allOfIt: all, atThePodiums: shots, mostUnderWay: most }) }))
 for (const l of [...both.slice(0, 8).map((k) => `at both: ${k}`), ...lost.slice(0, 8), ...new Set(said)].slice(0, 30)) console.log('  ', l)
 await Promise.race([b.close(), wait(5000)])
-if (press) process.exit(both.length || !pressed || !inside || most > 8 ? 1 : 0)
+// without all four looks nothing has been measured
+if (press) process.exit(both.length || !pressed || !inside || shots.length < 4 || first === null || small === null || most > 8 ? 1 : 0)
 process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing || !podiums || podiums.length) ? 1 : 0)

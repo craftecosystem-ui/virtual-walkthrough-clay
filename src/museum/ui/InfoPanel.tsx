@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { openedByKey } from '../a11y/focus'
 import { itemKey, useMuseum, type Selection } from '../state/store'
 import { ARTWORKS } from '../config/artworks'
 import { EXHIBITS } from '../config/exhibits'
@@ -209,7 +210,7 @@ export function InfoPanel() {
     }
     bodyRef.current?.scrollTo({ top: 0 })
     // Focus without stealing keyboard walking: only when opened by keyboard users.
-    if (document.activeElement && document.activeElement !== document.body) closeRef.current?.focus({ preventScroll: true })
+    if (openedByKey() || (document.activeElement && document.activeElement !== document.body)) closeRef.current?.focus({ preventScroll: true })
   }, [open, shown])
 
   return (

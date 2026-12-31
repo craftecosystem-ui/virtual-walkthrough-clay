@@ -47,7 +47,13 @@ function desktopRows(t: T): [string, ReactNode][] {
     [t('help.brisk'), <K key="k">Shift</K>],
     [t('help.walkTo'), <G key="g">{t('help.clickFloor')}</G>],
     [t('help.details'), <G key="g">{t('help.clickArtwork')}</G>],
-    [t('help.nearby'), <K key="k">E</K>],
+    [
+      t('help.nearby'),
+      <>
+        <K>E</K>
+        <K>Enter</K>
+      </>,
+    ],
     [t('help.mouseLook'), <K key="k">L</K>],
     [
       t('help.mapHelp'),

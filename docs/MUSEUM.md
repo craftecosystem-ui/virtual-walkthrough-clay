@@ -35,7 +35,7 @@ guide is for the code and the bundled defaults in `src/museum/config`.
 | **W A S D**, **↑ ↓** | walk; **← →** turn; **Page Up / Page Down** look up and down (on a guided tour: previous and next stop); **Shift** walks briskly |
 | Click the floor | walk there |
 | Click a piece, panel or work | open its details |
-| **E** | the nearest item, a stamp post, or a ride's door |
+| **E**, or **Enter** when nothing has the focus | the nearest item, a stamp post, or a ride's door |
 | **M**, **H**, **T**, **P** | map, help, cycle the time of day, photo mode |
 | **Space**, **]** | pause the guided tour, next stop |
 | **Esc** | close help, then the item panel, then the tour; on a ride, come down |

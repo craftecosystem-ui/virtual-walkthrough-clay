@@ -15,6 +15,7 @@
 import { _roots } from '@react-three/fiber'
 import type OpenSeadragon from 'openseadragon'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusTrap } from '../../a11y/focus'
 import { ARTWORKS, type ArtworkConfig } from '../../config/artworks'
 import { resolveFrame } from '../../config/frames'
 import { computeArtworkLayout } from '../../exhibits/frameMath'
@@ -77,6 +78,8 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
   const [fullscreen, setFullscreen] = useState(false)
   const [hint, setHint] = useState(true)
   const [closing, setClosing] = useState(false)
+
+  useFocusTrap(rootRef, true, { autoFocus: false, restore: false })
 
   const close = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
