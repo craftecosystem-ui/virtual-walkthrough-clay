@@ -83,6 +83,16 @@ test('on a slow line 45 files wanted at once are each asked for once, a few at a
     assert.deepEqual(n, n.map(() => 1)); assert.equal(asked.length, 45); assert.equal(new Set(asked).size, 45); assert.ok(most() <= 6, `${most()}`); assert.ok(far.of('/models/a/0.glb'))
   })
 })
+test('a file that has not a byte of its own for minutes is not taken for lost while the store sends others', async () => {
+  const was = globalThis.fetch, far = at(), asked: string[] = []
+  // the jar stands still far longer than the minute that counts (480 ms here), and the pot comes all the while
+  globalThis.fetch = (async (u: string, how?: RequestInit) => {
+    if (how?.method === 'HEAD') return new Response(null)
+    asked.push(u); const jar = u.endsWith(JAR)
+    return new Response(new ReadableStream<Uint8Array>({ async start(c) { for (let i = 0; i < (jar ? 1 : 80); i++) { await new Promise((k) => setTimeout(k, jar ? 900 : 10)); c.enqueue(new Uint8Array(1)) } c.close() } }))
+  }) as unknown as typeof fetch
+  try { assert.deepEqual(await Promise.all([far.read(far.of(JAR)!, () => {}), far.read(far.of(POT)!, () => {})]), [1, 80]); assert.equal(asked.length, 2) } finally { globalThis.fetch = was }
+})
 test('while the museum is made ready more files are under way, and afterwards no more than six again', async () => {
   await onLine(3, 2, async (far, asked, most) => {
     far.limit = 20

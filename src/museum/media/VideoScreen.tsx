@@ -120,7 +120,20 @@ function getMedia(cfg: VideoConfig): Media {
       return true
     }
     const silent = there ? window.setInterval(() => (el.readyState > 0 ? window.clearInterval(silent) : void far.alive(there!).then((yes) => yes || (el.readyState === 0 && fromSite()))), 8000) : 0
+    let once = false
     el.addEventListener('error', () => {
+      // broken off while the store lives: asked for there once more before it is begun anew at the site
+      if (there && el.src === there && !once) {
+        once = true
+        const at = el.currentTime, plays = !el.paused
+        void far.alive(there).then((yes) => {
+          if (!yes) return void fromSite()
+          el.load()
+          if (at) el.currentTime = at
+          if (plays) void el.play().catch(() => undefined)
+        })
+        return
+      }
       if (fromSite()) return
       m.status = 'failed'
       m.hasFrame = false

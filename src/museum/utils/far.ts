@@ -21,7 +21,7 @@ const LOOKS = 20
 const LOOK_MS = 250
 /** Looks that small question has for its answer: on a full line it waits behind what is under way. */
 const ANSWER = 32
-/** Looks without a byte of this very file while the store lives (a minute): its download has been lost, as when a browser closes the service worker that passed it on. */
+/** Looks without a byte of any file at all while the store lives (a minute): then what is under way has been lost, as when a browser closes the service worker that passed it on. While others still come a file only waits its turn. */
 const STUCK = 240
 
 /** `head`: the scene waits for this file, it goes before those that are only fetched ahead. */
@@ -118,11 +118,10 @@ export class Far {
   }
   private async once(address: string, piece: (b: Uint8Array<ArrayBuffer>, soFar: number) => void): Promise<number> {
     const stop = new AbortController()
-    let since = this.heard, looks = 0, own = 0
+    let since = this.heard, looks = 0
     const bell = setInterval(() => {
-      if (since !== this.heard) { since = this.heard; looks = 0 } else looks++
-      if (++own >= STUCK) stop.abort(new Error(`${address} has stopped`))
-      else if (looks >= LOOKS) { looks = 0; void this.alive(address).then((yes) => yes || stop.abort(new Error(`${address} went silent`))) }
+      if (since !== this.heard) { since = this.heard; looks = 0 } else if (++looks >= STUCK) stop.abort(new Error(`${address} has stopped`))
+      else if (looks % LOOKS === 0) void this.alive(address).then((yes) => yes || stop.abort(new Error(`${address} went silent`)))
     }, this.look)
     const over = new Promise<never>((_, no) => stop.signal.addEventListener('abort', () => no(stop.signal.reason), { once: true }))
     over.catch(() => {})
@@ -131,14 +130,12 @@ export class Far {
       if (r.status >= 400 && r.status < 500) throw Object.assign(new Error(`${address} answers ${r.status}`), { status: r.status })
       if (!r.ok || !r.body) throw new Error(`${address} answers ${r.status}`)
       this.heard++
-      own = 0
       const whole = Number(r.headers.get('content-length')) || 0, from = r.body.getReader()
       let n = 0
       for (;;) {
         const { done, value } = await Promise.race([from.read(), over])
         if (done) break
         this.heard++
-        own = 0
         piece(value, (n += value.byteLength))
       }
       if (n < whole) throw new Error(`${address} broke off at ${n} of ${whole}`)
