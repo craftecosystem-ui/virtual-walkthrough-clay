@@ -23,14 +23,14 @@ if (!process.env.ON_THE_LINE) {
   const r = spawnSync('sudo', ['ip', 'netns', 'exec', 'slow', 'sudo', '-u', os.userInfo().username, 'env', 'ON_THE_LINE=1', `CHROME_PATH=${process.env.CHROME_PATH ?? ''}`, `HOME=${os.homedir()}`, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit' })
   process.exit(r.status ?? 1)
 }
-const b = await pp.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'clay-')), protocolTimeout: 900000, defaultViewport: { width: 1100, height: 620 }, args: ['--no-sandbox', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'clay-')), protocolTimeout: 900000, defaultViewport: { width: 1100, height: 620 }, args: ['--no-sandbox', '--mute-audio', /* its own downloads would share the line */ '--disable-component-update', '--disable-features=OptimizationGuideModelDownloading,OptimizationHints,OnDeviceModel',  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const p = await b.newPage(), said = [], came = () => Number(fs.readFileSync('/sys/class/net/near0/statistics/rx_bytes', 'utf8')), began = came(), t0 = Date.now()
 p.on('console', (m) => ['warn', 'warning', 'error'].includes(m.type()) && said.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${m.text().slice(0, 180)}`)); p.on('pageerror', (e) => said.push(e.message.slice(0, 200)))
 /** What the page itself asked for, large files only: path on the site -> [store, site] times. What a kept copy answers comes without a byte over the line, but it does count here as asked: the loader asks for what was fetched ahead. */
 const asked = new Map(), big = /\.(glb|webp|webm|mp4)$/, lost = []
 p.on('request', (r) => { if (r.method() !== 'GET' || !/^https?:/.test(r.url())) return; const u = new URL(r.url()), far = /^\/clay\/assets\/[0-9a-f]{12}(\/.+)$/.exec(u.pathname), k = far ? far[1] : u.pathname; if (!big.test(k)) return; const n = asked.get(k) ?? [0, 0]; n[far ? 0 : 1]++; asked.set(k, n) })
 p.on('requestfailed', (r) => { if (r.method() === 'GET' && big.test(new URL(r.url()).pathname)) lost.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${new URL(r.url()).pathname.slice(-60)} ${r.failure()?.errorText}`) })
-await p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'commit', timeout: 300000 }).catch((e) => said.push(`goto: ${e.message}`))
+await p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
 let enter = 0, before = began, still = 0, stood = 0
 for (let k = 0; !enter && Date.now() - t0 < Number(minutes) * 60000; k++) {
   await wait(10000)
