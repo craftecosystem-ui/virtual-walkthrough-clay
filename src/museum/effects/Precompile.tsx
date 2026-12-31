@@ -230,6 +230,16 @@ async function drawInPortions(
   }
 }
 
+/** What comes into sight on the way somebody is going: to where they walk, else straight on. */
+function ahead(): ZoneId[] {
+  const { x, z, yaw, walkTarget: to } = visitor, far = to ? Math.hypot(to.x - x, to.z - z) : AHEAD_M
+  const dx = to && far > 0.1 ? (to.x - x) / far : -Math.sin(yaw), dz = to && far > 0.1 ? (to.z - z) / far : -Math.cos(yaw)
+  const out = new Set<ZoneId>()
+  for (let d = 0; d <= Math.min(AHEAD_M, Math.max(far, 6)); d += 2) for (const q of drawnFrom(x + dx * d, z + dz * d)) out.add(q)
+  return [...out]
+}
+const AHEAD_M = 40
+
 /** All the rooms, those seen from this place first, then what is seen from there, and so on: the way a visitor goes. */
 function inOrder(from: readonly ZoneId[]): ZoneId[] {
   const out = new Set<ZoneId>(from)
@@ -397,28 +407,27 @@ export function Precompile() {
       // visitor reaches it. (All the zones at once built ~80 programs in one main-thread burst.)
       if (here === null || isWebGPU()) return allReady()
       try {
-        for (let k = 0; k < 15 && !awaitedRooms().length; k++) await sleep(100)
+        await sleep(BACKGROUND_PAUSE_MS)
         // generated pictures drawn into their own targets (the Kiln Film, in the theatre) live outside the scene:
         // compiled for their target, off the main thread, long before the visitor can reach them
         const films = [...projectionTargets]
         // the pool shows the forecourt and the court upside down: on a Mac its first picture stood still for twelve seconds
         const mirror = smoothMirror()
-        // the rooms next to the one that was arrived in come into sight within half a minute: the frames have as much of the time as they, later three times as much
-        const near = new Set(inOrder(first!).slice(0, first!.length + 6))
         while (!cancelled) {
-          const p = get().camera.position, at = zoneOf(p) ?? here, awaited = awaitedRooms()
-          if (films.length && !awaited.length && [...near].every(isRoomReady)) {
+          // what one walks towards has as much of the time as the frames of the visit, the rest a third of that
+          const p = get().camera.position, at = zoneOf(p) ?? here, awaited = awaitedRooms(), soon = ahead()
+          if (films.length && !awaited.length && soon.every(isRoomReady)) {
             await films.shift()!.compile(gl)
             continue
           }
-          const next = [...awaited, ...inOrder([at, ...seenFrom(p.x, p.z)])].find((z) => !isRoomReady(z))
+          const next = [...awaited, ...soon, ...inOrder([at, ...seenFrom(p.x, p.z)])].find((z) => !isRoomReady(z))
           if (!next) break
           // somebody waits for another room: that one first
           const stop = () => cancelled || (awaitedRooms().length > 0 && !awaitedRooms().includes(next))
           await compile([next])
           if (cancelled) return
           portionDone(0, 0)
-          if (!(await drawInPortions(gl, scene, () => get().camera, composer, [next], done, () => cancelled, stop, { rest: near.has(next) ? 1 : 3, mirror, count: portionDone }))) continue
+          if (!(await drawInPortions(gl, scene, () => get().camera, composer, [next], done, () => cancelled, stop, { rest: soon.includes(next) ? 1 : 3, mirror, count: portionDone }))) continue
           roomsReady([next])
           await sleep(awaitedRooms().length ? 0 : BACKGROUND_PAUSE_MS)
         }

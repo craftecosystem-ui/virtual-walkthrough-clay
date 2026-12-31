@@ -2,7 +2,7 @@
 import './museum/utils/ownWorkers'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { LIGHTING } from './museum/config/lighting'
 import { MUSEUM } from './museum/config/museum'
@@ -127,6 +127,40 @@ function SceneError() {
   )
 }
 
+const Notice = ({ words }: { words: string }) => (
+  <div
+    role="status"
+    style={{
+      position: 'fixed',
+      left: '50%',
+      top: '50%',
+      transform: 'translate(-50%, -50%)',
+      // under the menus: one may choose while it is prepared
+      zIndex: 9,
+      padding: '12px 20px',
+      borderRadius: 6,
+      background: 'rgba(245, 241, 232, 0.92)',
+      color: '#2b2621',
+      font: '500 13px/1.4 var(--font-ui)',
+      letterSpacing: '0.04em',
+      boxShadow: '0 12px 32px -12px rgba(43,38,33,.3)',
+      pointerEvents: 'none',
+    }}
+  >
+    {words}
+  </div>
+)
+
+/** Only when it lasts: a visitor held on foot for less than a second is told nothing. */
+function Late({ children }: { children: ReactNode }) {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setShow(true), 900)
+    return () => window.clearTimeout(id)
+  }, [])
+  return show ? children : null
+}
+
 export default function App() {
   const tier = useMuseum((s) => s.tier)
   const rebuilt = useMuseum((s) => s.rebuilt)
@@ -164,7 +198,7 @@ export default function App() {
           {graphics === 'here' && <Canvas
             key={`${tier}${rebuilt ? ' again' : ''}`}
             // behind the loading screen only now and then (effects/BehindTheDoor.tsx)
-            frameloop={!compiled || prep.awaited.length ? 'never' : loading ? 'demand' : 'always'}
+            frameloop={!compiled || (prep.awaited.length && !prep.held) ? 'never' : loading ? 'demand' : 'always'}
             dpr={preset.dpr}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
             shadows={preset.shadows ? 'percentage' : false}
@@ -212,28 +246,11 @@ export default function App() {
           </Canvas>}
         </ErrorBoundary>
       </div>
-      {!compiled && entered && (
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-            // under the menus: one may choose while it is prepared
-            zIndex: 9,
-            padding: '12px 20px',
-            borderRadius: 6,
-            background: 'rgba(245, 241, 232, 0.92)',
-            color: '#2b2621',
-            font: '500 13px/1.4 var(--font-ui)',
-            letterSpacing: '0.04em',
-            boxShadow: '0 12px 32px -12px rgba(43,38,33,.3)',
-            pointerEvents: 'none',
-          }}
-        >
-          {prep.first ? `${tr('hud.preparingMuseum')}${prep.total ? ` ${numberIn(getLang(), Math.round((100 * prep.done) / prep.total))}%` : ''}` : tr('hud.applyingGraphics')}
-        </div>
+      {!compiled && entered && <Notice words={prep.first ? `${tr('hud.preparingMuseum')}${prep.total ? ` ${numberIn(getLang(), Math.round((100 * prep.done) / prep.total))}%` : ''}` : tr('hud.applyingGraphics')} />}
+      {compiled && entered && prep.held && (
+        <Late>
+          <Notice words={tr('entry.phaseLight')} />
+        </Late>
       )}
       <UIOverlay />
       <ErrorBoundary fallback={null}>

@@ -64,8 +64,8 @@ export function travel(move: () => void) {
       let all = 0, share = 0, at = ''
       const lift = () => {
         // first the room itself, with nothing drawn; then what still has to come over the line, as the pictures run again
-        const { awaited, done, total } = usePrecompileProgress.getState()
-        if (awaited.length) {
+        const { awaited, held, done, total } = usePrecompileProgress.getState()
+        if (awaited.length && !held) {
           began = performance.now()
           if (began - from > 700) fadeListeners.forEach((l) => l({ works: 0, share: total ? done / total : 0 }))
           window.setTimeout(lift, 120)
@@ -94,9 +94,9 @@ export function TravelFade() {
   const t = useT()
   useEffect(() => {
     fadeListeners.add(setOn)
-    // on foot too: a room that is not ready yet has come into sight
+    // set down in any other way where a room is not ready yet
     const off = usePrecompileProgress.subscribe((s, p) => {
-      if (s.awaited.length && !p.awaited.length) travel(() => {})
+      if (s.awaited.length && !s.held && (!p.awaited.length || p.held)) travel(() => {})
     })
     return () => {
       fadeListeners.delete(setOn)

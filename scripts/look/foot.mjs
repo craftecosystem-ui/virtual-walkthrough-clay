@@ -2,7 +2,7 @@
  * On foot from the start through the entrance door into the court, as whoever does not use the map: how long is the longest halt, where, and are the graphics kept?
  *   node scripts/look/foot.mjs <address> [tier] [line, see slow.mjs] [visits] [name] [jump]
  * With `jump` it is in the court 6 s after going in, as by the map, before the court has been made ready. Afterwards both go on to the podiums and the Wine Hall. It ends with an error when `name` begins with "new" and the graphics were lost, the court was not reached or the visit did not end.
- * `newAtOnce`: the most programs, shapes and pictures that came to the graphics chip between two pictures, each [how many, seconds after going in, z]; `ready`: when each room was; `veils`: [from, for how long].
+ * `newAtOnce`: the most programs, shapes and pictures that came to the graphics chip between two pictures, each [how many, seconds after going in, z]; `ready`: when each room was; `veils`: [from, for how long]; `held`: when the walker was held and when it went on, by turns.
  * `veilSeconds`: how long the veil of that jump stayed (a build without it is put there at once).
  * Walks as after a click on the court's floor (an older build with the arrow key at the briskest pace), stands in the court for 40 s, then turns round once. `halts`: [ms, seconds after going in, how far north (z)].
  */
@@ -41,7 +41,7 @@ for (let v = 1; v <= +visits; v++) {
   await p.keyboard.down('ArrowLeft').catch(() => {}); await wait(6000); await p.keyboard.up('ArrowLeft').catch(() => {})
   await wait(3000)
   for (const room of ROOMS) { await Promise.race([p.evaluate((q) => window.__museum.teleport(...q), room).catch(() => {}), wait(40000)]); await wait(20000) }
-  const r = await Promise.race([p.evaluate(() => { const w = window.__foot; return { lostAfter: w.lost, veilSeconds: w.veil ?? null, veils: w.veils, newAtOnce: w.most, ready: performance.getEntriesByType('mark').filter((e) => e.name.startsWith('room ready')).map((e) => [e.name.slice(12), Math.round((e.startTime - w.in) / 1000)]), courtAfter: w.court, at: Math.round(window.__museum.visitor.z), halts: w.halts.sort((a, b) => b[0] - a[0]).slice(0, 8), over100: w.halts.length, sum: Math.round(w.halts.reduce((n, h) => n + h[0], 0) / 100) / 10, tier: window.__museum.store.getState().tier } }).catch((e) => ({ error: e.message })), wait(60000).then(() => ({ error: 'no answer' }))])
+  const r = await Promise.race([p.evaluate(() => { const w = window.__foot; return { lostAfter: w.lost, veilSeconds: w.veil ?? null, veils: w.veils, newAtOnce: w.most, ready: performance.getEntriesByType('mark').filter((e) => e.name.startsWith('room ready')).map((e) => [e.name.slice(12), Math.round((e.startTime - w.in) / 1000)]), held: performance.getEntriesByType('mark').filter((e) => e.name === 'held on foot' || e.name === 'goes on').map((e) => +((e.startTime - w.in) / 1000).toFixed(1)), courtAfter: w.court, at: Math.round(window.__museum.visitor.z), halts: w.halts.sort((a, b) => b[0] - a[0]).slice(0, 8), over100: w.halts.length, sum: Math.round(w.halts.reduce((n, h) => n + h[0], 0) / 100) / 10, tier: window.__museum.store.getState().tier } }).catch((e) => ({ error: e.message })), wait(60000).then(() => ({ error: 'no answer' }))])
   if (/^new/.test(name) && (!r || r.error || r.lostAfter !== null || r.courtAfter === null || !open)) red = 1
   console.log(JSON.stringify({ name: how, of: name, tier, visit: v, door, ...r }))
   // and a look at the wall where a shelf once hung in the middle of a panel

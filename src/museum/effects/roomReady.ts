@@ -1,6 +1,7 @@
 /**
  * Which rooms have been drawn once on the graphics chip (effects/Precompile.tsx, in portions). One rule for every way of arriving, on foot, by the map, a link, the tour: a room comes into the visitor's picture
- * only when it has been (navigation/zoneCulling.tsx). Whoever would see it earlier waits behind the veil (ui/Minimap.tsx); nothing is drawn meanwhile, so that the chip does only this.
+ * only when it has been (navigation/zoneCulling.tsx). They are made ready ahead of the visitor; whoever outruns that on foot is held a step before the place from which the room is seen, with the picture whole
+ * (navigation/VisitorController.tsx), and whoever is set down there waits behind the veil (ui/Minimap.tsx), with nothing drawn meanwhile, so that the chip does only this.
  * Without that the first picture with the court in it was one piece of work of 8 to 20 seconds on a Mac without a card of its own, and Chrome then took the graphics from the page.
  */
 import type { ZoneId } from '../config/layout'
@@ -21,11 +22,17 @@ function listen() {
   if (awaited().length) silence = setTimeout(allReady, SILENCE_MS)
 }
 
-/** Behind the veil until these rooms are ready; those that are already are left out. */
-export function awaitRooms(ids: Iterable<ZoneId>) {
-  const missing = [...ids].filter((z) => !isRoomReady(z)), before = awaited()
-  if (missing.length === before.length && missing.every((z) => before.includes(z))) return
-  usePrecompileProgress.setState(before.length && missing.length ? { awaited: missing } : { awaited: missing, done: 0, total: 0 })
+/** Everything is ready: nobody needs to ask any more. */
+export const everythingReady = () => rooms.all
+/** Whether somebody on foot is held for a room. */
+export const isHeld = () => usePrecompileProgress.getState().held
+
+/** Waits until these rooms are ready, behind the veil or `held` on foot; those that are already are left out. */
+export function awaitRooms(ids: Iterable<ZoneId>, held = false) {
+  const missing = [...ids].filter((z) => !isRoomReady(z)), before = awaited(), now = held && missing.length > 0
+  if (missing.length === before.length && missing.every((z) => before.includes(z)) && now === isHeld()) return
+  if (now !== isHeld() && typeof performance !== 'undefined') performance.mark(now ? 'held on foot' : 'goes on')
+  usePrecompileProgress.setState({ awaited: missing, held: now, ...(before.length && missing.length ? {} : { done: 0, total: 0 }) })
   listen()
 }
 
@@ -42,7 +49,7 @@ export function roomsReady(ids: Iterable<ZoneId>) {
     // for the look scripts, and for whoever looks at the page with the browser's own tools
     if (typeof performance !== 'undefined') performance.mark(`room ready: ${id}`)
   }
-  awaitRooms(awaited())
+  awaitRooms(awaited(), isHeld())
 }
 
 /** Nobody waits any longer: all is done, or nothing more will come. */

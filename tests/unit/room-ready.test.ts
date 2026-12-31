@@ -1,7 +1,7 @@
 /** A room comes into the picture when it has been drawn once, and nobody waits for one that will not come (effects/roomReady.ts, effects/portions.ts). */
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { allReady, awaitedRooms, awaitRooms, isRoomReady, nothingReady, roomsReady } from '../../src/museum/effects/roomReady'
+import { allReady, awaitedRooms, awaitRooms, isHeld, isRoomReady, nothingReady, roomsReady } from '../../src/museum/effects/roomReady'
 import { portions } from '../../src/museum/effects/portions'
 
 it('a room is ready when it has been drawn, all are when nothing more will come, and none is in a new scene', () => {
@@ -27,6 +27,22 @@ it('one waits only for what is not ready, and no longer than that', () => {
   assert.deepEqual(awaitedRooms(), ['ring-a'])
   allReady()
   assert.deepEqual(awaitedRooms(), [])
+  nothingReady()
+})
+
+it('somebody on foot is held until the last of the rooms is ready, and only then goes on', () => {
+  nothingReady()
+  awaitRooms(['inner', 'ring-a'], true)
+  assert.equal(isHeld(), true)
+  roomsReady(['inner'])
+  assert.equal(isHeld(), true)
+  roomsReady(['ring-a'])
+  assert.equal(isHeld(), false)
+  // set down elsewhere meanwhile: behind the veil
+  awaitRooms(['shop'], true)
+  awaitRooms(['shop'])
+  assert.equal(isHeld(), false)
+  assert.deepEqual(awaitedRooms(), ['shop'])
   nothingReady()
 })
 
