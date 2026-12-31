@@ -11,8 +11,8 @@
  * The object's height (config.height, else the registry's) fits the model; origin at the base
  * centre, front +z as authored.
  *
- * Loading never shows a hole: until the GLB arrives (or if it fails) a soft clay silhouette of
- * the registry's bounding box stands in its place. Files stream by zone: the models of the
+ * Nothing stands in for a work that has not come (or has failed): its stand is empty, and it fades in when it is here
+ * (coming.ts). Files stream by zone: the models of the
  * visitor's zone and of the zones seen from it load first, the entrance's during the entry
  * screen, the rest once the visit has settled (`SourcedStreamer`, mounted by the crafts mount).
  *
@@ -37,7 +37,8 @@ import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, letGoOfModel, preloadModel, useMergedModel } from './GLTFModel'
 import { copiesFile, fullWithin, more, nearestWhole } from './copiesFile'
-import { lathe } from './kit'
+import { useComing } from './coming'
+import { bringFirst } from './modelDownload'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { str, type ModelProps } from './types'
@@ -110,11 +111,16 @@ export function useStreamed(zone: ZoneId, inScene: boolean): boolean {
 export function SourcedStreamer() {
   const phase = useMuseum((s) => s.phase)
   const acc = useRef(0)
+  const at = useRef<ZoneId | undefined>(undefined)
   useFrame((_, dt) => {
     acc.current += dt
-    if (acc.current < 0.4 || wanted === null) return
+    if (acc.current < 0.4) return
     acc.current = 0
     const here = perchZone() ?? zoneAt(visitor.x, visitor.z)?.id
+    // the room one walks into comes before all that is only fetched ahead
+    if (phase === 'entered' && here !== at.current) bringFirst(visitor.x, visitor.z)
+    if (phase === 'entered') at.current = here
+    if (wanted === null) return
     if (here) want(ZONE_VISIBILITY[here] ?? [here])
     if (!perchZone()) want(seenFrom(visitor.x, visitor.z))
   })
@@ -242,44 +248,6 @@ function Shown({ ticket, show = true, onReady, children }: { ticket: string; sho
 }
 
 /* ------------------------------------------------------------------ */
-/* Fallback: a soft clay silhouette of the bounding box                */
-/* ------------------------------------------------------------------ */
-
-const silhouettes = new Map<string, THREE.BufferGeometry>()
-
-function silhouette(e: SourcedEntry, h: number): THREE.BufferGeometry {
-  const [w, d] = sourcedFootprint(e, h)
-  const key = `${w.toFixed(3)}|${d.toFixed(3)}|${h.toFixed(3)}`
-  let g = silhouettes.get(key)
-  if (!g) {
-    const r = Math.max(0.02, Math.min(w, d) / 2)
-    g = lathe(
-      [
-        [0, 0],
-        [r * 0.78, 0],
-        [r, h * 0.32],
-        [r * 0.9, h * 0.7],
-        [r * 0.62, h * 0.94],
-        [r * 0.5, h],
-        [0, h],
-      ],
-      20,
-    )
-    // an oval plan for long pieces (reliefs, benches)
-    g.scale(w / Math.min(w, d), 1, d / Math.min(w, d))
-    silhouettes.set(key, g)
-  }
-  return g
-}
-
-function Silhouette({ entry, height }: { entry: SourcedEntry; height: number }) {
-  const m = useModelMaterials()
-  const geo = silhouette(entry, height)
-  const mat = tinted(m.terracotta, '#a98a72', { roughness: 1, transparent: true, opacity: 0.55, depthWrite: false })
-  return <mesh geometry={geo} material={mat} />
-}
-
-/* ------------------------------------------------------------------ */
 /* The model                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -332,11 +300,14 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   const [go0, waitAgain] = useLoadTicket(k0, config.position, streamed && near, inScene)
   // the pieces on show (labelled) each get a key light of their own; scenery (heads, tools, trees) does not
   const keyed = inScene && !!config.interactive
-  const fallback = <Silhouette entry={entry} height={height} />
   // both levels stay mounted once loaded, and the finer one takes over only when it is ready to be drawn: the piece
   // is never missing for a frame, and coming back to it loads and compiles nothing (on Low it is read again, see below)
   const [fineReady, setFineReady] = useState(false)
   const onFine = useCallback(() => setFineReady(true), [])
+  // nothing stands in for a work that is still on its way (coming.ts); a failed one is not waited for
+  const [plainReady, setPlainReady] = useState(false)
+  const onPlain = useCallback(() => setPlainReady(true), [])
+  useComing(config, inScene && !plainReady && !fineReady)
   const [fineAsked, setFineAsked] = useState(false)
   if (near && go0 && !fineAsked) setFineAsked(true)
   // on Low the full file of what one has walked away from is let go: held, a round of the pavilion fills the memory of a phone
@@ -357,18 +328,18 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
     left.current = false
     letGoOfModel(entry.url)
   }, [fineAsked, entry.url])
-  if (!streamed || !go1) return fallback
+  if (!streamed || !go1) return null
   return (
     <>
-      <Loaded fallback={near && fineReady ? null : fallback} ticket={k1}>
-        <Shown ticket={k1} show={!(near && fineReady)}>
-          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} />
+      <Loaded ticket={k1} onFailed={onPlain}>
+        <Shown ticket={k1} show={!(near && fineReady)} onReady={onPlain}>
+          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} fade={!fineReady} />
         </Shown>
       </Loaded>
       {fineAsked && (
-        <Loaded fallback={null} ticket={k0}>
+        <Loaded ticket={k0}>
           <Shown ticket={k0} show={near} onReady={onFine}>
-            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} />
+            <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} fade={!plainReady} />
           </Shown>
         </Loaded>
       )}
@@ -376,18 +347,18 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   )
 }
 
-function Loaded({ fallback, children, ticket }: { fallback: ReactNode; children: ReactNode; ticket: string }) {
+function Loaded({ children, ticket, onFailed }: { children: ReactNode; ticket: string; onFailed?: () => void }) {
   return (
     // a file that fails gives its load ticket back too
-    <ErrorBoundary fallback={<GiveBack ticket={ticket}>{fallback}</GiveBack>}>
-      <Suspense fallback={fallback}>{children}</Suspense>
+    <ErrorBoundary fallback={<GiveBack ticket={ticket} />} onError={onFailed}>
+      <Suspense fallback={null}>{children}</Suspense>
     </ErrorBoundary>
   )
 }
 
-function GiveBack({ ticket, children }: { ticket: string; children: ReactNode }) {
+function GiveBack({ ticket }: { ticket: string }) {
   useEffect(() => giveBack(ticket), [ticket])
-  return <>{children}</>
+  return null
 }
 
 /** On Low: the works that would show their full file, and those that do. */

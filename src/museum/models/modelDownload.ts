@@ -22,7 +22,7 @@ import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
 import { soonest } from '../navigation/soonest'
 import { drawnFrom } from '../navigation/zoneSets'
-import { AT_FIRST, AT_ONCE, far } from '../utils/far'
+import { AT_ONCE, far } from '../utils/far'
 
 /** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
 const AHEAD = 1.5
@@ -43,9 +43,17 @@ export interface DownloadState {
   share: number
   /** The door need not wait: all is here or will be in time, or the visitor would not wait. */
   settled: boolean
+  /** The visitor would not wait: they go in by themselves as soon as the first room stands (ui/EntryScreen.tsx). */
+  skipped: boolean
 }
 
-export const useModelDownload = create<DownloadState>(() => ({ total: 0, done: 0, failed: 0, bytes: 0, share: 0, settled: false }))
+export const useModelDownload = create<DownloadState>(() => ({ total: 0, done: 0, failed: 0, bytes: 0, share: 0, settled: false, skipped: false }))
+
+/** Go in without waiting for the downloads: they carry on, few at a time, so that the room one walks into can come before the rest. */
+export function skipDownloads() {
+  far.limit = AT_ONCE
+  useModelDownload.setState({ settled: true, skipped: true })
+}
 
 export interface ModelFile {
   url: string
@@ -141,6 +149,11 @@ export function bringFirst(x: number, z: number) {
   queue = [...queue.filter(wanted), ...queue.filter((f) => !wanted(f))]
 }
 
+/** More than AT_ONCE are begun only while all that is under way is so little that the line would bring it in this many seconds: many large files at once would keep a slow line from whatever is wanted next. */
+const HOLD_S = 20
+/** Whether one more file may be begun: `under` are under way with `bytes` still to come, on a line of `rate` bytes a second. */
+export const mayBegin = (under: number, bytes: number, rate: number, limit: number) => under < Math.min(limit, AT_ONCE) || (under < limit && bytes < rate * HOLD_S)
+
 /** Starts once; later calls (a change of level, a remount) do nothing. */
 export function startModelDownload(tier: QualityTier, start: { x: number; z: number }) {
   if (begun) return
@@ -149,7 +162,8 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   begun = true
   const set = useModelDownload.setState
   const get = useModelDownload.getState
-  set({ total: files.length, settled: false })
+  // the button may have been pressed before the scene was there
+  set({ total: files.length, settled: get().skipped })
 
   const began = performance.now()
   const pace = new Pace(began)
@@ -183,22 +197,28 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
     }
   }
   queue = [...files]
-  const lane = async (i: number) => {
-    // as many at a time as the store is asked for, from wherever they come
-    while (i < far.limit) {
-      const f = queue.shift()
-      if (!f) return
-      await fetchOne(f)
+  let rate = 0
+  const under = new Set<ModelFile>()
+  const toCome = (f: ModelFile) => Math.max(0, f.size - (got.get(f.url) ?? 0))
+  const fill = () => {
+    while (queue.length && mayBegin(under.size, [...under].reduce((n, f) => n + toCome(f), 0), rate, far.limit)) {
+      const f = queue.shift()!
+      under.add(f)
+      void fetchOne(f).finally(() => {
+        under.delete(f)
+        fill()
+      })
     }
   }
-  for (let i = 0; i < AT_FIRST; i++) void lane(i)
+  fill()
 
   const id = setInterval(() => {
     const now = performance.now()
     let bytes = 0
     for (const n of got.values()) bytes += n
-    const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: Math.max(0, f.size - (got.get(f.url) ?? 0)), due: f.due }))
-    const rate = TRUST * pace.look(now, bytes)
+    const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: toCome(f), due: f.due }))
+    rate = TRUST * pace.look(now, bytes)
+    fill()
     const wait = !left.length ? 0 : bytes < PROOF || !rate ? Infinity : doorWait(left, rate)
     const s = (now - began) / 1000
     set({

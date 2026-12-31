@@ -134,7 +134,7 @@ export type ProceduralModelId =
   | 'curved-shelf'
   | 'round-plinth'
   | 'courtyard-garden'
-  /** The workshop team's textured GLBs (TEAM_PIECES): a soft clay silhouette while one loads or if it fails (models/teamPiece.tsx). */
+  /** The workshop team's textured GLBs (TEAM_PIECES): the stand is empty while one loads or if it fails (models/teamPiece.tsx). */
   | 'team-piece'
 
 /** Every ProceduralModelId once (a missing or extra key fails the type check). Lists for the admin's kind select. */

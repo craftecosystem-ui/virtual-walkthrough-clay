@@ -2,14 +2,13 @@
  * The workshop team's pieces (config/objects.ts TEAM_PIECES): textured GLBs in public/models/team/
  * (scripts/import-team-models.mjs keeps every triangle and every texture byte).
  *
- *   TeamPiece         the 'team-piece' kind: a soft clay silhouette of the piece's size, seen only while
- *                     its GLB loads or if it fails
+ *   TeamPiece         the 'team-piece' kind: draws nothing itself; until its GLB is here the stand is empty
  *   PlaqueStand       the low slotted brass base a flat piece stands upright in (`props.stand: 'slot'`)
  *   TeamModelPreload  downloads every team GLB the content names, geometry and all textures, and uploads the textures to
- *                     the GPU (renderer.initTexture); only then does the piece take its silhouette's place. The door
+ *                     the GPU (renderer.initTexture); only then does the piece stand there. The door
  *                     opens when all of it will be done before anybody can walk to where a piece is seen
  *                     (modelDownload.ts), so none pops in before a visitor's eyes. A failed file is logged and its
- *                     piece keeps its silhouette
+ *                     stand stays empty
  *
  * GPU memory: a 4096² texture is ~85 MB on the GPU with its mipmaps; the sixteen pieces carry four of those,
  * about 608 MB of textures in all. On the Low tier (phones) each decoded image is resized to the tier's texture
@@ -32,27 +31,14 @@ import { usePrecompileProgress } from '../effects/precompileProgress'
 import { drawnFrom } from '../navigation/zoneSets'
 import { isHere, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
 import { rbox, Builder, Parts, useBuilt } from './kit'
-import { tinted, useModelMaterials } from './modelMaterials'
+import { useModelMaterials } from './modelMaterials'
 import { fp, geoKey, type ModelProps } from './types'
 
 /** Is `url` one of the workshop team's GLBs? (They are downloaded ahead and shown once on the graphics card, whatever zone streams.) */
 export const isTeamModel = (url: string | undefined): url is string => !!url && url.startsWith(TEAM_MODEL_DIR)
 
-/* ------------------------------------------------------------------ */
-/* The kind: a silhouette while loading                                */
-/* ------------------------------------------------------------------ */
-
-/** A flat piece's silhouette is a slab this thick, not its stand's depth. */
-const FLAT = 0.025
-
-export function TeamPiece({ config }: ModelProps) {
-  const m = useModelMaterials()
-  const h = config.height ?? 0.3
-  const [w, d0] = fp(config, [h * 0.6, h * 0.6])
-  const d = config.props?.stand === 'slot' ? FLAT : d0
-  const parts = useBuilt(geoKey('team-piece', config), () => new Builder().add('mass', rbox(w * 0.9, h, d * 0.9, Math.min(0.02, d * 0.3)), { p: [0, h / 2, 0] }))
-  return <Parts parts={parts} materials={{ mass: tinted(m.terracotta, '#a98a72', { roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }) }} castShadow={false} />
-}
+/** The 'team-piece' kind has no shape of its own: until its GLB is here its stand is empty (coming.ts). */
+export const TeamPiece = () => null
 
 /* ------------------------------------------------------------------ */
 /* The slotted stand                                                   */
@@ -92,11 +78,11 @@ export interface TeamModelsState {
   total: number
   /** Loaded with their textures on the GPU. */
   done: number
-  /** Failed to load (their pieces keep the silhouette). */
+  /** Failed to load (their stands stay empty). */
   failed: number
 }
 
-/** The pieces that are on the graphics card, or were given up on: only then does one take the place of its silhouette. */
+/** The pieces that are on the graphics card, or were given up on: only then is one drawn. */
 const useReady = create<{ urls: ReadonlyMap<string, boolean> }>(() => ({ urls: new Map() }))
 export const useTeamReady = (url: string | undefined) => useReady((s) => !!url && s.urls.has(url))
 const teamModels = (): TeamModelsState => {

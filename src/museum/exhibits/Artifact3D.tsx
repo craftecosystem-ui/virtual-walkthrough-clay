@@ -3,7 +3,8 @@
  *
  * - `exhibit.model` set  → GLB/GLTF loaded with useGLTF, cloned, scaled by `modelScale`,
  *   shadows enabled, centred on the origin with its bottom at y = 0.
- * - missing / failed / loading → the procedural PLACEHOLDER vessel (clay body from its tradition).
+ * - loading → nothing: no shape stands in for a work that is still on its way.
+ * - missing / failed → the procedural PLACEHOLDER vessel (clay body from its tradition).
  */
 
 import { Suspense, useMemo } from 'react'
@@ -41,7 +42,7 @@ export function Artifact3D({ exhibit }: { exhibit: ExhibitConfig }) {
   if (!exhibit.model) return placeholder
   return (
     <ErrorBoundary key={exhibit.model} fallback={placeholder}>
-      <Suspense fallback={placeholder}>
+      <Suspense fallback={null}>
         <GLTFArtifact url={exhibit.model} scale={exhibit.modelScale ?? 1} />
       </Suspense>
     </ErrorBoundary>

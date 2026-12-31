@@ -42,6 +42,7 @@ export const hi: Partial<Dict> = {
   'entry.tip5Touch': 'किसी भी स्थान पर सीधे जाने के लिए नक्शा खोलें।',
   'entry.tip6Touch': 'सबसे चौड़े दृश्य के लिए अपना डिवाइस आड़ा करें।',
 
+  'hud.stillComing': 'इस कक्ष की कृतियाँ अभी आ रही हैं: {n}',
   'hud.controls': 'प्रदर्शनी नियंत्रण',
   'hud.more': 'और नियंत्रण',
   'hud.less': 'कम नियंत्रण',

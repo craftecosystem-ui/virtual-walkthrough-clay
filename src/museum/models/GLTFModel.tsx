@@ -19,6 +19,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { atmosKey, injectAtmosphere } from '../lighting/atmosphere/inject'
+import { useMuseum } from '../state/store'
 import { GLASS, isGlass } from './seeThrough'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -195,6 +196,17 @@ export interface GLTFModelProps {
    * every model is lit whatever the room's shared accent cones are on.
    */
   keyLight?: boolean
+  /** Lets the work fade in when it is first drawn (only with `keyLight`, and only once somebody is in the museum). */
+  fade?: boolean
+}
+
+/** Seconds a work takes to fade in. */
+const FADE_S = 0.8
+function letIn(mats: THREE.Material[], show: number) {
+  for (const m of mats) {
+    const k = atmosKey(m)
+    if (k) k.show.value = show
+  }
 }
 
 /** The key's irradiance at the model's centre (the atmosphere's units; an accent cone gives a piece about 12). */
@@ -243,7 +255,7 @@ export function useMergedModel(url: string): MergedModel {
   return useMemo(() => mergeScene(src, scene), [src, scene])
 }
 
-export function GLTFModel({ url, scale, height, material, castShadow = true, keyLight = false }: GLTFModelProps) {
+export function GLTFModel({ url, scale, height, material, castShadow = true, keyLight = false, fade = false }: GLTFModelProps) {
   // Draco + meshopt decoders on: admin "3D scan import" output is EXT_meshopt_compression +
   // KHR_mesh_quantization + EXT_texture_webp (all handled by three-stdlib's GLTFLoader).
   const model = useMergedModel(url)
@@ -273,9 +285,21 @@ export function GLTFModel({ url, scale, height, material, castShadow = true, key
     aimKey(g, keyed)
     aimed.current = g.matrixWorld.clone()
   }, [keyed])
-  useFrame(() => {
+  // a new copy of the materials (another level) is there at once: only the first one fades in
+  const seen = useRef(fade && useMuseum.getState().phase === 'entered' ? 0 : 1)
+  useLayoutEffect(() => {
+    if (keyed) letIn(keyed, seen.current)
+  }, [keyed])
+  useFrame((_, dt) => {
     const g = group.current
     if (!g || !keyed) return
+    // not while it is still kept back for its programs (sourcedModel.tsx `Shown`)
+    const kept = g.parent?.visible === false
+    if (seen.current < 1 && (!kept || !fade)) {
+      // its other level of detail has faded in meanwhile: then this one takes over whole
+      seen.current = kept ? 1 : Math.min(1, seen.current + Math.min(dt, 0.1) / FADE_S)
+      letIn(keyed, seen.current)
+    }
     // aimed once its place is known, and again only if it moves (a curator's edit)
     if (aimed.current?.equals(g.matrixWorld)) return
     aimKey(g, keyed)

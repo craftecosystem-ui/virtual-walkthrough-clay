@@ -38,6 +38,7 @@
   "entry.tip2Touch": "Use the sun button to change the light, from morning to night.",
   "entry.tip5Touch": "Open the map to jump straight to any space.",
   "entry.tip6Touch": "Turn your device sideways for the widest view.",
+  "hud.stillComing": "Works of this room still coming: {n}",
   "hud.controls": "Exhibition controls",
   "hud.more": "More controls",
   "hud.less": "Fewer controls",

@@ -1394,6 +1394,33 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
   }
 }
 
+/* works of this room still on their way: above the prompt and the hint, below them on a phone */
+.ui-coming {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--edge) + var(--safe-b) + 116px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
+  margin: 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(251, 246, 238, 0.82);
+  color: #4a382c;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.ui-coming:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  .ui-coming {
+    top: calc(var(--edge) + var(--safe-t) + 156px);
+    bottom: auto;
+  }
+}
+
 /* ================================================================== */
 /* Proximity prompt                                                    */
 /* ================================================================== */

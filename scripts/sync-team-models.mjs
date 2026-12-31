@@ -11,7 +11,7 @@
  * the same podiums. This script does exactly that, as a curator would, for the clay site's default exhibition (or
  * --exhibition):
  *   1. refuses to run unless the server already serves every public/models/team/*.glb (HEAD, and the same byte
- *      length where the server reports one): deploy them first, or the pieces would show only their silhouette;
+ *      length where the server reports one): deploy them first, or their stands would be empty;
  *   2. POST /api/auth/login → GET /api/admin/content/stamps (each item's updatedAt) → GET /api/admin/content/objects;
  *   3. the furniture a team piece needs that the seed did not have (TEAM_EXTRAS: the life-size Bankura horse's
  *      floor plinth) is created (X-Expected-Updated-At: new) — one already there but different is LEFT (exit 1);
@@ -118,7 +118,7 @@ const why = (r) => `${r.res.status} ${r.json?.message ?? r.json?.error ?? r.res.
 
 console.log(`museum: ${base}${exhibition ? `, exhibition ${exhibition}` : ' (default exhibition)'}${dryRun ? ' — dry run' : ''}`)
 
-// 1. every team GLB must be live first, or the pieces would show only their silhouette
+// 1. every team GLB must be live first, or their stands would be empty
 const dir = path.join(ROOT, 'public', TEAM_MODEL_DIR)
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.glb'))
 const wanted = new Set(TEAM_PIECES.map((o) => o.model))

@@ -24,6 +24,7 @@ import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { isWebGPU } from '../utils/renderer'
 import { projectionTargets } from '../media/projection/projectionTarget'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
+import { useModelDownload } from '../models/modelDownload'
 import { AT_FIRST, AT_ONCE, far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { usePrecompileProgress } from './precompileProgress'
@@ -266,7 +267,7 @@ export function Precompile() {
     setSceneCompiled(false)
     let cancelled = false
     const start = performance.now()
-    if (usePrecompileProgress.getState().first) far.limit = AT_FIRST
+    if (usePrecompileProgress.getState().first && !useModelDownload.getState().skipped) far.limit = AT_FIRST
     ;(async () => {
       // Wait for the first room's loaders (artwork images, models) to go idle: for four looks on end, as a file that asks for
       // the next one leaves a gap between the two. When nothing has come for 20 s the programs are

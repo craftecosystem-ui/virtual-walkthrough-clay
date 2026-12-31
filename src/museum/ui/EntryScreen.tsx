@@ -14,7 +14,7 @@ import { LanguageSwitch } from './LanguageMenu'
 import { DraftNote } from './Tongues'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
-import { useModelDownload } from '../models/modelDownload'
+import { skipDownloads, useModelDownload } from '../models/modelDownload'
 import { far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { useFit } from './useFit'
@@ -38,11 +38,6 @@ const SLOW_MS = 9000
 const SLOWER_MS = 22000
 /** Share of the bar given to asset downloads; the rest is shader compilation ("Preparing light"). */
 const ASSET_SHARE = 82
-
-/** Go in without waiting for the downloads: they carry on, and each piece appears when it is here. */
-function skipDownloads() {
-  useModelDownload.setState({ settled: true })
-}
 
 const isCoarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 
@@ -196,6 +191,8 @@ export function EntryScreen() {
   // Autostart / focus when ready.
   useEffect(() => {
     if (phase !== 'ready') return
+    // whoever pressed "Enter without waiting" has asked already
+    if (useModelDownload.getState().skipped) return enter()
     if (autostart.current) {
       enter(new URLSearchParams(window.location.search).has('tour'))
       return

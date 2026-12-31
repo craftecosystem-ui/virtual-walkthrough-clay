@@ -33,6 +33,7 @@ import { ModelClock } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { sourcedHeight, sourcedOf, sourcedFootprint, useStreamed } from './sourcedModel'
 import { StaticObjectBatches } from './staticBatch'
+import { useComing } from './coming'
 import { isTeamModel, PlaqueStand, useTeamReady } from './teamPiece'
 import { GRAND_CRAFTS_OBJECTS } from '../config/grandObjects/crafts'
 import { traditionsVisible } from '../content/review'
@@ -113,19 +114,22 @@ export function ObjectModel({ config }: { config: SceneObjectConfig }) {
   const stand = config.props?.stand === 'slot' ? <PlaqueStand config={config} /> : null
   // 'splat' reads its own `model` (a Gaussian splat, not a GLB); the workshop team's GLBs are loaded ahead
   // (TeamModelPreload) and mount when they are on the graphics card, whatever zone streams
-  if (!config.model || config.kind === 'splat' || !(isTeamModel(config.model) ? teamReady : streamed))
+  const own = !!config.model && config.kind !== 'splat', here = isTeamModel(config.model) ? teamReady : streamed
+  useComing(config, inScene && own && !here)
+  if (!own || !here)
     return (
       <>
-        {fallback}
+        {/* nothing stands in for a work that is still on its way */}
+        {own ? null : fallback}
         {stand}
       </>
     )
   return (
     <>
       <ErrorBoundary key={config.model} fallback={fallback}>
-        <Suspense fallback={fallback}>
+        <Suspense fallback={null}>
           {/* in the museum each model has a key light of its own (the 3D viewer lights its own stage) */}
-          <GLTFModel url={config.model} scale={config.modelScale} height={config.height} keyLight={inScene} />
+          <GLTFModel url={config.model!} fade scale={config.modelScale} height={config.height} keyLight={inScene} />
         </Suspense>
       </ErrorBoundary>
       {stand}

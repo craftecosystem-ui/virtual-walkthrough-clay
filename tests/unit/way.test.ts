@@ -10,7 +10,9 @@ import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
 import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
-import { doorWait, modelFiles, Pace } from '../../src/museum/models/modelDownload'
+import { doorWait, mayBegin, modelFiles, Pace, skipDownloads, useModelDownload } from '../../src/museum/models/modelDownload'
+import { comingIn, setComing, useComingWorks } from '../../src/museum/models/coming'
+import { AT_FIRST, AT_ONCE, far } from '../../src/museum/utils/far'
 import { TEAM_MODEL_DIR } from '../../src/museum/config/objects'
 import { seenFrom } from '../../src/museum/navigation/sight'
 import { drawnFrom } from '../../src/museum/navigation/zoneSets'
@@ -162,5 +164,54 @@ describe('the picture and its models', () => {
     // 17 s on a line of 3 Mbit/s before the first look, then a look every quarter of a second
     let bytes = 17 * 375e3
     for (let k = 0; k < 40; k++) { const rate = p.look(17000 + 250 * k, bytes); assert.ok(rate < 4e5, `${rate} at look ${k}`); bytes += 0.25 * 375e3 }
+  })
+})
+
+describe('who will not wait', () => {
+  it('has asked once, and from then on few files are under way', () => {
+    far.limit = AT_FIRST
+    skipDownloads()
+    const s = useModelDownload.getState()
+    assert.ok(s.settled && s.skipped)
+    assert.equal(far.limit, AT_ONCE)
+    assert.ok(AT_ONCE <= 8)
+  })
+
+  it('goes in without a second press, and no graphics set-up afterwards raises the number of files again', () => {
+    assert.match(fs.readFileSync('src/museum/ui/EntryScreen.tsx', 'utf8'), /phase !== 'ready'\) return\n[^\n]*\n\s*if \(useModelDownload\.getState\(\)\.skipped\) return enter\(\)/)
+    assert.match(fs.readFileSync('src/museum/effects/Precompile.tsx', 'utf8'), /\.first && !useModelDownload\.getState\(\)\.skipped\) far\.limit = AT_FIRST/)
+  })
+
+  it('on a slow line no crowd of large files stands before the room one walks to', () => {
+    // twenty files of 4 MB, 3 Mbit/s: six, not twenty; on 70 Mbit/s all twenty
+    const begun = (rate: number) => { let n = 0; while (n < 40 && mayBegin(n, n * 4e6, rate, AT_FIRST)) n++; return n }
+    assert.equal(begun(375e3), AT_ONCE)
+    assert.equal(begun(0), AT_ONCE)
+    assert.equal(begun(8.75e6), AT_FIRST)
+    // small files may be many: the line would lie idle while the page stands still
+    assert.ok(mayBegin(10, 2e6, 375e3, AT_FIRST))
+    assert.ok(!mayBegin(6, 0, 1e9, AT_ONCE))
+  })
+})
+
+describe('works still on their way', () => {
+  it('are counted by room, once each, until they are there', () => {
+    const of = () => useComingWorks.getState().works
+    setComing('a', 'inner'); setComing('b', 'inner'); setComing('b', 'inner'); setComing('c', 'library')
+    assert.equal(comingIn(of(), 'inner'), 2)
+    assert.equal(comingIn(of(), 'library'), 1)
+    assert.equal(comingIn(of(), undefined), 0)
+    setComing('a', null); setComing('b', null)
+    assert.equal(comingIn(of(), 'inner'), 0)
+    setComing('c', null)
+    assert.equal(of().size, 0)
+  })
+
+  it('have nothing standing in for them', () => {
+    assert.match(fs.readFileSync('src/museum/models/teamPiece.tsx', 'utf8'), /export const TeamPiece = \(\) => null/)
+    for (const f of ['models/sourcedModel.tsx', 'models/SceneObjects.tsx', 'models/curvedShelf.tsx', 'exhibits/Artifact3D.tsx']) {
+      const s = fs.readFileSync(`src/museum/${f}`, 'utf8')
+      assert.doesNotMatch(s, /Silhouette|<Suspense fallback=\{(?!null)|fallback=\{<VesselInstances/, f)
+    }
   })
 })

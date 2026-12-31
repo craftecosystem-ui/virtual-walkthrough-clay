@@ -2,6 +2,7 @@
  * Somebody who has never been here comes in on a really slow line, held back by the system itself (tc), so that the browser speaks with the real hosts as it always does. Linux, and root for the line.
  *   node scripts/look/slow-line.mjs <address> [low|medium] [megabits a second] [minutes at most] [name]
  * Looks every ten seconds (so its seconds are right to ten) and prints what has come over the line and how many files were asked of whom; at the end the seconds to "Enter", the files asked for at both homes or twice, and what the page complained of.
+ * With the name "press" it presses "Enter without waiting" once, as soon as it is there, is set before the podiums when it is in, and photographs what stands there and what does not yet (folder slow-pictures).
  * It ends with an error when a file was asked for at the site as well though the store lives, or when nothing came for a minute before the door was open.
  */
 import { execSync, spawnSync } from 'node:child_process'
@@ -32,8 +33,33 @@ p.on('request', (r) => { if (r.method() !== 'GET' || !/^https?:/.test(r.url())) 
 p.on('requestfailed', (r) => { if (r.method() === 'GET' && big.test(new URL(r.url()).pathname)) lost.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${new URL(r.url()).pathname.slice(-60)} ${r.failure()?.errorText}`) })
 // Chrome counts the cable it has just been given as a change of network and drops what it was asking for
 await wait(5000)
+// what is under way of the large files, by the page's own requests
+const way = new Set()
+p.on('request', (r) => { if (r.method() === 'GET' && /^https?:/.test(r.url()) && /\/clay\/assets\//.test(r.url())) way.add(r) })
+for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => way.delete(r))
+const press = name === 'press', shots = []
+let pressed = 0, inside = 0, most = 0, line = null
+const seconds = () => Math.round((Date.now() - t0) / 1000)
+/** Presses once and never again: the visitor goes in by themselves, or this visit fails. */
+const hurry = async () => {
+  fs.mkdirSync('slow-pictures', { recursive: true })
+  while (!pressed) { await wait(1000); if (await p.evaluate(() => { const b = document.querySelector('.ui-entry__skip'); if (!b?.checkVisibility()) return false; b.click(); return true }).catch(() => false)) pressed = seconds() }
+  while (!inside) { await wait(1000); if (await p.evaluate(() => window.__museum?.store.getState().phase === 'entered').catch(() => false)) inside = seconds() }
+  await wait(4000)
+  await p.screenshot({ path: `slow-pictures/${tier}-first.jpg`, quality: 80 }).catch(() => {})
+  await p.evaluate(() => window.__museum.teleport(11.6, 6.6, 0, 0))
+  for (const [k, s] of [2, 15, 40, 90].entries()) {
+    await wait((s - ([2, 15, 40, 90][k - 1] ?? 0)) * 1000)
+    const now = await p.evaluate(() => ({ line: document.querySelector('.ui-coming')?.textContent ?? null, missing: window.__missing?.(11.6, 4.6).length ?? null })).catch(() => null)
+    line ||= now?.line
+    shots.push({ s, ...now, under: way.size })
+    if (s >= 15) most = Math.max(most, way.size)
+    await p.screenshot({ path: `slow-pictures/${tier}-podiums-${s}.jpg`, quality: 80 }).catch(() => {})
+  }
+}
 const come = () => p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
 await come().catch((e) => { if (!/NETWORK_CHANGED/.test(e.message)) throw e; return come() })
+const hurried = press ? hurry().catch((e) => said.push(`hurry: ${e.message}`)) : null
 let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missing = null, podiums = null, whole = 0, idle = 0
 // on past the door, until nothing comes any more: only then is everything there that was meant to be downloaded ahead
 for (let k = 0; !whole && Date.now() - t0 < Number(minutes) * 60000; k++) {
@@ -47,8 +73,10 @@ for (let k = 0; !whole && Date.now() - t0 < Number(minutes) * 60000; k++) {
   if (k % 3 === 0 || enter === s) console.log(`${String(s).padStart(4)} s  ${look?.phase ?? 'busy'}  ${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
   before = now
 }
+if (press) await Promise.race([hurried, wait(120000)])
 const both = [...asked].filter(([, [f, s]]) => f && s).map(([k]) => k), MB = +((came() - began) / 1e6).toFixed(1)
-console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10 }))
+console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10, ...(press && { pressed, inside, atThePodiums: shots, mostUnderWay: most }) }))
 for (const l of [...both.slice(0, 8).map((k) => `at both: ${k}`), ...lost.slice(0, 8), ...new Set(said)].slice(0, 30)) console.log('  ', l)
 await Promise.race([b.close(), wait(5000)])
+if (press) process.exit(both.length || !pressed || !inside || most > 8 ? 1 : 0)
 process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing || podiums) ? 1 : 0)
