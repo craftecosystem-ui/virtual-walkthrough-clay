@@ -10,8 +10,9 @@
  * room (the map, a link, the tour) waits behind the veil until it is here (`roomHere`, ui/Minimap.tsx `travel`).
  *
  * On the Low level, and when the visitor's browser asks to save data, only the team's pieces: the scans come room by room.
- * The door is never held by a failure: a failed file is passed over, a stall (STALL_MS without a byte) or a very slow
- * line (HARD_MS) opens it, and so does the visitor (`skipDownloads`). What is left goes on downloading behind the visit.
+ * The door is not held by a failure: a failed file is passed over, and when nothing at all comes any more the opening screen opens
+ * without the rest (ui/EntryScreen.tsx); so does the visitor who will not wait (`skipDownloads`). But as long as anything comes, however
+ * slowly, it stays shut until the rest will be in time. What is left then goes on downloading behind the visit.
  */
 import { create } from 'zustand'
 import type { ZoneId } from '../config/layout'
@@ -23,8 +24,6 @@ import { soonest } from '../navigation/soonest'
 import { drawnFrom } from '../navigation/zoneSets'
 import { AT_ONCE, far } from '../utils/far'
 
-const STALL_MS = 30000
-const HARD_MS = 240000
 /** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
 const AHEAD = 1.5
 const AHEAD_TEAM = 4
@@ -42,7 +41,7 @@ export interface DownloadState {
   bytes: number
   /** How far it is to the door, 0 to 1; never goes back. */
   share: number
-  /** The door need not wait: all is here or will be in time, or it was given up on, or skipped. */
+  /** The door need not wait: all is here or will be in time, or the visitor would not wait. */
   settled: boolean
 }
 
@@ -152,14 +151,12 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   const get = useModelDownload.getState
   set({ total: files.length, settled: false })
 
-  let last = performance.now()
   const pace = new Pace()
   const got = new Map<string, number>()
 
   const fetchOne = async ({ url }: ModelFile) => {
     const came = (n: number) => {
       got.set(url, n)
-      last = performance.now()
     }
     try {
       // from our store, where the loaders will ask for it too (utils/again.ts), else from the site
@@ -191,16 +188,8 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   for (let i = 0; i < AT_ONCE; i++) void lane()
 
   const began = performance.now()
-  let tick = began
-  let pieces = far.pieces
   const id = setInterval(() => {
     const now = performance.now()
-    // a late tick means the page was busy, not that the line stalled
-    if (now - tick > 1000) last += now - tick
-    tick = now
-    // the line is busy with what the scene itself waits for
-    if (pieces !== far.pieces) last = now
-    pieces = far.pieces
     let bytes = 0
     for (const n of got.values()) bytes += n
     const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: Math.max(0, f.size - (got.get(f.url) ?? 0)), due: f.due }))
@@ -210,7 +199,7 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
     set({
       bytes,
       share: Math.max(get().share, s / (s + wait)),
-      settled: get().settled || wait <= 0 || now - last > STALL_MS || now - began > HARD_MS,
+      settled: get().settled || wait <= 0,
     })
     if (!left.length) clearInterval(id)
   }, 250)

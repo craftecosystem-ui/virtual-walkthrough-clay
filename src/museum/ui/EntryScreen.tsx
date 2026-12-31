@@ -15,6 +15,8 @@ import { DraftNote } from './Tongues'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
 import { useModelDownload } from '../models/modelDownload'
+import { far } from '../utils/far'
+import { Patience } from '../utils/patience'
 import { useFit } from './useFit'
 import './entry.css'
 import { setting } from '../sutradhar/settings'
@@ -22,9 +24,10 @@ import { setting } from '../sutradhar/settings'
 /** Delay before the tour starts walking, so the entry fade has cleared. */
 const TOUR_DELAY_MS = 1300
 
-// the door opens without the first view's shaders only after this (a GPU that never finishes): the bar shows their
-// progress meanwhile (effects/Precompile.tsx), and a visitor who enters early sees it as a percentage
-const SAFETY_TIMEOUT_MS = 120000
+/** Nothing came and nothing was made ready for so long: the door opens without the rest. */
+const SILENCE_MS = 40000
+/** The first room's programs are being built: nothing can be seen moving meanwhile, and so long it is not taken for silence. */
+const BUILD_MS = 120000
 /** If no loader ever reports (fully procedural scene), declare ready after this. */
 const IDLE_GRACE_MS = 1600
 const LEAVE_MS = 1150
@@ -108,7 +111,11 @@ export function EntryScreen() {
   // Loading → ready.
   useEffect(() => {
     if (phase !== 'loading') return
+    const patience = new Patience(SILENCE_MS)
+    let last = performance.now(), built = 0
     const check = () => {
+      const now = performance.now(), beat = now - last
+      last = now
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
       const rest = useModelDownload.getState()
@@ -117,8 +124,10 @@ export function EntryScreen() {
       setAssetsDone(done)
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = done && useMuseum.getState().sceneCompiled
-      // the safety timeout never cuts the downloads short while they are still arriving
-      if (finished || (elapsed > SAFETY_TIMEOUT_MS && (rest.settled || rest.total === 0))) {
+      // as long as anything comes, or is being made ready, however slowly, the door stays shut: nobody is shown a room half done
+      const { done: drawn, roomHere: begun } = usePrecompileProgress.getState()
+      if (begun && !useMuseum.getState().sceneCompiled) built += Math.min(beat, 1000)
+      if (patience.over(finished, s.loaded + far.pieces + rest.bytes + drawn + (built < BUILD_MS ? built : 0), beat)) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
       setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
@@ -320,7 +329,7 @@ export function EntryScreen() {
                     {t(tipKey)}
                   </span>
                 </p>
-                {slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
+                {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || assetPct > 80) ? 'entry.slower' : 'entry.slow')}</p>}
                 {slow > 0 && !rest.settled && (
                   <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={skipDownloads}>
                     {t('entry.skipDownload')}

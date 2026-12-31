@@ -30,12 +30,15 @@ p.on('console', (m) => ['warn', 'warning', 'error'].includes(m.type()) && said.p
 const asked = new Map(), big = /\.(glb|webp|webm|mp4)$/, lost = []
 p.on('request', (r) => { if (r.method() !== 'GET' || !/^https?:/.test(r.url())) return; const u = new URL(r.url()), far = /^\/clay\/assets\/[0-9a-f]{12}(\/.+)$/.exec(u.pathname), k = far ? far[1] : u.pathname; if (!big.test(k)) return; const n = asked.get(k) ?? [0, 0]; n[far ? 0 : 1]++; asked.set(k, n) })
 p.on('requestfailed', (r) => { if (r.method() === 'GET' && big.test(new URL(r.url()).pathname)) lost.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${new URL(r.url()).pathname.slice(-60)} ${r.failure()?.errorText}`) })
-await p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
+// Chrome counts the cable it has just been given as a change of network and drops what it was asking for
+await wait(5000)
+const come = () => p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
+await come().catch((e) => { if (!/NETWORK_CHANGED/.test(e.message)) throw e; return come() })
 let enter = 0, before = began, still = 0, stood = 0
 for (let k = 0; !enter && Date.now() - t0 < Number(minutes) * 60000; k++) {
   await wait(10000)
-  const phase = await Promise.race([p.evaluate(() => window.__museum?.store.getState().phase).catch(() => '?'), wait(8000).then(() => 'busy')]), now = came(), all = [...asked.values()]
-  still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still); if (phase === 'ready' || phase === 'entered') enter = (Date.now() - t0) / 1000
+  const phase = await Promise.race([p.evaluate(() => window.__museum?.store.getState().phase + (window.__missing ? ` (${window.__missing(0, 60).length} of the first room missing)` : '')).catch(() => '?'), wait(8000).then(() => 'busy')]), now = came(), all = [...asked.values()]
+  still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still); if (/^(ready|entered)/.test(phase)) enter = (Date.now() - t0) / 1000
   if (k % 3 === 0 || enter) console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s  ${phase}  ${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
   before = now
 }
