@@ -112,6 +112,8 @@ export function EntryScreen() {
   useEffect(() => {
     if (phase !== 'loading') return
     const patience = new Patience(SILENCE_MS)
+    // on a slow line one has waited for the page itself already: then the way in without waiting is offered from the first moment on
+    const opened = performance.getEntriesByType('navigation')[0]?.name, before = opened && new URL(opened).pathname === window.location.pathname ? mountedAt.current : 0
     let last = performance.now(), built = 0
     const check = () => {
       const now = performance.now(), beat = now - last
@@ -130,7 +132,8 @@ export function EntryScreen() {
       if (patience.over(finished, s.loaded + far.pieces + rest.bytes + drawn + (built < BUILD_MS ? built : 0), beat)) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
-      setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
+      const waited = elapsed + before
+      setSlow(waited > SLOWER_MS ? 2 : waited > SLOW_MS ? 1 : 0)
     }
     check()
     const id = window.setInterval(check, 250)

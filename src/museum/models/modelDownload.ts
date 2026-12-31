@@ -103,7 +103,7 @@ export function doorWait(left: readonly { bytes: number; due: number }[], rate: 
  */
 export class Pace {
   private marks: { at: number; bytes: number }[] = []
-  private skip = 0
+  private skip = SETTLE
   /** `began`: when the first file was asked for, in ms. Not when the first byte was seen: a page that stood still till then sees megabytes at once. */
   constructor(private began: number) {}
   /** `at` in ms, `bytes` all that has come by then. */
