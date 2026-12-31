@@ -19,14 +19,15 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib'
 import { create } from 'zustand'
-import type { ZoneId } from '../config/layout'
+import { zoneAt, type ZoneId } from '../config/layout'
 import { SCENE_OBJECTS } from '../config/objects'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { visitor } from '../state/visitor'
 import { usePrecompileProgress } from '../effects/precompileProgress'
 import { drawnFrom } from '../navigation/zoneSets'
-import { awaitedAt, isHere, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
+import { useComingWorks } from './coming'
+import { awaitedAt, isHere, isLate, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
 import { isTeamModel, teamFile, teamFiles } from './teamFile'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { useModelMaterials } from './modelMaterials'
@@ -97,17 +98,25 @@ function teamUrls(tier = useMuseum.getState().tier): string[] {
   return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel).map((u) => teamFile(u, tier)))]
 }
 
-/** The pieces drawn from a place that do not stand there whole yet. */
-function teamMissing(x: number, z: number): string[] {
-  const zones = drawnFrom(x, z), { urls } = useReady.getState(), { tier } = useMuseum.getState()
+/** The pieces drawn from a place, or only those of its own room, that do not stand there whole yet. */
+function teamMissing(x: number, z: number, own = false): string[] {
+  const room = own ? zoneAt(x, z)?.id : undefined, zones: ReadonlySet<ZoneId> = room ? new Set([room]) : drawnFrom(x, z), { urls } = useReady.getState(), { tier } = useMuseum.getState()
   return SCENE_OBJECTS.flatMap((o) => (isTeamModel(o.model) && zones.has(o.zone as ZoneId) && !urls.has(teamFile(o.model, tier)) ? [teamFile(o.model, tier)] : []))
 }
 
-/** What the veil of a jump still waits for: how many works, and bytes. A piece that has come and is not on the graphics card yet counts a little. */
+/** The works of the room of a place that do not stand there yet, but for a large one that nobody waits for. */
+function notStanding(x: number, z: number): number {
+  const room = zoneAt(x, z)?.id, { tier } = useMuseum.getState()
+  if (!room) return 0
+  const late = new Set(SCENE_OBJECTS.flatMap((o) => (isTeamModel(o.model) && isLate(teamFile(o.model, tier)) ? [o.id] : [])))
+  return [...useComingWorks.getState().works].filter(([id, zone]) => zone === room && !late.has(id)).length
+}
+
+/** What the veil of a jump still waits for: how many works of that room, and bytes. A piece that has come and is not on the graphics card yet counts a little. */
 export function stillToCome(x: number, z: number): { works: number; bytes: number } {
-  const files = awaitedAt(x, z), cards = teamMissing(x, z).filter(isHere)
+  const files = awaitedAt(x, z), cards = teamMissing(x, z, true).filter(isHere)
   // the plain and the fine file of a work are one work
-  return { works: new Set([...files.map((f) => f.url), ...cards].map((u) => u.replace('.lod1.', '.'))).size, bytes: files.reduce((n, f) => n + f.left, 0) + cards.length * 1e5 }
+  return { works: notStanding(x, z) || new Set([...files.map((f) => f.url), ...cards].map((u) => u.replace('.lod1.', '.'))).size, bytes: files.reduce((n, f) => n + f.left, 0) + cards.length * 1e5 }
 }
 
 /** The pieces that have come and are not on the graphics card yet: a slow computer needs its time for them. */

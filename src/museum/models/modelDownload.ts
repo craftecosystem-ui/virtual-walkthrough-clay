@@ -158,8 +158,17 @@ export const missingAt = (x: number, z: number) => files.filter((f) => !here.has
 const ALONE_S = 12
 const LARGE = 5e6
 export const isLarge = (bytes: number, rate: number) => bytes > LARGE && bytes > rate * ALONE_S
-/** What the veil of a jump waits for: not a large file on a slow line, for which the rest of the room would stand unseen. */
-export const awaitedAt = (x: number, z: number) => files.filter((f) => !here.has(f.url) && !isLarge(f.size, rate)).filter(seenAt(x, z)).map((f) => ({ url: f.url, left: toCome(f) }))
+/** Whether a file belongs to the room of a place (outside every room: to one that is seen from there). */
+const ofRoom = (x: number, z: number) => {
+  const room = zoneAt(x, z)?.id
+  return room ? (f: ModelFile) => f.zones.has(room) : seenAt(x, z)
+}
+/** What a jump waits for, of these files: the works of the room itself, not the many that are only seen from there, and not a large file on a slow line, for which the rest of the room would stand unseen. */
+export const awaitedOf = (files: readonly ModelFile[], x: number, z: number, rate: number) => files.filter((f) => !isLarge(f.size, rate)).filter(ofRoom(x, z))
+/** The same of what has not come yet: the veil waits for it. */
+export const awaitedAt = (x: number, z: number) => awaitedOf(files.filter((f) => !here.has(f.url)), x, z, rate).map((f) => ({ url: f.url, left: toCome(f) }))
+/** Whether this file is one that nobody waits for behind the veil. */
+export const isLate = (url: string) => { const f = files.find((q) => q.url === url); return !!f && !here.has(url) && isLarge(f.size, rate) }
 /** Whether a file belongs to rooms out of sight and has not been begun: nobody else should ask for it yet. */
 export const standsBack = (url: string, x: number, z: number) => {
   const f = queue.find((q) => q.url === url)
@@ -185,11 +194,13 @@ export function bringFirst(x: number, z: number) {
 
 /** Which file of the queue is begun next, or none for now. `room`: the room one is in, `under`: what is under way. */
 export function nextFile(queue: readonly ModelFile[], rate: number, room: ZoneId | undefined, under: Iterable<ModelFile> = []): ModelFile | undefined {
-  const small = queue.find((f) => !isLarge(f.size, rate)), own = (f: ModelFile) => !!room && f.zones.has(room)
-  if (small && own(small)) return small
+  const own = (f: ModelFile) => !!room && f.zones.has(room), smallOwn = queue.find((f) => own(f) && !isLarge(f.size, rate))
+  if (smallOwn) return smallOwn
+  // the large work of the room one stands in has the line to itself: beside fifty works of other rooms it took almost twice as long
+  if ([...under].some((f) => own(f) && isLarge(f.size, rate))) return undefined
   const large = queue.find((f) => isLarge(f.size, rate) && own(f))
   if (large && ![...under].some((f) => own(f) && !isLarge(f.size, rate))) return large
-  return small ?? queue[0]
+  return queue.find((f) => !isLarge(f.size, rate)) ?? queue[0]
 }
 
 /** While the museum is made ready the page stands still for seconds: more than AT_ONCE are begun as long as the line would bring all that is under way in HOLD_S. Afterwards only so many as the line brings in SOON_S, but two: whoever goes to another room must not wait for what was begun for this one. */

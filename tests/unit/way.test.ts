@@ -10,7 +10,7 @@ import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
 import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
-import { doorWait, isLarge, mayBegin, modelFiles, nextFile, orderFor, Pace, skipDownloads, useModelDownload } from '../../src/museum/models/modelDownload'
+import { awaitedOf, doorWait, isLarge, mayBegin, modelFiles, nextFile, orderFor, Pace, skipDownloads, useModelDownload } from '../../src/museum/models/modelDownload'
 import { comingIn, setComing, useComingWorks } from '../../src/museum/models/coming'
 import { AT_FIRST, AT_ONCE, far } from '../../src/museum/utils/far'
 import { TEAM_MODEL_DIR } from '../../src/museum/config/objects'
@@ -227,6 +227,14 @@ describe('who will not wait', () => {
     const last = there[own - 1], small = there[0]
     assert.notEqual(nextFile([last], slow, 'ring-a', []), undefined)
     assert.notEqual(nextFile([last, there[own]], slow, 'ring-a', [small]), last)
+    // and once it is under way nothing of another room is begun beside it, but what comes for this room still is
+    assert.equal(nextFile([there[own]], slow, 'ring-a', [last]), undefined)
+    assert.equal(nextFile([there[own], small], slow, 'ring-a', [last]), small)
+    assert.notEqual(nextFile([there[own]], slow, 'ring-b', [last]), undefined)
+    // a jump into this room waits for its own works, without the large one, and not for the many seen from there
+    const jump = awaitedOf(modelFiles('medium', start), ringA.x, ringA.z, slow)
+    assert.deepEqual(new Set(jump.map((f) => f.url)), new Set(there.slice(0, own - 1).map((f) => f.url)))
+    assert.equal(awaitedOf(modelFiles('medium', start), ringA.x, ringA.z, 8e6).length, own)
     // a quick line changes nothing
     assert.ok(!isLarge(23e6, 8e6))
     assert.deepEqual(inTurn(null, 8e6).map((f) => f.url), modelFiles('medium', start).map((f) => f.url))

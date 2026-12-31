@@ -23,6 +23,8 @@ import { setting } from '../sutradhar/settings'
 const FADE_MS = 450
 /** The veil is lifted after so long whatever is missing: a line that has failed does not keep anybody in the dark. */
 const VEIL_MAX_MS = 25000
+/** And not before this: the works of the room one arrives in are only then asked for, and counted. */
+const VEIL_MIN_MS = 400
 /** Down, up, or down with what is still to come: how many works, and how much of the way there is done (0 to 1). */
 type Veil = boolean | { works: number; share: number }
 type FadeListener = (on: Veil) => void
@@ -59,9 +61,9 @@ export function travel(move: () => void) {
         const waited = performance.now() - began, left = stillToCome(visitor.x, visitor.z), to = `${visitor.x},${visitor.z}`
         // taken on to another place meanwhile: its own way begins
         if (to !== at) { at = to; all = left.bytes; share = 0 }
-        if (waited < VEIL_MAX_MS && left.works) {
+        if (waited < VEIL_MAX_MS && (left.works || waited < VEIL_MIN_MS)) {
           share = Math.max(share, all ? 1 - left.bytes / all : 0)
-          if (waited > 700) fadeListeners.forEach((l) => l({ works: left.works, share }))
+          if (waited > 700 && left.works) fadeListeners.forEach((l) => l({ works: left.works, share }))
           window.setTimeout(lift, 120)
           return
         }
