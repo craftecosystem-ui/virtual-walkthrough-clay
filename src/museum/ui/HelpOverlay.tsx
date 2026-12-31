@@ -18,7 +18,14 @@ const G = ({ children }: { children: ReactNode }) => <span className="ui-help__g
 
 function desktopRows(t: T): [string, ReactNode][] {
   return [
-    [t('help.look'), <G key="g">{t('help.drag')}</G>],
+    [
+      t('help.look'),
+      <>
+        <G>{t('help.drag')}</G>
+        <K>PgUp</K>
+        <K>PgDn</K>
+      </>,
+    ],
     [
       t('help.walk'),
       <>

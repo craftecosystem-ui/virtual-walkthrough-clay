@@ -23,6 +23,7 @@ import { advance, pathPoint, pathY, projectOnPath, ridePose, usePerch } from './
 import { finishRide, leavePerch } from './perchActions'
 import { useFovOverride } from './fovOverride'
 import { setting } from '../sutradhar/settings'
+import { useTour } from '../tour/engine'
 
 const V = MUSEUM.visitor
 const PITCH_LIMIT = (V.pitchLimitDeg * Math.PI) / 180
@@ -31,7 +32,7 @@ const PERCH_PITCH_DOWN = (78 * Math.PI) / 180
 const pitchDown = () => (usePerch.getState().perch ? PERCH_PITCH_DOWN : PITCH_LIMIT)
 const clampPitch = (p: number) => THREE.MathUtils.clamp(p, -pitchDown(), PITCH_LIMIT)
 const TURN_SPEED = 1.6 // rad/s for arrow-key turning
-const MOVE_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift']
+const MOVE_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Shift']
 const tmp = { x: 0, z: 0 }
 /** A corner of a way counts as passed this near to it. */
 const CORNER_M = 0.25
@@ -80,7 +81,7 @@ export function VisitorController() {
       const k = normKey(e)
       if (MOVE_KEYS.includes(k)) {
         keys.current.add(k)
-        if (k.startsWith('Arrow')) e.preventDefault()
+        if (k.startsWith('Arrow') || k.startsWith('Page')) e.preventDefault()
       }
     }
     const up = (e: KeyboardEvent) => keys.current.delete(normKey(e))
@@ -232,6 +233,12 @@ export function VisitorController() {
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
     L.yaw += turn * TURN_SPEED * setting('walking', 'turnKeys') * setting('walking', 'look') * dt
+    // Page Up / Page Down look up and down, also while walking; on a guided tour they are its next and previous stop
+    const nod = frozen || useTour.getState().active ? 0 : +k.has('PageUp') - +k.has('PageDown')
+    if (nod) {
+      L.pitch = clampPitch(L.pitch + nod * TURN_SPEED * 0.6 * setting('walking', 'turnKeys') * setting('walking', 'look') * dt)
+      if (visitor.walkTarget) Object.assign(visitor.walkTarget, { yaw: undefined, pitch: undefined, lead: false })
+    }
 
     // ── Perch: the ride up / down, or walking the rail ───────────────
     const P = usePerch.getState()
