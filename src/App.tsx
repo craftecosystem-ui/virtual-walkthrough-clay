@@ -13,6 +13,8 @@ import { suppressArrival, useArrival } from './museum/navigation/ArrivalFlight'
 import { setOff } from './museum/navigation/focus'
 import { tour, useTour } from './museum/tour/engine'
 import { useMuseum } from './museum/state/store'
+import { HoldPace } from './museum/effects/HoldPace'
+import { isHeld } from './museum/effects/roomReady'
 import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
 import { teleport, visitor } from './museum/state/visitor'
@@ -97,9 +99,10 @@ function AdaptiveQuality() {
       flipflops={4}
       // starts at the top of the range: factor 1 → the device's DPR (≤ the tier's), factor 0 → the floor
       factor={1}
-      onChange={({ factor }) => setDpr(Math.round((lo + (deviceMax - lo) * factor) * 20) / 20)}
+      onChange={({ factor }) => isHeld() || setDpr(Math.round((lo + (deviceMax - lo) * factor) * 20) / 20)}
       onDecline={() => {
-        if (adaptive.declined) return
+        // held before a room that is made ready: that is no measure of the device
+        if (adaptive.declined || isHeld()) return
         adaptive.declined = true
         const i = QUALITY_ORDER.indexOf(useMuseum.getState().tier)
         setSpectacleOff(true)
@@ -190,6 +193,7 @@ export default function App() {
     if (entered && compiled) forgetPlace()
   }, [entered, compiled])
 
+  const preparing = `${tr('hud.preparingMuseum')}${prep.total ? ` ${numberIn(getLang(), Math.round((100 * prep.done) / prep.total))}%` : ''}`
   if (graphics === 'no' || lost) return <WebGLUnsupported inside={entered} />
 
   return (
@@ -244,13 +248,14 @@ export default function App() {
           >
             <MuseumScene />
             <AdaptiveQuality />
+            <HoldPace />
           </Canvas>}
         </ErrorBoundary>
       </div>
-      {!compiled && entered && <Notice words={prep.first ? `${tr('hud.preparingMuseum')}${prep.total ? ` ${numberIn(getLang(), Math.round((100 * prep.done) / prep.total))}%` : ''}` : tr('hud.applyingGraphics')} />}
+      {!compiled && entered && <Notice words={prep.first ? preparing : tr('hud.applyingGraphics')} />}
       {compiled && entered && prep.held && (
         <Late>
-          <Notice words={tr('entry.phaseLight')} />
+          <Notice words={preparing} />
         </Late>
       )}
       <UIOverlay />

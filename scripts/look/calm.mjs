@@ -14,8 +14,8 @@ let red = 0
 async function look(lang, [width, height]) {
   const c = await b.createBrowserContext(), p = await c.newPage(), name = `${lang} ${width}x${height}`
   try {
-    await p.setViewport({ width, height, hasTouch: width < 500 }); await p.setRequestInterception(true)
-    p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
+    await p.setViewport({ width, height, hasTouch: width < 500 }); await p.setBypassServiceWorker(true); await p.setRequestInterception(true)
+    p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive, not even by the service worker: so the way in without waiting is offered
     await p.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.__rest ? 0 : raf(f)) })
     await p.goto(`${base}/gallery?quality=medium&noanalytics&noarrival&nolive&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await p.waitForSelector('.ui-entry__title', { timeout: 120000 })
     await p.waitForFunction(() => window.__museum?.store && document.fonts.status === 'loaded', { timeout: 120000, polling: 250 })
