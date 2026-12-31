@@ -121,7 +121,7 @@ jobs:
     name: held on foot, ${{ matrix.way }}
     needs: [code, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

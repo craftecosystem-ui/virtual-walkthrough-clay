@@ -231,16 +231,14 @@ async function drawInPortions(
 }
 
 /** What comes into sight on the way somebody is going: to where they walk, else straight on. */
-function ahead(most = AHEAD_M): ZoneId[] {
+function ahead(): ZoneId[] {
   const { x, z, yaw, walkTarget: to } = visitor, far = to ? Math.hypot(to.x - x, to.z - z) : AHEAD_M
   const dx = to && far > 0.1 ? (to.x - x) / far : -Math.sin(yaw), dz = to && far > 0.1 ? (to.z - z) / far : -Math.cos(yaw)
   const out = new Set<ZoneId>()
-  for (let d = 0; d <= Math.min(most, Math.max(far, 6)); d += 1) for (const q of drawnFrom(x + dx * d, z + dz * d)) out.add(q)
+  for (let d = 0; d <= Math.min(AHEAD_M, Math.max(far, 6)); d += 2) for (const q of drawnFrom(x + dx * d, z + dz * d)) out.add(q)
   return [...out]
 }
 const AHEAD_M = 40
-/** What comes into sight with the first steps belongs to the first view (from the forecourt the Haat, far off): nobody is held a second after setting off. */
-const FIRST_STEPS_M = 5
 
 /** All the rooms, those seen from this place first, then what is seen from there, and so on: the way a visitor goes. */
 function inOrder(from: readonly ZoneId[]): ZoneId[] {
@@ -375,7 +373,7 @@ export function Precompile() {
       // whole museum here kept a laptop GPU behind "Applying graphics settings…" for minutes.
       const eye = get().camera.position
       const here = zoneOf(eye)
-      const first = here && [...new Set([...drawnZones(here, eye.x, eye.z), ...drawnFrom(visitor.x, visitor.z), ...ahead(FIRST_STEPS_M)])]
+      const first = here && [...new Set([...drawnZones(here, eye.x, eye.z), ...drawnFrom(visitor.x, visitor.z)])]
       const done: Done = { things: new WeakSet(), keys: new Set(), parts: new WeakSet(), owed: [] }
       try {
         const t0 = performance.now()

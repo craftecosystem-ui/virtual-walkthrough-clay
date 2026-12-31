@@ -20,7 +20,6 @@ import { XRRoot } from './xr/XRRoot'
 import { useXRMode } from './xr/xrStore'
 import { BehindTheDoor } from './effects/BehindTheDoor'
 import { LateCompile, Precompile } from './effects/Precompile'
-import { OnePassAtATime } from './effects/OnePassAtATime'
 import { ZoneCuller, ZoneGroup } from './navigation/zoneCulling'
 import { Artwork } from './exhibits/Artwork'
 import { Exhibit } from './exhibits/Exhibit'
@@ -119,7 +118,6 @@ export function MuseumScene() {
       <BehindTheDoor />
       <Precompile />
       <LateCompile />
-      <OnePassAtATime />
       <PresenceLayer />
       <XRRoot />
     </>
