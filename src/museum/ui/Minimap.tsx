@@ -7,6 +7,8 @@ import { BENCHES, BENCH_SIZE, PODIUM, PODIUM_SLOTS, ZONES, zoneAt, type Zone, ty
 import { FLOOR_PLAN } from '../config/plan'
 import { MUSEUM } from '../config/museum'
 import { bringFirst } from '../models/modelDownload'
+import { usePrecompileProgress } from '../effects/precompileProgress'
+import { isRoomReady, wantRoom } from '../effects/roomReady'
 import { stillToCome } from '../models/teamPiece'
 import { IconMap, IconMinus } from './icons'
 import { RoomName, useRoomNames } from './RoomName'
@@ -33,12 +35,19 @@ let travelling = false
 /** The veil only waits for what stands where one is: a new place may take the old one's place. */
 let waiting = false
 
+/** The room one arrives in, if it has not been drawn yet: it is made ready behind the veil (effects/roomReady.ts). A headset is never left without a picture. */
+function makeReady() {
+  const room = zoneAt(visitor.x, visitor.z)?.id
+  wantRoom(room && useMuseum.getState().sceneCompiled && !isRoomReady(room) && !window.__museum?.gl?.xr.isPresenting ? room : null)
+}
+
 /** Fade to warm white, run `move` while hidden, fade back. */
 export function travel(move: () => void) {
   if (travelling) {
     if (!waiting) return
     move()
     bringFirst(visitor.x, visitor.z)
+    makeReady()
     return
   }
   travelling = true
@@ -55,9 +64,21 @@ export function travel(move: () => void) {
       // what stands there may still be on its way in the first moments of a visit: the veil stays until it is here
       bringFirst(visitor.x, visitor.z)
       waiting = true
-      const began = performance.now()
+      makeReady()
+      const from = performance.now()
+      let began = from
       let all = 0, share = 0, at = ''
       const lift = () => {
+        // first the room itself, with nothing drawn; then what still has to come over the line, as the pictures run again
+        const { covered, done, total } = usePrecompileProgress.getState()
+        if (covered) {
+          if (isRoomReady(covered) || performance.now() - from > VEIL_MAX_MS) {
+            wantRoom(null)
+            began = performance.now()
+          } else if (performance.now() - from > 700) fadeListeners.forEach((l) => l({ works: 0, share: total ? done / total : 0 }))
+          window.setTimeout(lift, 120)
+          return
+        }
         const waited = performance.now() - began, left = stillToCome(visitor.x, visitor.z), to = `${visitor.x},${visitor.z}`
         // taken on to another place meanwhile: its own way begins
         if (to !== at) { at = to; all = left.bytes; share = 0 }
@@ -89,11 +110,11 @@ export function TravelFade() {
     <div className={`ui-fade${on ? ' is-on' : ''}`} aria-hidden={!wait}>
       {wait && (
         <div className="ui-fade__wait">
-          <p role="status">{t('entry.phaseTextiles')}</p>
+          <p role="status">{t(wait.works ? 'entry.phaseTextiles' : 'entry.phaseLight')}</p>
           <div className="ui-fade__bar" aria-hidden="true">
             <i style={{ transform: `scaleX(${wait.share})` }} />
           </div>
-          <p aria-hidden="true">{t('hud.stillComing', { n: wait.works })}</p>
+          {wait.works > 0 && <p aria-hidden="true">{t('hud.stillComing', { n: wait.works })}</p>}
         </div>
       )}
     </div>

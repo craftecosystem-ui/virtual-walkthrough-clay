@@ -26,6 +26,7 @@ import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { usePrecompileProgress } from './precompileProgress'
+import { allReady, nothingReady, roomsReady, wantedRoom, wantRoom } from './roomReady'
 import { holdBack } from './holdBack'
 import { compileForFrames, smoothMirror, throughComposer } from './compileFor'
 import { caughtUp, drawAlone, isDrawable, smallTarget, type Drawable } from './firstDraw'
@@ -146,16 +147,19 @@ async function warmDrawSliced(
 ) {
   const rt = smallTarget(composer, samples)
   try {
-    for (let i = 0; i < reps.length; i += perSlice) {
+    for (let i = 0, step = perSlice; i < reps.length; i += step) {
       if (cancelled()) return
-      const batch = new Set<THREE.Object3D>(reps.slice(i, i + perSlice).filter((o) => o.parent))
+      // somebody waits behind the veil: no frame needs the time, so three at once and without a rest
+      const waitedFor = rest && !!wantedRoom()
+      step = waitedFor ? 3 : perSlice
+      const batch = new Set<THREE.Object3D>(reps.slice(i, i + step).filter((o) => o.parent))
       if (!batch.size) continue
       const t0 = performance.now()
       drawAlone(gl, scene, camera, batch, rt)
       await caughtUp(gl)
-      onSlice?.(Math.min(reps.length, i + perSlice))
+      onSlice?.(Math.min(reps.length, i + step))
       // once the visit is on: the frames have three quarters of the time
-      if (rest) await sleep(Math.min(BACKGROUND_PAUSE_MS, 3 * (performance.now() - t0)))
+      if (rest && !waitedFor) await sleep(Math.min(BACKGROUND_PAUSE_MS, 3 * (performance.now() - t0)))
     }
   } finally {
     rt?.dispose()
@@ -252,6 +256,8 @@ export function Precompile() {
   useEffect(() => {
     const { setSceneCompiled } = useMuseum.getState()
     setSceneCompiled(false)
+    nothingReady()
+    wantRoom(null)
     let cancelled = false
     const start = performance.now()
     ;(async () => {
@@ -315,40 +321,54 @@ export function Precompile() {
         console.warn('[museum] async shader compile failed; falling back to on-demand compile', err)
       }
       if (cancelled) return
+      if (first) roomsReady([here])
+      else allReady()
       setSceneCompiled(true)
       usePrecompileProgress.setState({ first: false })
       // 2. The rest of the museum, while the visit runs, a zone at a time (the one the visitor is in or nearest
       // first): compiled in parallel (KHR_parallel_shader_compile: off the main thread), then each program not drawn
       // yet first-drawn offscreen, one at a time between frames, so a room entered later is ready before the
       // visitor reaches it. (All the zones at once built ~80 programs in one main-thread burst.)
-      if (here === null || isWebGPU()) return
+      if (here === null || isWebGPU()) return allReady()
       try {
-        await sleep(1500)
+        for (let k = 0; k < 15 && !wantedRoom(); k++) await sleep(100)
         // generated pictures drawn into their own targets (the Kiln Film, in the theatre) live outside the scene:
         // compiled for their target, off the main thread, long before the visitor can reach them
-        for (const pt of projectionTargets) {
-          if (cancelled) return
-          await pt.compile(gl)
+        const films = async () => {
+          for (const pt of projectionTargets) {
+            if (cancelled || wantedRoom()) return false
+            await pt.compile(gl)
+          }
+          return true
         }
+        let filmsDone = await films()
         // the pool shows the forecourt and the court upside down: on a Mac its first picture stood still for twelve seconds
         const forMirror = (things: Drawable[]) => (smoothMirror() ? warmDrawSliced(gl, scene, get().camera, composer, things, () => cancelled, { perSlice: 1, rest: true, samples: 4 }) : undefined)
         const done = new Set<ZoneId>([here])
         while (!cancelled) {
-          const p = get().camera.position
-          const at = zoneOf(p) ?? here
-          const next = [...(ZONE_VISIBILITY[at] ?? []), ...seenFrom(p.x, p.z), ...ZONES.map((z) => z.id)].find((z) => !done.has(z))
+          const p = get().camera.position, wanted = wantedRoom()
+          if (!wanted && !filmsDone) filmsDone = await films()
+          const at = wanted ?? zoneOf(p) ?? here
+          const next = [...(wanted ? [wanted] : []), ...(ZONE_VISIBILITY[at] ?? []), ...seenFrom(p.x, p.z), ...ZONES.map((z) => z.id)].find((z) => !done.has(z))
           if (!next) break
           done.add(next)
           await compile(next)
           if (cancelled) return
           const reps = representatives(gl, scene, next, seen)
-          await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { perSlice: 1, rest: true })
+          const count = (n: number) => wantedRoom() === next && usePrecompileProgress.setState({ done: n, total: reps.length })
+          await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { perSlice: 1, rest: true, onSlice: count })
+          // whoever waits for this room gets it whole: its shapes and pictures too are on the chip before its first picture
+          if (wantedRoom() === next) await warmDrawSliced(gl, scene, get().camera, composer, others(scene, next, reps), () => cancelled, { perSlice: 24 })
           await forMirror(reps)
           if (done.size === 2) await forMirror(mirrored)
+          if (cancelled) return
+          roomsReady([next])
           await sleep(BACKGROUND_PAUSE_MS)
         }
+        if (!cancelled) allReady()
       } catch (err) {
         console.warn('[museum] background shader warm-up stopped', err)
+        if (!cancelled) allReady()
       }
     })()
     return () => {
