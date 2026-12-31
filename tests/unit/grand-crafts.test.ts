@@ -16,6 +16,8 @@ import { describe, it } from 'node:test'
 import { CRAFTS } from '../../src/museum/content/crafts'
 import { SCENE_OBJECTS, type SceneObjectConfig } from '../../src/museum/config/objects'
 import { GRAND_CRAFTS_OBJECTS } from '../../src/museum/config/grandObjects/crafts'
+import { INFOGRAPHICS } from '../../src/museum/config/infographics'
+import { SURFACES } from '../../src/museum/config/layout'
 import { SOURCED_REGISTRY } from '../../src/museum/config/sourcedRegistry.generated'
 
 const DEEP_DIVES = new Set(['bankura', 'molela', 'longpi'])
@@ -170,5 +172,23 @@ describe('grand crafts: staging (§4.2)', () => {
       const inNiche = o.id.startsWith('craft-molela-niche-')
       assert.ok(onRow || onSupport || inNiche || o.zone === 'library' || o.zone === 'hallway-d', `${o.id} at y ${y.toFixed(2)} stands on nothing`)
     }
+  })
+})
+
+describe('works on a wall', () => {
+  it('no bracket hangs before a panel', () => {
+    let looked = 0
+    for (const p of INFOGRAPHICS) {
+      const s = SURFACES[p.placement.surface], h = p.height / 2
+      for (const o of SCENE_OBJECTS.filter((x) => x.id.includes('bracket'))) {
+        const d = [o.position[0] - s.a[0], o.position[2] - s.a[1]], off = Math.abs(d[0] * s.normal[0] + d[1] * s.normal[1])
+        // on this very wall
+        if (off > 0.6 || Math.abs(o.position[1] - (p.placement.centerHeight ?? 1.55)) > h + 0.4) continue
+        looked++
+        const apart = Math.abs(d[0] * s.dir[0] + d[1] * s.dir[1] - p.placement.at)
+        assert.ok(apart > (p.width + Number(o.props?.w)) / 2, `${o.id} hangs before ${p.id}: ${apart.toFixed(2)} m from its middle`)
+      }
+    }
+    assert.ok(looked > 0)
   })
 })

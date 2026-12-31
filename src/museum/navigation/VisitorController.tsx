@@ -19,6 +19,8 @@ import { useMuseum, type SelectionKind } from '../state/store'
 import { visitor, type WalkTarget } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
 import { inSteps } from './pace'
+import { awaitRooms, isHeld } from '../effects/roomReady'
+import { holdBefore, missingAt } from './zoneCulling'
 import { advance, pathPoint, pathY, projectOnPath, ridePose, usePerch } from './perch'
 import { finishRide, leavePerch } from './perchActions'
 import { useFovOverride } from './fovOverride'
@@ -365,12 +367,25 @@ export function VisitorController() {
       stuck.current.d = Infinity
     }
 
+    // a room that would come into sight half a metre on is not ready yet: one comes to rest here, and goes on by oneself
+    const going = Math.hypot(tvx, tvz), held = going > 0.01 && holdBefore(visitor.x + (tvx / going) * 0.5, visitor.z + (tvz / going) * 0.5)
+    if (held) {
+      tvx = tvz = 0
+      stuck.current.t = 0
+      stuck.current.d = Infinity
+    } else if (going <= 0.01 && isHeld()) awaitRooms([])
+
     const a = 1 - Math.exp((-V.acceleration / setting('walking', 'soft')) * dt)
     visitor.vx += (tvx - visitor.vx) * a
     visitor.vz += (tvz - visitor.vz) * a
 
     // ── Integrate + collide (slide along walls) ──────────────────────
     resolveCircle(visitor.x + visitor.vx * dt, visitor.z + visitor.vz * dt, V.collisionRadius, tmp)
+    // (only asked here: what one waits for is what lies ahead)
+    if (held && missingAt(tmp.x, tmp.z).length) {
+      tmp.x = visitor.x
+      tmp.z = visitor.z
+    }
     if (dt > 0) {
       visitor.vx = (tmp.x - visitor.x) / dt
       visitor.vz = (tmp.z - visitor.z) / dt

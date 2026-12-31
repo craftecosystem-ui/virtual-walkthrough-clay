@@ -19,6 +19,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { atmosKey, injectAtmosphere } from '../lighting/atmosphere/inject'
+import { copyOfFinish } from '../materials/sourcedFinish'
 import { heldBack } from '../effects/holdBack'
 import { useMuseum } from '../state/store'
 import { GLASS, isGlass } from './seeThrough'
@@ -271,7 +272,7 @@ export function GLTFModel({ url, scale, height, material, castShadow = true, key
   const keyed = useMemo(() => {
     if (!keyLight) return null
     return model.parts.map((p) => {
-      const m = (material ?? p.material).clone()
+      const m = copyOfFinish(material ?? p.material)
       injectAtmosphere(m, { key: true })
       return m
     })

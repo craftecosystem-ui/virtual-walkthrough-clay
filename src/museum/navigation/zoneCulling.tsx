@@ -8,18 +8,21 @@
  * being entered is merged in, and what comes into sight within a metre is there already, so
  * nothing pops. Zones are tested by their real footprint (arc sectors, polygons), and only zones
  * visible from the current one count as "being entered", so a zone behind a wall never leaks in.
+ * A room comes into the picture only when it has been drawn once out of sight (effects/roomReady.ts), whatever the way there.
  * Of the rooms so shown, the visitor's own picture draws what the walls leave in sight (clip.ts).
  */
 import { stand } from '../sutradhar/settings'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { ZONES, ZONE_VISIBILITY, type ZoneId } from '../config/layout'
+import { ZONES, ZONE_VISIBILITY, zoneDistance, type ZoneId } from '../config/layout'
 import { visitor } from '../state/visitor'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { clipTo, culling, unclip } from './clip'
 import { perchZone } from './perch'
-import { drawnZones, listedZones, zoneOn } from './zoneSets'
+import { drawnFrom, drawnZones, listedZones, zoneOn } from './zoneSets'
+import { awaitRooms, everythingReady, isHeld, isRoomReady } from '../effects/roomReady'
+import { useMuseum } from '../state/store'
 
 const groups = new Map<THREE.Group, ZoneId[]>()
 let visible = new Set<ZoneId>(ZONES.map((z) => z.id))
@@ -38,11 +41,45 @@ export function setCullingOverride(all: boolean) {
 /** While rooms are shown for an off-screen draw, which wants them whole, also where it looks through the visitor's camera. */
 let borrowed = false
 
+/** The rooms seen from where the visitor is. */
+function seenNow(): Set<ZoneId> {
+  const perched = perchZone(), here = perched ?? zoneOn(visitor.x, visitor.z)
+  if (here) current = here
+  return (perched || culling.mode === 'lists' ? listedZones : drawnZones)(current, visitor.x, visitor.z)
+}
+
+/** A room further off than this (m), a glimpse through an opening, is waited for by nobody: it is there when it is ready. */
+const GLIMPSE_M = 30
+const wanting = (seen: Set<ZoneId>, x: number, z: number) => ZONES.filter((q) => seen.has(q.id) && !isRoomReady(q.id) && zoneDistance(q, x, z) < GLIMPSE_M).map((q) => q.id)
+
+/** The rooms seen from a place on the ground that are not ready. */
+export const missingAt = (x: number, z: number): ZoneId[] => (everythingReady() || !useMuseum.getState().sceneCompiled ? [] : wanting(drawnFrom(x, z), x, z))
+
+/** Whether somebody walking must not go on to this place yet: a room near by that is seen from there is not ready. It is made ready before all others. */
+export function holdBefore(x: number, z: number): boolean {
+  const missing = missingAt(x, z)
+  if (missing.length || isHeld()) awaitRooms(missing, true)
+  return missing.length > 0
+}
+
+/** Those of them that may be in the picture; for the others the visitor waits behind the veil (set down there; on foot nobody comes so far, `holdBefore`). A headset is never left without a picture. */
+function gated(seen: Set<ZoneId>, presenting: boolean): Set<ZoneId> {
+  if (presenting || !useMuseum.getState().sceneCompiled) return seen
+  if (everythingReady()) return seen
+  const missing = wanting(seen, visitor.x, visitor.z)
+  if (missing.length || !isHeld()) awaitRooms(missing)
+  return new Set([...seen].filter(isRoomReady))
+}
+
+/** At once after a move, before the next picture: whether there is something to wait for where one is now. */
+export const waitWhereOneIs = () => void gated(seenNow(), !!window.__museum?.gl?.xr.isPresenting)
+
 export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
   const last = useRef('')
   const stood = useRef<ZoneId | null>(null)
   const scene = useThree((s) => s.scene)
   const get = useThree((s) => s.get)
+  const gl = useThree((s) => s.gl)
   useLayoutEffect(() => {
     if (!enabled) return
     const before = scene.onBeforeRender
@@ -79,8 +116,7 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
       }
       return
     }
-    if (here) current = here
-    const set = (perched || culling.mode === 'lists' ? listedZones : drawnZones)(current, visitor.x, visitor.z)
+    const set = gated(seenNow(), !!gl.xr?.isPresenting)
     const key = [...set].sort().join(',')
     if (key !== last.current) {
       // the shadow maps are drawn anew for what comes, not for what goes: its shadows fall where nobody looks

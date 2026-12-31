@@ -90,10 +90,10 @@ jobs:
         with: { name: 'slow-${{ matrix.tier }}', path: slow-pictures, if-no-files-found: ignore }
 
   refused:
-    name: graphics refused or taken away
+    name: graphics refused or taken away, a phone's menus
     needs: [code, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -105,7 +105,67 @@ jobs:
           ln -s "$PWD/node_modules" site-real/node_modules
           (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
           for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
-          node scripts/look/refused.mjs http://localhost:3197 low
+          bad=0
+          node scripts/look/refused.mjs http://localhost:3197 low || bad=1
+          node scripts/look/back.mjs http://localhost:3197 low || bad=1
+          node scripts/look/phone.mjs http://localhost:3197 || bad=1
+          exit $bad
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: phone-and-back, path: "phone-pictures\nback-pictures", if-no-files-found: ignore, retention-days: 14 }
+
+  # on foot towards rooms that are not ready: held with the picture whole, never behind a veil
+  held:
+    name: held on foot, ${{ matrix.way }}
+    needs: [code, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [keys, click, touch, tour, look]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site-real, path: site-real }
+      - run: |
+          ln -s "$PWD/node_modules" site-real/node_modules
+          (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
+          node scripts/look/held.mjs http://localhost:3197 ${{ matrix.way }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'held-${{ matrix.way }}', path: held-pictures, if-no-files-found: ignore, retention-days: 14 }
+
+  # a graphics chip that never answers: every wait ends all the same
+  mute:
+    name: a chip that never answers, ${{ matrix.way }}
+    needs: [code, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        way: [door, quality, foot, loss, late]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: site-real, path: site-real }
+      - run: |
+          ln -s "$PWD/node_modules" site-real/node_modules
+          (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
+          node scripts/look/mute.mjs http://localhost:3197 ${{ matrix.way }}
         env:
           CHROME_PATH: /usr/bin/google-chrome
 
@@ -134,10 +194,39 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
 
+  # are the graphics kept on High by a Mac without a card of its own: main and this branch by turns on one machine, on foot through the entrance door and by the map
+  kept:
+    name: graphics kept ${{ matrix.how }}
+    needs: [build]
+    if: ${{ !endsWith(github.ref_name, '-linux') }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [foot, jump]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: 'site-*' }
+      - run: |
+          for w in before after; do ln -s "$PWD/node_modules" site-$w/node_modules; done
+          (cd site-before && npx next start -p 3198 > ../before.log 2>&1 &); (cd site-after && npx next start -p 3199 > ../after.log 2>&1 &)
+          for p in 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+          bad=0
+          for w in before new new2 before; do node scripts/look/foot.mjs http://localhost:$([ $w = before ] && echo 3198 || echo 3199) high 70/16 1 $w ${{ matrix.how }} || bad=1; done
+          exit $bad
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'kept-${{ matrix.how }}', path: foot-pictures, if-no-files-found: ignore, retention-days: 14 }
+
   # each pair of main and this branch by turns on one machine, in the order a, b, b, a; hurry, link, second, faults: somebody in a hurry, somebody taken to a room by a link, the real store and a second visit, a store that fails
   visit:
     name: visit ${{ matrix.part }}
-    needs: [code, build]
+    needs: [code, build, kept]
     # a branch files/…-linux leaves the Macs alone
     if: ${{ !endsWith(github.ref_name, '-linux') }}
     runs-on: macos-15

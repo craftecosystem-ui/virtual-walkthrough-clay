@@ -33,7 +33,7 @@ import { QUALITY_PRESETS, withDevOverrides, type QualityTier } from '../config/q
 import { isZoneVisible } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
 import { usePhoto } from '../ui/PhotoMode'
-import { useRayTrace, type RayTraceStatus } from './rayTraceStore'
+import { OFFERED, useRayTrace, type RayTraceStatus } from './rayTraceStore'
 import { isWebGPU } from '../utils/renderer'
 
 /** Seconds of stillness before tracing starts. */
@@ -457,7 +457,7 @@ export function RayTraceManager() {
   const camera = useThree((s) => s.camera)
   const [tracing, setTracing] = useState(false)
   const last = useRef({ m: new THREE.Matrix4(), p: new THREE.Matrix4(), still: 0 })
-  const enabled = (choice ?? preset.pathTracing) && supported(gl)
+  const enabled = OFFERED && (choice ?? preset.pathTracing) && supported(gl)
 
   // Known-bad GPU backend: hide the toggle (status 'unsupported') and stay rasterised.
   useEffect(() => {

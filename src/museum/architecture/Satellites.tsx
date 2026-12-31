@@ -1115,8 +1115,9 @@ export function Satellites() {
   return (
     <group name="satellites">
       <SatelliteShell />
+      {/* the Haat's walls and ceiling also with the forecourt, from where one looks through its door: there before its stalls have been drawn */}
       {SATELLITES.map((s) => (
-        <ZoneGroup key={s.id} zones={[s.id as ZoneId]}>
+        <ZoneGroup key={s.id} zones={s.id === 'shop' ? ['shop', 'entrance-court'] : [s.id as ZoneId]}>
           <RoomInterior s={s} />
         </ZoneGroup>
       ))}

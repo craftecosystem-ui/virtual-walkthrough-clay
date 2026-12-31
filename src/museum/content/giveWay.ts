@@ -3,6 +3,14 @@ import { OLD_TEXTS } from './oldTexts'
 type Item = Record<string, unknown>
 const isItem = (v: unknown): v is Item => !!v && typeof v === 'object' && !Array.isArray(v)
 const isOld = (v: unknown) => typeof v === 'string' && OLD_TEXTS.has(v)
+/** Where the code once hung a thing and does no more: Longpi's panel, whose lower edge the first shelf of Gallery C's wall stood in front of. */
+const OLD_PLACES: Record<string, { surface: string; at: number }> = { 'tradition-c': { surface: 'c-outer-1', at: 2.5222086561928454 } }
+/** Saved content keeps every place, also one nobody ever chose: that one gives way like an old text. A place a curator picked is another and stays. */
+function placeGivesWay(x: Item, own: Item | undefined): Item {
+  const old = OLD_PLACES[String(x.id)], p = x.placement
+  if (!old || !own?.placement || !isItem(p) || p.surface !== old.surface || p.at !== old.at) return x
+  return { ...x, placement: own.placement }
+}
 /** Without these an item cannot be shown or opened. */
 const NAMES = ['title', 'name', 'label']
 
@@ -45,7 +53,7 @@ export function giveWay<T extends object>(saved: T, own: object): T {
     if (!Array.isArray(list)) continue
     const ours = (own as Item)[k]
     const byId = new Map(Array.isArray(ours) ? ours.filter(isItem).map((x) => [x.id, x]) : [])
-    out[k] = list.map((x: unknown) => (isItem(x) && typeof x.id === 'string' ? itemGivesWay(x, byId.get(x.id)) : x))
+    out[k] = list.map((x: unknown) => (isItem(x) && typeof x.id === 'string' ? placeGivesWay(itemGivesWay(x, byId.get(x.id)), byId.get(x.id)) : x))
   }
   return out as T
 }

@@ -215,7 +215,7 @@ function LivingAlpanaBand() {
       const step = ((s.sweep > 0 ? 4 : 1.6) / RM) * dt
       s.min = Math.max(s.tMin, s.min - step)
       s.max = Math.min(s.tMax, s.max + step)
-      if (st.clock.elapsedTime - lastSave.current > 1) {
+      if (Math.abs(st.clock.elapsedTime - lastSave.current) > 1) {
         lastSave.current = st.clock.elapsedTime
         writeSpan([s.tMin, s.tMax])
       }

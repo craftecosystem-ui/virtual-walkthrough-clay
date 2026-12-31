@@ -1406,7 +1406,7 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
 
 @media (max-width: 640px) {
   .ui-hint {
-    top: calc(var(--edge) + var(--safe-t) + 84px);
+    top: calc(var(--edge) + var(--safe-t) + 108px);
     bottom: auto;
     inset-inline-start: calc(var(--edge) + var(--safe-l));
     max-width: calc(100vw - 2 * var(--edge) - 56px - var(--safe-l) - var(--safe-r));
@@ -1440,7 +1440,7 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
 }
 @media (max-width: 640px) {
   .ui-coming {
-    top: calc(var(--edge) + var(--safe-t) + 156px);
+    top: calc(var(--edge) + var(--safe-t) + 180px);
     bottom: auto;
   }
 }
@@ -1524,7 +1524,7 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
   }
 }
 
-/* on a phone the whole title stands above what to press */
+/* on a phone the whole title stands above what to press, and below the bar, which is the second row there */
 @media (max-width: 640px) {
   .ui-prompt {
     display: inline-grid;
@@ -1532,7 +1532,7 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
     gap: 2px 0;
     padding-inline: 14px 18px;
     border-radius: 22px;
-    top: calc(var(--edge) + var(--safe-t) + 84px);
+    top: calc(var(--edge) + var(--safe-t) + 108px);
     bottom: auto;
     left: auto;
     inset-inline-start: calc(var(--edge) + var(--safe-l));
@@ -1871,8 +1871,10 @@ body:has(.ui-hud__fold.is-open, .ui-quality__menu, .ui-info.is-open) .ui-hint {
 
 /* Account chip -------------------------------------------------------- */
 
+/* its menu lies over the bar, which stands under the button on a phone and took the presses */
 .ui-account {
   position: relative;
+  z-index: 1;
 }
 
 .ui-account__chip {

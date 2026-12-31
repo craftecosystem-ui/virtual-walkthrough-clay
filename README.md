@@ -69,7 +69,8 @@ and the museum of stone.
 One Next.js 16 app serves the landing page, the 3D pavilion, the admin and the API. The pavilion renders with
 Three.js r187 through React Three Fiber, loads its content from `/api/content` and falls back to the bundled
 `src/museum/config` when the API cannot be reached. Media goes from the browser straight to S3 with presigned
-URLs, so a large scan never passes through a function. `src/site.ts` makes this build the clay site, and every per-site
+URLs, so a large scan never passes through a function. The museum's own models, surfaces and films come from the same bucket
+through CloudFront, and from the site itself when the store does not answer ([infra/cloudfront.md](infra/cloudfront.md)). `src/site.ts` makes this build the clay site, and every per-site
 row it reads or writes carries `site = 'clay'`.
 
 ```mermaid

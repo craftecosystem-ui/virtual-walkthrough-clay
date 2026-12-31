@@ -189,7 +189,7 @@ export function SkyAndSun() {
     // sun moves ~0.25° a minute: that is a refresh every ~5 min).
     const L = last.current
     const moved = Math.abs(c.lightElevationDeg - L.el) + Math.abs(c.lightAzimuthDeg - L.az)
-    if (sunState.moving ? state.clock.elapsedTime - L.at > 0.05 && moved > 0.02 : moved > 1.2) {
+    if (sunState.moving ? Math.abs(state.clock.elapsedTime - L.at) > 0.05 && moved > 0.02 : moved > 1.2) {
       L.el = c.lightElevationDeg
       L.az = c.lightAzimuthDeg
       L.at = state.clock.elapsedTime

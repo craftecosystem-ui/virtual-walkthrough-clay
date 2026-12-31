@@ -346,13 +346,34 @@
 
 .ui-entry__tip-text {
   text-align: start;
+}
+
+/* one of several lines is shown, the room of the largest is kept: nothing moves when they change */
+.ui-entry__oneof {
+  display: grid;
+}
+div.ui-entry__oneof {
+  width: 100%;
+  justify-items: center;
+  align-items: start;
+}
+.ui-entry__oneof > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.ui-entry__oneof > .is-on {
+  visibility: visible;
+}
+.ui-entry__tip-text > .is-on {
   animation: ui-rise-sm 0.6s var(--ease) both;
 }
 
 .ui-entry__wait {
-  margin: 0;
+  margin: 24px 0 0;
   font-size: 11.5px;
   color: rgba(111, 102, 92, 0.85);
+}
+.ui-entry__wait .is-on {
   animation: ui-fade-in 0.8s var(--ease) both;
 }
 
@@ -462,8 +483,14 @@
   .ui-entry__title { font-size: clamp(36px, min(8.4vw, 9.5vh), 86px); }
   .ui-entry__subtitle { margin-top: 12px; }
   .ui-entry__rule { margin: 18px auto 16px; }
-  .ui-entry__tip { margin-top: 14px; }
+  .ui-entry__tip,
+  .ui-entry__wait { margin-top: 14px; }
   .ui-entry__note { margin-top: 12px; }
+}
+
+/* a mouse needs no button as tall as a finger does */
+@media (max-height: 860px) and (pointer: fine) {
+  .ui-entry__skip { margin-top: 10px; min-height: 36px; }
 }
 
 @media (max-height: 860px) and (max-width: 640px) {
@@ -524,6 +551,6 @@
 
 .ui-entry.is-still .ui-progress__bar::after,
 .ui-entry.is-still .ui-entry__inner,
-.ui-entry.is-still .ui-entry__tip-text {
+.ui-entry.is-still .ui-entry__tip-text > .is-on {
   animation: none;
 }

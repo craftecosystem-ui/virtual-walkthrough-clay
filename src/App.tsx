@@ -2,35 +2,49 @@
 import './museum/utils/ownWorkers'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { LIGHTING } from './museum/config/lighting'
 import { MUSEUM } from './museum/config/museum'
 import { autoBounds, dprFloor, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
-import { useArrival } from './museum/navigation/ArrivalFlight'
+import { suppressArrival, useArrival } from './museum/navigation/ArrivalFlight'
+import { setOff } from './museum/navigation/focus'
+import { tour, useTour } from './museum/tour/engine'
 import { useMuseum } from './museum/state/store'
+import { HoldPace } from './museum/effects/HoldPace'
+import { isHeld } from './museum/effects/roomReady'
 import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
 import { teleport, visitor } from './museum/state/visitor'
 import { InspectModal } from './museum/ui/InspectModal'
+import { travel } from './museum/ui/Minimap'
 import { UIOverlay } from './museum/ui/UIOverlay'
 import { hasWebGL, WebGLUnsupported } from './museum/ui/WebGLUnsupported'
 import { ErrorBoundary } from './museum/utils/ErrorBoundary'
 import { getLang, numberIn, tr, useT } from './museum/i18n'
 import { reportError } from './museum/utils/errorReporter'
-import { graphicsBack, LATER, levelAfterLoss, SOON } from './museum/utils/lostGraphics'
+import { cameBack, forgetPlace, graphicsBack, keepPlace, LATER, levelAfterLoss, placeKept, SOON } from './museum/utils/lostGraphics'
 import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 import { setSpectacleOff } from './museum/spectacle/settings'
 
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
+    __museum?: { teleport: typeof teleport; travel: typeof travel; walk: typeof setOff; tour: typeof tour; touring: typeof useTour; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
   }
 }
-window.__museum = { teleport, visitor, store: useMuseum, culling }
+window.__museum = { teleport, travel, walk: setOff, tour, touring: useTour, visitor, store: useMuseum, culling }
+
+// The graphics were lost for good and the page was loaded again: the visitor goes on where they stood, at the level that was left
+const kept = placeKept()
+if (kept) {
+  Object.assign(visitor, { x: kept.x, z: kept.z, yaw: kept.yaw, pitch: kept.pitch })
+  useMuseum.setState({ tier: kept.tier })
+  cameBack.yes = true
+  suppressArrival()
+}
 
 /**
  * Adaptive quality, for "Auto" only: a level the visitor picked is pinned, whatever the frame rate.
@@ -85,9 +99,10 @@ function AdaptiveQuality() {
       flipflops={4}
       // starts at the top of the range: factor 1 → the device's DPR (≤ the tier's), factor 0 → the floor
       factor={1}
-      onChange={({ factor }) => setDpr(Math.round((lo + (deviceMax - lo) * factor) * 20) / 20)}
+      onChange={({ factor }) => isHeld() || setDpr(Math.round((lo + (deviceMax - lo) * factor) * 20) / 20)}
       onDecline={() => {
-        if (adaptive.declined) return
+        // held before a room that is made ready: that is no measure of the device
+        if (adaptive.declined || isHeld()) return
         adaptive.declined = true
         const i = QUALITY_ORDER.indexOf(useMuseum.getState().tier)
         setSpectacleOff(true)
@@ -116,6 +131,40 @@ function SceneError() {
   )
 }
 
+const Notice = ({ words }: { words: string }) => (
+  <div
+    role="status"
+    style={{
+      position: 'fixed',
+      left: '50%',
+      top: '50%',
+      transform: 'translate(-50%, -50%)',
+      // under the menus: one may choose while it is prepared
+      zIndex: 9,
+      padding: '12px 20px',
+      borderRadius: 6,
+      background: 'rgba(245, 241, 232, 0.92)',
+      color: '#2b2621',
+      font: '500 13px/1.4 var(--font-ui)',
+      letterSpacing: '0.04em',
+      boxShadow: '0 12px 32px -12px rgba(43,38,33,.3)',
+      pointerEvents: 'none',
+    }}
+  >
+    {words}
+  </div>
+)
+
+/** Only when it lasts: a visitor held on foot for less than a second is told nothing. */
+function Late({ children }: { children: ReactNode }) {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setShow(true), 900)
+    return () => window.clearTimeout(id)
+  }, [])
+  return show ? children : null
+}
+
 export default function App() {
   const tier = useMuseum((s) => s.tier)
   const rebuilt = useMuseum((s) => s.rebuilt)
@@ -139,10 +188,14 @@ export default function App() {
       wanted = false
     }
   }, [graphics, lost])
+  // the picture is there again: the next page begins at the entrance as ever
+  useEffect(() => {
+    if (entered && compiled) forgetPlace()
+  }, [entered, compiled])
 
-  if (graphics === 'no' || lost) return <WebGLUnsupported />
+  const preparing = `${tr('hud.preparingMuseum')}${prep.total ? ` ${numberIn(getLang(), Math.round((100 * prep.done) / prep.total))}%` : ''}`
+  if (graphics === 'no' || lost) return <WebGLUnsupported inside={entered} />
 
-  const s = MUSEUM.visitor.start
   return (
     <>
       <div className="museum-canvas">
@@ -150,7 +203,7 @@ export default function App() {
           {graphics === 'here' && <Canvas
             key={`${tier}${rebuilt ? ' again' : ''}`}
             // behind the loading screen only now and then (effects/BehindTheDoor.tsx)
-            frameloop={!compiled ? 'never' : loading ? 'demand' : 'always'}
+            frameloop={!compiled || (prep.awaited.length && !prep.held) ? 'never' : loading ? 'demand' : 'always'}
             dpr={preset.dpr}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
             shadows={preset.shadows ? 'percentage' : false}
@@ -162,7 +215,9 @@ export default function App() {
               toneMapping: THREE.NeutralToneMapping,
               toneMappingExposure: LIGHTING.exposure,
             }}
-            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
+            // where the visitor stands, not at the start: no picture runs while a scene is made ready, so nothing else would move the camera there, and after a loss
+            // or another level it would be the forecourt that is made ready and not the room they are in (effects/Precompile.tsx)
+            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [visitor.x, MUSEUM.visitor.eyeHeight, visitor.z], rotation: [visitor.pitch, visitor.yaw, 0, 'YXZ'] }}
             onCreated={({ gl }) => {
               if (window.__museum) window.__museum.gl = gl
               // asking the driver whether each program is sound makes the page wait for it: the tests do that, not the visit
@@ -175,6 +230,7 @@ export default function App() {
                 answered = true
                 const { tier, rebuilt, rebuildAt } = useMuseum.getState()
                 const next = levelAfterLoss(tier, rebuilt)
+                if (useMuseum.getState().phase === 'entered') keepPlace({ x: visitor.x, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch, tier: next ?? levelAfterLoss(tier, false) ?? tier })
                 reportError(new Error(next ? `WebGL context lost, picture built anew (${tier} to ${next})` : 'WebGL context lost again'), { kind: 'webgl' })
                 if (!next) return setLost(true)
                 if (!hasWebGL()) setGraphics('asking')
@@ -185,37 +241,22 @@ export default function App() {
                 e.preventDefault()
                 // R3F disposes (and deliberately loses) the old context whenever the Canvas
                 // remounts — e.g. on a quality change. Only a loss on the LIVE canvas is a genuine GPU
-                // failure; the browser gets 3 s to give the graphics back.
-                window.setTimeout(answer, 3000)
+                // failure; the picture is built anew in any case, so a second for the browser to come to itself is enough.
+                window.setTimeout(answer, 1000)
               })
             }}
           >
             <MuseumScene />
             <AdaptiveQuality />
+            <HoldPace />
           </Canvas>}
         </ErrorBoundary>
       </div>
-      {!compiled && entered && (
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-            zIndex: 40,
-            padding: '12px 20px',
-            borderRadius: 6,
-            background: 'rgba(245, 241, 232, 0.92)',
-            color: '#2b2621',
-            font: '500 13px/1.4 var(--font-ui)',
-            letterSpacing: '0.04em',
-            boxShadow: '0 12px 32px -12px rgba(43,38,33,.3)',
-            pointerEvents: 'none',
-          }}
-        >
-          {prep.first ? `${tr('hud.preparingMuseum')}${prep.total ? ` ${numberIn(getLang(), Math.round((100 * prep.done) / prep.total))}%` : ''}` : tr('hud.applyingGraphics')}
-        </div>
+      {!compiled && entered && <Notice words={prep.first ? preparing : tr('hud.applyingGraphics')} />}
+      {compiled && entered && prep.held && (
+        <Late>
+          <Notice words={preparing} />
+        </Late>
       )}
       <UIOverlay />
       <ErrorBoundary fallback={null}>
