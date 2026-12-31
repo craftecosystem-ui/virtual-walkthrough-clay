@@ -133,11 +133,9 @@ const seenAt = (x: number, z: number) => {
   const zones = drawnFrom(x, z)
   return (f: ModelFile) => [...f.zones].some((q) => zones.has(q))
 }
-/** Whether all that is downloaded ahead for what is seen from a place is here. */
-export function roomHere(x: number, z: number): boolean {
-  const wanted = seenAt(x, z)
-  return files.every((f) => here.has(f.url) || !wanted(f))
-}
+/** What is downloaded ahead for the rooms drawn from a place and has not come yet. */
+export const missingAt = (x: number, z: number) => files.filter((f) => !here.has(f.url)).filter(seenAt(x, z)).map((f) => f.url)
+export const roomHere = (x: number, z: number) => missingAt(x, z).length === 0
 /** What is seen from a place is fetched next: somebody is being taken there. */
 export function bringFirst(x: number, z: number) {
   const wanted = seenAt(x, z)

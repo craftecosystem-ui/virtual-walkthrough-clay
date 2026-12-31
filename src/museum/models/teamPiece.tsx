@@ -30,7 +30,7 @@ import { visitor } from '../state/visitor'
 import { forgetMerged } from './GLTFModel'
 import { usePrecompileProgress } from '../effects/precompileProgress'
 import { drawnFrom } from '../navigation/zoneSets'
-import { isHere, modelFiles, roomHere, startModelDownload, useModelDownload } from './modelDownload'
+import { isHere, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { fp, geoKey, type ModelProps } from './types'
@@ -104,17 +104,18 @@ const teamModels = (): TeamModelsState => {
   return { total: teamUrls().length, done: ok.filter(Boolean).length, failed: ok.filter((v) => !v).length }
 }
 // automation handle (like window.__museum): screenshot scripts wait on it
-if (typeof window !== 'undefined') Object.assign(window, { __teamModels: teamModels, __allHere: (x: number, z: number) => roomHere(x, z) && teamHere(x, z) })
+if (typeof window !== 'undefined') Object.assign(window, { __teamModels: teamModels, __missing: (x: number, z: number) => [...missingAt(x, z), ...teamMissing(x, z)] })
 
 function teamUrls(): string[] {
   return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel))]
 }
 
-/** Whether every piece drawn from a place stands there whole. */
-export function teamHere(x: number, z: number): boolean {
+/** The pieces drawn from a place that do not stand there whole yet. */
+function teamMissing(x: number, z: number): string[] {
   const zones = drawnFrom(x, z), { urls } = useReady.getState()
-  return SCENE_OBJECTS.every((o) => !isTeamModel(o.model) || !zones.has(o.zone as ZoneId) || urls.has(o.model))
+  return SCENE_OBJECTS.flatMap((o) => (isTeamModel(o.model) && zones.has(o.zone as ZoneId) && !urls.has(o.model) ? [o.model] : []))
 }
+export const teamHere = (x: number, z: number) => teamMissing(x, z).length === 0
 
 const finish = (url: string, ok: boolean) => useReady.setState((s) => (s.urls.has(url) ? s : { urls: new Map(s.urls).set(url, ok) }))
 
