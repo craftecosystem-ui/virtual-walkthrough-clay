@@ -1,7 +1,7 @@
 /**
  * The loading screen keeps its size and its place while one waits: through every tip, the phases, the lines "takes a little longer" and the way in without waiting, in every language on a laptop and a phone.
  *   node scripts/look/calm.mjs <address> [--langs=ta,ml] [--pages=4] [--sizes=1536x695,390x844]
- * It looks at the title, the bar and the first tip's place ten times a second for 38 s (every tip once, both lines) and at every change of the scale. It ends with an error when anything grew, shrank or moved.
+ * It looks at the title, the bar and the tip up to ten times a second for 38 s (tips, both lines about the wait, the way in without waiting) and at every change of the scale. It ends with an error when anything grew, shrank or moved.
  */
 import fs from 'node:fs'
 import pp from 'puppeteer-core'
@@ -17,7 +17,7 @@ async function look(lang, [width, height]) {
     await p.setViewport({ width, height, hasTouch: width < 500 }); await p.setRequestInterception(true)
     p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
     await p.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.__rest ? 0 : raf(f)) })
-    await p.goto(`${base}/gallery?quality=low&noanalytics&noarrival&nolive&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await p.waitForSelector('.ui-entry__title', { timeout: 120000 })
+    await p.goto(`${base}/gallery?quality=medium&noanalytics&noarrival&nolive&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await p.waitForSelector('.ui-entry__title', { timeout: 120000 })
     await p.waitForFunction(() => window.__museum?.store && document.fonts.status === 'loaded', { timeout: 120000, polling: 250 })
     await p.evaluate(() => { window.__rest = true; const st = window.__museum.store, hold = () => { if (st.getState().phase !== 'loading') st.setState({ phase: 'loading' }) }; st.subscribe(hold); hold() }); await wait(1500)
     const r = await p.evaluate(async () => {
@@ -29,9 +29,9 @@ async function look(lang, [width, height]) {
         await new Promise((k) => setTimeout(k, 100))
       }
       const parts = seen.map((s) => JSON.parse(s)), least = (f) => Math.min(...parts.map(f)), most = (f) => Math.max(...parts.map(f)), span = (f) => +(most(f) - least(f)).toFixed(1)
-      return { looks: seen.length, changes: seen.filter((s, n) => n && s !== seen[n - 1]).length, title: span((q) => q[0][3]), titleMoves: span((q) => q[0][1]), bar: span((q) => q[1][2]), tipMoves: span((q) => q[2][1]), scales: [least((q) => +q[3]), most((q) => +q[3])].map((v) => +v.toFixed(3)), tips: tips.size, waits: waits.size, button: !!document.querySelector('.ui-entry__skip') }
+      return { looks: seen.length, changes: seen.filter((s, n) => n && s !== seen[n - 1]).length, title: span((q) => q[0][3]), titleMoves: span((q) => q[0][1]), bar: span((q) => q[1][2]), tipMoves: span((q) => q[2][1]), scales: [least((q) => +q[3]), most((q) => +q[3])].map((v) => +v.toFixed(3)), tips: tips.size, waits: waits.size, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility({ visibilityProperty: true }) }
     })
-    const good = !r.changes && r.tips >= 6 && r.waits >= 1 && r.looks > 100
+    const good = !r.changes && r.tips >= 3 && r.button && r.waits >= 1 && r.looks > 40
     if (!good) red = 1
     if (!good || ['en', 'ta', 'ur'].includes(lang)) await p.screenshot({ path: `calm-pictures/${name.replace(' ', '-')}.png` })
     console.log(JSON.stringify({ name: 'calm', of: name, good, ...r }))

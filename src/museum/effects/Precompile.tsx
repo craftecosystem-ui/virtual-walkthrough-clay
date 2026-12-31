@@ -230,6 +230,22 @@ async function drawInPortions(
   }
 }
 
+/** Waits for programs, but not for one that never answers: when not one more has become ready for two minutes, it goes on without the rest. */
+async function answered(gl: THREE.WebGLRenderer, programs: Promise<unknown>) {
+  const patience = new Patience(120000)
+  let there = false
+  const all = programs.finally(() => (there = true))
+  const silence = (async () => {
+    while (!there) {
+      await sleep(1000)
+      const ready = (gl.info.programs ?? []).filter((p) => (p as unknown as { isReady?: () => boolean }).isReady?.()).length
+      if (patience.over(there, ready, 1000)) return
+    }
+  })()
+  await Promise.race([all, silence])
+  if (!there) console.warn('[museum] a program has not answered for two minutes; going on without it')
+}
+
 /** What comes into sight on the way somebody is going: to where they walk, else straight on. */
 function ahead(): ZoneId[] {
   const { x, z, yaw, walkTarget: to } = visitor, far = to ? Math.hypot(to.x - x, to.z - z) : AHEAD_M
@@ -377,7 +393,7 @@ export function Precompile() {
       const done: Done = { things: new WeakSet(), keys: new Set(), parts: new WeakSet(), owed: [] }
       try {
         const t0 = performance.now()
-        await compile(first)
+        await answered(gl, compile(first))
         // One small offscreen draw of each distinct program: the driver finishes each program on its first
         // real draw, so that cost lands here, not on the visitor's first frames.
         const t1 = performance.now()

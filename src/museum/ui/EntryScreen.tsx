@@ -239,8 +239,9 @@ export function EntryScreen() {
   const at = ready ? 3 : assetsDone ? 2 : total === 0 ? 0 : 1
   const label = t(phases[at])
   const tips = coarse ? TIPS_TOUCH : TIPS_DESKTOP
-  // the way in without waiting; its room is kept while it is not offered
-  const skippable = slow > 0 && (!rest.settled || rest.skipped)
+  // after two tips the friendly word about the wait takes every other turn in the same place
+  const waits = slow > 0 && tipIndex > 1 && tipIndex % 2 === 0
+  const skippable = !ready && slow > 0 && (!rest.settled || rest.skipped)
 
   return (
     <div
@@ -340,17 +341,16 @@ export function EntryScreen() {
                     ))}
                   </ol>
                 </div>
-                <p className="ui-entry__tip">
-                  <span className="ui-entry__tip-label">{t('entry.tipLabel')}</span>
-                  <OneOf className="ui-entry__tip-text" lines={tips.map((k) => t(k))} at={tipIndex % tips.length} />
-                </p>
-                <p className="ui-entry__wait">
-                  {/* "Almost there" only when it is */}
-                  <OneOf lines={[t('entry.slow'), t('entry.slower')]} at={slow === 0 ? -1 : slow > 1 && (assetsDone || assetPct > 80) ? 1 : 0} />
-                </p>
-                <button type="button" className={`ui-btn ui-btn--ghost ui-entry__skip${skippable ? ' is-on' : ''}`} onClick={goInSoon} disabled={rest.skipped || !skippable}>
-                  {t('entry.skipDownload')}
-                </button>
+                <div className="ui-entry__oneof">
+                  <p className={`ui-entry__tip${waits ? '' : ' is-on'}`} aria-hidden={waits || undefined}>
+                    <span className="ui-entry__tip-label">{t('entry.tipLabel')}</span>
+                    <OneOf className="ui-entry__tip-text" lines={tips.map((k) => t(k))} at={waits ? -1 : (tipIndex < 2 ? tipIndex : (tipIndex + 1) >> 1) % tips.length} />
+                  </p>
+                  <p className={`ui-entry__wait${waits ? ' is-on' : ''}`} aria-hidden={!waits || undefined}>
+                    {/* "Almost there" only when it is */}
+                    <OneOf lines={[t('entry.slow'), t('entry.slower')]} at={!waits ? -1 : slow > 1 && (assetsDone || assetPct > 80) ? 1 : 0} />
+                  </p>
+                </div>
               </div>
             ) : (
               <div className="ui-entry__actions">
@@ -372,8 +372,16 @@ export function EntryScreen() {
               </div>
             )}
           </div>
-          <p className="ui-entry__note">{coarse ? t('entry.noteTouch') : t('entry.noteDesktop')}</p>
-          <p className="ui-entry__hint">{coarse ? t('entry.hintTouch') : t('entry.hintDesktop')}</p>
+          {/* the way in without waiting stands where these two lines are; they come back with the open door */}
+          <div className="ui-entry__oneof">
+            <div className={skippable ? undefined : 'is-on'} aria-hidden={skippable || undefined}>
+              <p className="ui-entry__note">{coarse ? t('entry.noteTouch') : t('entry.noteDesktop')}</p>
+              <p className="ui-entry__hint">{coarse ? t('entry.hintTouch') : t('entry.hintDesktop')}</p>
+            </div>
+            <button type="button" className={`ui-btn ui-btn--ghost ui-entry__skip${skippable ? ' is-on' : ''}`} onClick={goInSoon} disabled={rest.skipped || !skippable}>
+              {t('entry.skipDownload')}
+            </button>
+          </div>
           <a className="ui-entry__guide" href={`/guide${lang === 'en' ? '' : `?lang=${lang}`}`}>
             {t('entry.guide')}
           </a>
