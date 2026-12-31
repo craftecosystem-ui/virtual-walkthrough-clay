@@ -10,7 +10,7 @@ import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
 import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
-import { doorWait, mayBegin, modelFiles, Pace, skipDownloads, useModelDownload } from '../../src/museum/models/modelDownload'
+import { doorWait, isLarge, mayBegin, modelFiles, nextFile, orderFor, Pace, skipDownloads, useModelDownload } from '../../src/museum/models/modelDownload'
 import { comingIn, setComing, useComingWorks } from '../../src/museum/models/coming'
 import { AT_FIRST, AT_ONCE, far } from '../../src/museum/utils/far'
 import { TEAM_MODEL_DIR } from '../../src/museum/config/objects'
@@ -191,6 +191,41 @@ describe('who will not wait', () => {
     // small files may be many: the line would lie idle while the page stands still
     assert.ok(mayBegin(10, 2e6, 375e3, AT_FIRST))
     assert.ok(!mayBegin(6, 0, 1e9, AT_ONCE))
+    // and once inside only what the line brings in a few seconds, but two
+    const inside = (rate: number, bytes: number) => { let n = 0; while (n < 40 && mayBegin(n, n * bytes, rate, AT_ONCE)) n++; return n }
+    assert.equal(inside(375e3, 2e6), 2)
+    assert.equal(inside(375e3, 1e5), AT_ONCE)
+    assert.equal(inside(8.75e6, 2e6), AT_ONCE)
+  })
+
+  it('gets the works of the room they are in first, and a very large one of another room last', () => {
+    const slow = 300e3, ringA = ZONES.find((z) => z.id === 'ring-a')!.spawn
+    /** What is begun one after the other, by somebody in a place or (null) before the door. */
+    const inTurn = (at: { x: number; z: number } | null, rate: number) => {
+      let q = modelFiles('medium', start)
+      if (at) q = orderFor(q, at)
+      const out: typeof q = []
+      for (let f; (f = nextFile(q, rate, at ? 'ring-a' : undefined)); q = q.filter((g) => g !== f)) out.push(f)
+      return out
+    }
+    const place = (l: { url: string }[], n: string) => l.findIndex((f) => f.url.endsWith(n)), all = modelFiles('medium', start).length
+    const outside = inTurn(null, slow)
+    assert.equal(outside.length, all)
+    assert.deepEqual(outside.slice(-2).map((f) => f.size > 5e6), [true, true])
+    // in Gallery A: the files of its six small works, then its large one, and the other room's large one at the very end
+    const there = inTurn(ringA, slow), own = there.filter((f) => f.zones.has('ring-a')).length
+    assert.equal(there.length, all)
+    assert.ok(own >= 6)
+    assert.ok(there.slice(0, own).every((f) => f.zones.has('ring-a')))
+    assert.equal(place(there, 'harvest-guardian.glb'), own - 1)
+    assert.equal(place(there, 'black-ganesha-statue.glb'), all - 1)
+    // while one of the small ones is still under way the large one waits
+    const last = there[own - 1], small = there[0]
+    assert.notEqual(nextFile([last], slow, 'ring-a', []), undefined)
+    assert.notEqual(nextFile([last, there[own]], slow, 'ring-a', [small]), last)
+    // a quick line changes nothing
+    assert.ok(!isLarge(23e6, 8e6))
+    assert.deepEqual(inTurn(null, 8e6).map((f) => f.url), modelFiles('medium', start).map((f) => f.url))
   })
 })
 

@@ -1187,9 +1187,33 @@ button {
 .ui-fade__wait {
   position: absolute;
   inset: 50% 1rem auto;
-  margin: 0;
   color: #4a382c;
   text-align: center;
+}
+
+.ui-fade__wait p {
+  margin: 0;
+}
+
+.ui-fade__bar {
+  width: min(240px, 60vw);
+  height: 3px;
+  margin: 14px auto;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(74, 56, 44, 0.16);
+}
+
+.ui-fade__bar i {
+  display: block;
+  height: 100%;
+  background: #a2502f;
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+[dir='rtl'] .ui-fade__bar i {
+  transform-origin: right;
 }
 
 /* ================================================================== */

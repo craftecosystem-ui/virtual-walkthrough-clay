@@ -29,7 +29,7 @@ import { visitor } from '../state/visitor'
 import { forgetMerged } from './GLTFModel'
 import { usePrecompileProgress } from '../effects/precompileProgress'
 import { drawnFrom } from '../navigation/zoneSets'
-import { isHere, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
+import { awaitedAt, isHere, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { useModelMaterials } from './modelMaterials'
 import { fp, geoKey, type ModelProps } from './types'
@@ -101,7 +101,13 @@ function teamMissing(x: number, z: number): string[] {
   const zones = drawnFrom(x, z), { urls } = useReady.getState()
   return SCENE_OBJECTS.flatMap((o) => (isTeamModel(o.model) && zones.has(o.zone as ZoneId) && !urls.has(o.model) ? [o.model] : []))
 }
-export const teamHere = (x: number, z: number) => teamMissing(x, z).length === 0
+
+/** What the veil of a jump still waits for: how many works, and bytes. A piece that has come and is not on the graphics card yet counts a little. */
+export function stillToCome(x: number, z: number): { works: number; bytes: number } {
+  const files = awaitedAt(x, z), cards = teamMissing(x, z).filter(isHere)
+  // the plain and the fine file of a work are one work
+  return { works: new Set([...files.map((f) => f.url), ...cards].map((u) => u.replace('.lod1.', '.'))).size, bytes: files.reduce((n, f) => n + f.left, 0) + cards.length * 1e5 }
+}
 
 /** The pieces that have come and are not on the graphics card yet: a slow computer needs its time for them. */
 export const teamWaiting = () => teamUrls().filter((u) => isHere(u) && !useReady.getState().urls.has(u)).length

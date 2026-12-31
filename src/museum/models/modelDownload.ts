@@ -7,7 +7,10 @@
  * What can be seen first comes first, and the door does not wait for the rest: it opens as soon as every file still to come
  * will be here before anybody who goes in at once, at the briskest pace, could see into its room (navigation/soonest.ts). On a
  * quick line that is after the forecourt's own few files, on a slow one later. Whoever does not walk but is taken to a
- * room (the map, a link, the tour) waits behind the veil until it is here (`roomHere`, ui/Minimap.tsx `travel`).
+ * room (the map, a link, the tour) waits behind the veil until it is here (`awaitedAt`, ui/Minimap.tsx `travel`).
+ *
+ * On a slow line a file that would keep the line to itself for long (two figures of the team's) comes after the small ones, and
+ * whoever is in keeps the line for the room they are in (`nextFile`, `mayBegin`).
  *
  * On the Low level, and when the visitor's browser asks to save data, only the team's pieces: the scans come room by room.
  * The door is not held by a failure: a failed file is passed over, and when nothing at all comes any more the opening screen opens
@@ -15,7 +18,7 @@
  * slowly, it stays shut until the rest will be in time. What is left then goes on downloading behind the visit.
  */
 import { create } from 'zustand'
-import type { ZoneId } from '../config/layout'
+import { zoneAt, type ZoneId } from '../config/layout'
 import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
 import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
@@ -62,6 +65,8 @@ export interface ModelFile {
   zones: Set<ZoneId>
   /** Seconds after the door opens by which it must be here; 0: before. */
   due: number
+  /** Where its works stand. */
+  spots: { x: number; z: number }[]
 }
 
 /** When a file has to be begun: a large one, which shares the line with others, well before it is due. */
@@ -76,16 +81,17 @@ export function modelFiles(tier: QualityTier, start: { x: number; z: number }, o
     const zone = o.zone as ZoneId, d = Math.hypot(o.position[0] - start.x, o.position[2] - start.z), due = Math.max(0, seen(zone) - (team ? AHEAD_TEAM : AHEAD))
     for (const url of team ? [o.model!] : e ? [e.lod1, e.url] : []) {
       if (!url) continue
-      const f = files.get(url)
-      if (!f) files.set(url, { url, size: MODEL_SIZES[url] ?? 1e6, zones: new Set([zone]), due, d })
+      const f = files.get(url), spot = { x: o.position[0], z: o.position[2] }
+      if (!f) files.set(url, { url, size: MODEL_SIZES[url] ?? 1e6, zones: new Set([zone]), due, d, spots: [spot] })
       else {
+        f.spots.push(spot)
         f.zones.add(zone)
         f.due = Math.min(f.due, due)
         f.d = Math.min(f.d, d)
       }
     }
   }
-  return [...files.values()].sort((a, b) => begin(a) - begin(b) || a.d - b.d).map(({ url, size, zones, due }) => ({ url, size, zones, due }))
+  return [...files.values()].sort((a, b) => begin(a) - begin(b) || a.d - b.d).map(({ url, size, zones, due, spots }) => ({ url, size, zones, due, spots }))
 }
 
 /**
@@ -133,6 +139,10 @@ let files: ModelFile[] = []
 let queue: ModelFile[] = []
 /** Every file that is here, or was given up on. */
 const here = new Set<string>()
+/** Bytes a second, as last reckoned; 0 while nobody knows. */
+let rate = 0
+/** Where the visitor was last taken or walked to; nobody is in yet: null. */
+let place: { x: number; z: number } | null = null
 
 /** Whether a file's bytes are here (or it failed: whoever wants it asks for it then). */
 export const isHere = (url: string) => here.has(url)
@@ -142,17 +152,70 @@ const seenAt = (x: number, z: number) => {
 }
 /** What is downloaded ahead for the rooms drawn from a place and has not come yet. */
 export const missingAt = (x: number, z: number) => files.filter((f) => !here.has(f.url)).filter(seenAt(x, z)).map((f) => f.url)
-export const roomHere = (x: number, z: number) => missingAt(x, z).length === 0
-/** What is seen from a place is fetched next: somebody is being taken there. */
-export function bringFirst(x: number, z: number) {
-  const wanted = seenAt(x, z)
-  queue = [...queue.filter(wanted), ...queue.filter((f) => !wanted(f))]
+
+/** A file that would keep this line to itself for longer than this comes after all the small ones, unless one stands in its room and the small ones of that room are here. */
+const ALONE_S = 12
+const LARGE = 5e6
+export const isLarge = (bytes: number, rate: number) => bytes > LARGE && bytes > rate * ALONE_S
+/** What the veil of a jump waits for: not a large file on a slow line, for which the rest of the room would stand unseen. */
+export const awaitedAt = (x: number, z: number) => files.filter((f) => !here.has(f.url) && !isLarge(f.size, rate)).filter(seenAt(x, z)).map((f) => ({ url: f.url, left: toCome(f) }))
+/** Whether a file belongs to rooms out of sight and has not been begun: nobody else should ask for it yet. */
+export const standsBack = (url: string, x: number, z: number) => {
+  const f = queue.find((q) => q.url === url)
+  return !!f && !seenAt(x, z)(f)
 }
 
-/** More than AT_ONCE are begun only while all that is under way is so little that the line would bring it in this many seconds: many large files at once would keep a slow line from whatever is wanted next. */
-const HOLD_S = 20
+const roomOf = (p: { x: number; z: number }) => zoneAt(p.x, p.z)?.id
+/** The queue for somebody in a place: the works of the room they are in, then those of the rooms they see, what is quickest to come before its finer form and the nearest first; the others stay as they were. */
+export function orderFor(files: readonly ModelFile[], at: { x: number; z: number }): ModelFile[] {
+  const room = roomOf(at), sees = seenAt(at.x, at.z)
+  const key = new Map(files.map((f, i) => {
+    const rank = room && f.zones.has(room) ? 0 : sees(f) ? 1 : 2
+    return [f, rank === 2 ? [2, 0, i] : [rank, f.url.includes('.lod1.') ? 0 : 1, Math.min(...f.spots.map((s) => Math.hypot(s.x - at.x, s.z - at.z)))]] as const
+  }))
+  return [...files].sort((a, b) => { const p = key.get(a)!, q = key.get(b)!; return p[0] - q[0] || p[1] - q[1] || p[2] - q[2] })
+}
+/** What is seen from a place is fetched next: somebody is being taken there. */
+export function bringFirst(x: number, z: number) {
+  place = { x, z }
+  queue = orderFor(queue, place)
+  fill()
+}
+
+/** Which file of the queue is begun next, or none for now. `room`: the room one is in, `under`: what is under way. */
+export function nextFile(queue: readonly ModelFile[], rate: number, room: ZoneId | undefined, under: Iterable<ModelFile> = []): ModelFile | undefined {
+  const small = queue.find((f) => !isLarge(f.size, rate)), own = (f: ModelFile) => !!room && f.zones.has(room)
+  if (small && own(small)) return small
+  const large = queue.find((f) => isLarge(f.size, rate) && own(f))
+  if (large && ![...under].some((f) => own(f) && !isLarge(f.size, rate))) return large
+  return small ?? queue[0]
+}
+
+/** While the museum is made ready the page stands still for seconds: more than AT_ONCE are begun as long as the line would bring all that is under way in HOLD_S. Afterwards only so many as the line brings in SOON_S, but two: whoever goes to another room must not wait for what was begun for this one. */
+const HOLD_S = 20, SOON_S = 8
 /** Whether one more file may be begun: `under` are under way with `bytes` still to come, on a line of `rate` bytes a second. */
-export const mayBegin = (under: number, bytes: number, rate: number, limit: number) => under < Math.min(limit, AT_ONCE) || (under < limit && bytes < rate * HOLD_S)
+export const mayBegin = (under: number, bytes: number, rate: number, limit: number) =>
+  limit > AT_ONCE ? under < AT_ONCE || (under < limit && bytes < rate * HOLD_S) : under < limit && (!rate || under < 2 || bytes < rate * SOON_S)
+
+const got = new Map<string, number>()
+const under = new Set<ModelFile>()
+const toCome = (f: ModelFile) => Math.max(0, f.size - (got.get(f.url) ?? 0))
+let fetchOne: (f: ModelFile) => Promise<void> = async () => {}
+function fill() {
+  for (;;) {
+    const room = place ? roomOf(place) : undefined, f = begun ? nextFile(queue, rate, room, under) : undefined
+    if (!f) return
+    // two of the room one is in are always under way, whatever else still is
+    const first = !!room && f.zones.has(room) && under.size < far.limit && [...under].filter((u) => u.zones.has(room)).length < 2
+    if (!first && !mayBegin(under.size, [...under].reduce((n, u) => n + toCome(u), 0), rate, far.limit)) return
+    queue.splice(queue.indexOf(f), 1)
+    under.add(f)
+    void fetchOne(f).finally(() => {
+      under.delete(f)
+      fill()
+    })
+  }
+}
 
 /** Starts once; later calls (a change of level, a remount) do nothing. */
 export function startModelDownload(tier: QualityTier, start: { x: number; z: number }) {
@@ -167,9 +230,8 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
 
   const began = performance.now()
   const pace = new Pace(began)
-  const got = new Map<string, number>()
 
-  const fetchOne = async ({ url }: ModelFile) => {
+  fetchOne = async ({ url }: ModelFile) => {
     const came = (n: number) => {
       got.set(url, n)
     }
@@ -197,27 +259,15 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
     }
   }
   queue = [...files]
-  let rate = 0
-  const under = new Set<ModelFile>()
-  const toCome = (f: ModelFile) => Math.max(0, f.size - (got.get(f.url) ?? 0))
-  const fill = () => {
-    while (queue.length && mayBegin(under.size, [...under].reduce((n, f) => n + toCome(f), 0), rate, far.limit)) {
-      const f = queue.shift()!
-      under.add(f)
-      void fetchOne(f).finally(() => {
-        under.delete(f)
-        fill()
-      })
-    }
-  }
   fill()
 
   const id = setInterval(() => {
     const now = performance.now()
     let bytes = 0
     for (const n of got.values()) bytes += n
-    const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: toCome(f), due: f.due }))
     rate = TRUST * pace.look(now, bytes)
+    // in the order in which they will come
+    const missing = files.filter((f) => !here.has(f.url)), left = [...missing.filter((f) => !isLarge(f.size, rate)), ...missing.filter((f) => isLarge(f.size, rate))].map((f) => ({ bytes: toCome(f), due: f.due }))
     fill()
     const wait = !left.length ? 0 : bytes < PROOF || !rate ? Infinity : doorWait(left, rate)
     const s = (now - began) / 1000

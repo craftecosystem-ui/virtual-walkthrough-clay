@@ -89,20 +89,20 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'slow-${{ matrix.tier }}', path: slow-pictures, if-no-files-found: ignore }
 
-  # high, low: main and this branch by turns on one machine; way: somebody in a hurry, somebody taken to a room by a link, the real store and a second visit, a store that fails
+  # each pair of main and this branch by turns on one machine, in the order a, b, b, a; hurry, link, second, faults: somebody in a hurry, somebody taken to a room by a link, the real store and a second visit, a store that fails
   visit:
     name: visit ${{ matrix.part }}
     needs: [code, build]
     # a branch files/…-linux leaves the Macs alone
     if: ${{ !endsWith(github.ref_name, '-linux') }}
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       # five Macs run at once for the whole organisation, which its museums share
       max-parallel: 2
       matrix:
-        part: [way, high, low]
+        part: [high-16, high-70, hurry, low-70, low-16, link, faults]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -116,20 +116,18 @@ jobs:
           for p in 3197 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
       - run: |
           bad=0; look() { echo; echo "=== $*"; node scripts/look/entrance.mjs "$@" || bad=1; }
-          # the first visit on a new machine is slow whatever it looks at: it is not counted; and each figure is taken twice, in the order a, b, b, a
-          tier=$PART; [ $PART = way ] && tier=high; for at in 3198 3199 3197; do VISITS=1 look http://localhost:$at $tier 0 out again-$at; done
-          if [ $PART = way ]; then
-            HOW=hurry look http://localhost:3198 high 70 out before-hurry
-            for line in 70 16; do HOW=hurry look http://localhost:3199 high $line/16 out after-hurry; done
-            HOW=link look http://localhost:3199 high 16/16 out after-link
-            VISITS=2 look http://localhost:3197 high 0 out real
-            for how in hang half refuse; do CDN=$how look http://localhost:3199 high 70/16 out after; done
-          else
-            for line in 70 16; do
-              look http://localhost:3198 $PART $line out before; look http://localhost:3199 $PART $line/16 out after
-              look http://localhost:3199 $PART $line/16 out after2; look http://localhost:3198 $PART $line out before2
-            done
-          fi
+          case $PART in
+            hurry) HOW=hurry look http://localhost:3198 high 70 out before-hurry
+              for line in 70 16; do HOW=hurry look http://localhost:3199 high $line/16 out after-hurry; done ;;
+            link) HOW=link look http://localhost:3199 high 16/16 out after-link
+              VISITS=2 look http://localhost:3197 high 0 out real ;;
+            faults) for how in hang half refuse; do CDN=$how look http://localhost:3199 high 70/16 out after; done ;;
+            *) tier=${PART%-*} line=${PART#*-}
+              # the first visit on a new machine is slow whatever it looks at: it is not counted
+              look http://localhost:3199 $tier 0 out again
+              look http://localhost:3198 $tier $line out before; look http://localhost:3199 $tier $line/16 out after
+              look http://localhost:3199 $tier $line/16 out after2; look http://localhost:3198 $tier $line out before2 ;;
+          esac
           exit $bad
         env:
           PART: ${{ matrix.part }}

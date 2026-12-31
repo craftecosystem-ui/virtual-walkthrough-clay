@@ -38,7 +38,9 @@ import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { GLTFModel, letGoOfModel, preloadModel, useMergedModel } from './GLTFModel'
 import { copiesFile, fullWithin, more, nearestWhole } from './copiesFile'
 import { useComing } from './useComing'
-import { bringFirst } from './modelDownload'
+import { bringFirst, standsBack } from './modelDownload'
+import { compileForFrames, throughComposer } from '../effects/compileFor'
+import { caughtUp, drawAlone, isDrawable, smallTarget } from '../effects/firstDraw'
 import { tinted, useModelMaterials } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { str, type ModelProps } from './types'
@@ -165,13 +167,16 @@ function pump() {
     let best = ''
     let bd = Infinity
     for (const [k, w] of waiting) {
+      // one of another room that has not come yet: asking for it here would take the line from the room one stands in
+      if (standsBack(k.slice(0, k.indexOf('|')), visitor.x, visitor.z)) continue
       const d = Math.hypot(w.x - visitor.x, w.z - visitor.z)
       if (d < bd) {
         bd = d
         best = k
       }
     }
-    const w = waiting.get(best)!
+    const w = waiting.get(best)
+    if (!w) return
     waiting.delete(best)
     loading.set(best, now)
     w.grant()
@@ -205,6 +210,19 @@ function useLoadTicket(key: string, position: [number, number, number], active: 
   return [granted || !queued, again]
 }
 
+/** One draw of a hidden work by itself. */
+function firstDraw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, g: THREE.Group) {
+  const things = new Set<THREE.Object3D>(), target = smallTarget(throughComposer())
+  g.traverse((o) => void (isDrawable(o) && things.add(o)))
+  g.visible = true
+  try {
+    drawAlone(gl, scene, camera, things, target)
+  } finally {
+    g.visible = false
+    target?.dispose()
+  }
+}
+
 /**
  * Shows its children only once their programs are compiled (KHR_parallel_shader_compile, off the main thread), the
  * shared light engine patched in first (lighting/atmosphere/inject.ts): a streamed model never compiles on its first
@@ -228,11 +246,15 @@ function Shown({ ticket, show = true, onReady, children }: { ticket: string; sho
     }
     try {
       injectAtmosphereTree(g, gl)
-      // compileAsync walks visible objects, synchronously, before its promise: hidden again right after
+      // walks the visible objects at once, before its promise: hidden again right after
       g.visible = true
-      const p = gl.compileAsync(g, camera, scene)
+      const p = compileForFrames(gl, g, camera, scene)
       g.visible = false
-      p.then(done, done)
+      p.then(async () => {
+        // drawn once out of sight: a room whose works have all come while one was elsewhere would put them on the graphics chip in its first frame
+        if (live) firstDraw(gl, scene, camera, g)
+        await caughtUp(gl)
+      }).then(done, done)
     } catch {
       done()
     }
@@ -307,6 +329,8 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
   // nothing stands in for a work that is still on its way (coming.ts); a failed one is not waited for
   const [plainReady, setPlainReady] = useState(false)
   const onPlain = useCallback(() => setPlainReady(true), [])
+  const [plainWhole, setPlainWhole] = useState(false)
+  const onWhole = useCallback(() => setPlainWhole(true), [])
   useComing(config, inScene && !plainReady && !fineReady)
   const [fineAsked, setFineAsked] = useState(false)
   if (near && go0 && !fineAsked) setFineAsked(true)
@@ -328,17 +352,21 @@ function SourcedResolved({ config, entry, inScene }: { config: SceneObjectConfig
     left.current = false
     letGoOfModel(entry.url)
   }, [fineAsked, entry.url])
+  // the finer one takes the place of the other only when that one has faded in to its end
+  const [fineOn, setFineOn] = useState(false)
+  if (fineOn ? !fineReady : near && fineReady && (plainWhole || !plainReady)) setFineOn(!fineOn)
+  const fine = near && fineReady && fineOn
   if (!streamed || !go1) return null
   return (
     <>
       <Loaded ticket={k1} onFailed={onPlain}>
-        <Shown ticket={k1} show={!(near && fineReady)} onReady={onPlain}>
-          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} fade={!fineReady} />
+        <Shown ticket={k1} show={!fine} onReady={onPlain}>
+          <GLTFModel url={entry.lod1} height={height} material={material} keyLight={keyed} fade={!fineReady} onWhole={onWhole} />
         </Shown>
       </Loaded>
       {fineAsked && (
         <Loaded ticket={k0}>
-          <Shown ticket={k0} show={near} onReady={onFine}>
+          <Shown ticket={k0} show={fine} onReady={onFine}>
             <GLTFModel url={entry.url} height={height} material={material} keyLight={keyed} fade={!plainReady} />
           </Shown>
         </Loaded>

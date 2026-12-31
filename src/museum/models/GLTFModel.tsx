@@ -19,6 +19,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { atmosKey, injectAtmosphere } from '../lighting/atmosphere/inject'
+import { heldBack } from '../effects/holdBack'
 import { useMuseum } from '../state/store'
 import { GLASS, isGlass } from './seeThrough'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -198,10 +199,14 @@ export interface GLTFModelProps {
   keyLight?: boolean
   /** Lets the work fade in when it is first drawn (only with `keyLight`, and only once somebody is in the museum). */
   fade?: boolean
+  /** The work stands there whole: faded in, or there from the first. */
+  onWhole?: () => void
 }
 
 /** Seconds a work takes to fade in. */
 const FADE_S = 0.8
+/** A work that might be drawn and is not for so long is out of sight: it stands there whole when one turns to it. */
+const UNSEEN_S = 1
 function letIn(mats: THREE.Material[], show: number) {
   for (const m of mats) {
     const k = atmosKey(m)
@@ -255,7 +260,7 @@ export function useMergedModel(url: string): MergedModel {
   return useMemo(() => mergeScene(src, scene), [src, scene])
 }
 
-export function GLTFModel({ url, scale, height, material, castShadow = true, keyLight = false, fade = false }: GLTFModelProps) {
+export function GLTFModel({ url, scale, height, material, castShadow = true, keyLight = false, fade = false, onWhole }: GLTFModelProps) {
   // Draco + meshopt decoders on: admin "3D scan import" output is EXT_meshopt_compression +
   // KHR_mesh_quantization + EXT_texture_webp (all handled by three-stdlib's GLTFLoader).
   const model = useMergedModel(url)
@@ -287,18 +292,37 @@ export function GLTFModel({ url, scale, height, material, castShadow = true, key
   }, [keyed])
   // a new copy of the materials (another level) is there at once: only the first one fades in
   const seen = useRef(fade && useMuseum.getState().phase === 'entered' ? 0 : 1)
+  // set by the first frame in which it is really drawn: until then its programs may still be on their way
+  const drawnAt = useRef(false)
+  const unseen = useRef(0)
+  const told = useRef(false)
   useLayoutEffect(() => {
     if (keyed) letIn(keyed, seen.current)
+    if (seen.current >= 1) return
+    for (const o of group.current?.children ?? []) o.onBeforeRender = () => void (drawnAt.current = true)
   }, [keyed])
+  useEffect(() => {
+    if (seen.current < 1 || told.current) return
+    told.current = true
+    onWhole?.()
+  }, [onWhole])
   useFrame((_, dt) => {
     const g = group.current
     if (!g || !keyed) return
     // not while it is still kept back for its programs (sourcedModel.tsx `Shown`)
     const kept = g.parent?.visible === false
     if (seen.current < 1 && (!kept || !fade)) {
+      const step = Math.min(dt, 0.1)
       // its other level of detail has faded in meanwhile: then this one takes over whole
-      seen.current = kept ? 1 : Math.min(1, seen.current + Math.min(dt, 0.1) / FADE_S)
+      if (kept) seen.current = 1
+      else if (drawnAt.current) seen.current = Math.min(1, seen.current + step / FADE_S)
+      else if (!g.children.some(heldBack) && (unseen.current += step) > UNSEEN_S) seen.current = 1
       letIn(keyed, seen.current)
+      if (seen.current < 1) return
+      for (const o of g.children) o.onBeforeRender = THREE.Object3D.prototype.onBeforeRender
+      if (told.current) return
+      told.current = true
+      onWhole?.()
     }
     // aimed once its place is known, and again only if it moves (a curator's edit)
     if (aimed.current?.equals(g.matrixWorld)) return

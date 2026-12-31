@@ -3,6 +3,7 @@
  *   node scripts/look/slow-line.mjs <address> [low|medium] [megabits a second] [minutes at most] [name]
  * Looks every ten seconds (so its seconds are right to ten) and prints what has come over the line and how many files were asked of whom; at the end the seconds to "Enter", the files asked for at both homes or twice, and what the page complained of.
  * With the name "press" it presses "Enter without waiting" once, as soon as it is there, is set before the podiums when it is in, and photographs what stands there and what does not yet (folder slow-pictures).
+ * Somebody in a hurry is at the podiums 23 s after the door opens, by the page's own time: a page that draws in software walks as slowly as it draws (a frame counts for a tenth of a second at most). What is not there then is named.
  * It ends with an error when a file was asked for at the site as well though the store lives, or when nothing came for a minute before the door was open.
  */
 import { execSync, spawnSync } from 'node:child_process'
@@ -31,6 +32,18 @@ p.on('console', (m) => ['warn', 'warning', 'error'].includes(m.type()) && said.p
 const asked = new Map(), big = /\.(glb|webp|webm|mp4)$/, lost = []
 p.on('request', (r) => { if (r.method() !== 'GET' || !/^https?:/.test(r.url())) return; const u = new URL(r.url()), far = /^\/clay\/assets\/[0-9a-f]{12}(\/.+)$/.exec(u.pathname), k = far ? far[1] : u.pathname; if (!big.test(k)) return; const n = asked.get(k) ?? [0, 0]; n[far ? 0 : 1]++; asked.set(k, n) })
 p.on('requestfailed', (r) => { if (r.method() === 'GET' && big.test(new URL(r.url()).pathname)) lost.push(`${((Date.now() - t0) / 1000).toFixed(0)} s: ${new URL(r.url()).pathname.slice(-60)} ${r.failure()?.errorText}`) })
+await p.evaluateOnNewDocument(() => {
+  const w = (window.__walk = { own: 0, began: 0, at: 0, missing: null }), short = (l) => l.map((u) => u.split('/').pop())
+  let was = 0
+  const beat = (t) => {
+    const on = /^(ready|entered)/.test(window.__museum?.store.getState().phase ?? '')
+    if (on) { w.began ||= t; w.own += Math.min(0.1, (t - (was || t)) / 1000) }
+    was = t
+    if (w.own >= 23 && !w.missing && window.__missing) { w.at = Math.round((t - w.began) / 1000); w.missing = short(window.__missing(11.6, 4.6)) }
+    if (!w.missing) requestAnimationFrame(beat)
+  }
+  requestAnimationFrame(beat)
+})
 // Chrome counts the cable it has just been given as a change of network and drops what it was asking for
 await wait(5000)
 // what is under way of the large files, by the page's own requests
@@ -38,7 +51,9 @@ const way = new Set()
 p.on('request', (r) => { if (r.method() === 'GET' && /^https?:/.test(r.url()) && /\/clay\/assets\//.test(r.url())) way.add(r) })
 for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => way.delete(r))
 const press = name === 'press', shots = []
-let pressed = 0, inside = 0, most = 0, line = null
+/** The works of the room at the podiums, and the seconds after arriving there until the first of them stands, the six small ones, and all. */
+const GALLERY = ['silent-sentinel', 'harvest-guardian', 'the-basket-weaver', 'festival-dancers', 'bankura-horse', 'bankura-horse-life-size', 'horse-figurine']
+let pressed = 0, inside = 0, most = 0, line = null, first = null, small = null, all = null
 const seconds = () => Math.round((Date.now() - t0) / 1000)
 /** Presses once and never again: the visitor goes in by themselves, or this visit fails. */
 const hurry = async () => {
@@ -48,9 +63,17 @@ const hurry = async () => {
   await wait(4000)
   await p.screenshot({ path: `slow-pictures/${tier}-first.jpg`, quality: 80 }).catch(() => {})
   await p.evaluate(() => window.__museum.teleport(11.6, 6.6, 0, 0))
+  const there = Date.now()
+  void (async () => {
+    while (all === null && Date.now() - there < 170000) {
+      const not = await p.evaluate(() => window.__missing(11.6, 6.6).map((u) => u.split('/').pop().replace('.glb', ''))).catch(() => null), s = Math.round((Date.now() - there) / 1000)
+      if (not) { const left = GALLERY.filter((g) => not.includes(g)); if (left.length < GALLERY.length) first ??= s; if (left.every((g) => g === 'harvest-guardian')) small ??= s; if (!left.length) all = s }
+      await wait(1000)
+    }
+  })()
   for (const [k, s] of [2, 15, 40, 90].entries()) {
     await wait((s - ([2, 15, 40, 90][k - 1] ?? 0)) * 1000)
-    const now = await p.evaluate(() => ({ line: document.querySelector('.ui-coming')?.textContent ?? null, missing: window.__missing?.(11.6, 4.6).length ?? null })).catch(() => null)
+    const now = await p.evaluate(() => ({ line: document.querySelector('.ui-coming')?.textContent ?? null, missing: window.__missing?.(11.6, 4.6).map((u) => u.split('/').pop()) ?? null })).catch(() => null)
     line ||= now?.line
     shots.push({ s, ...now, under: way.size })
     if (s >= 15) most = Math.max(most, way.size)
@@ -60,23 +83,22 @@ const hurry = async () => {
 const come = () => p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 300000 })
 await come().catch((e) => { if (!/NETWORK_CHANGED/.test(e.message)) throw e; return come() })
 const hurried = press ? hurry().catch((e) => said.push(`hurry: ${e.message}`)) : null
-let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missing = null, podiums = null, whole = 0, idle = 0
+let enter = 0, before = began, still = 0, stood = 0, button = 0, made = 0, missing = null, podiums = null, walked = null, whole = 0, idle = 0
 // on past the door, until nothing comes any more: only then is everything there that was meant to be downloaded ahead
-for (let k = 0; !whole && Date.now() - t0 < Number(minutes) * 60000; k++) {
+for (let k = 0; (!whole || (name === 'new' && !podiums)) && Date.now() - t0 < Number(minutes) * 60000; k++) {
   await wait(10000)
-  const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__missing?.(11.6, 4.6).length ?? null } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
+  const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__walk?.missing ?? null, own: +(window.__walk?.own ?? 0).toFixed(1), at: window.__walk?.at } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
   if (!enter) { still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still) }
   if (look?.button) button ||= s; if (look?.made) made ||= s; if (!enter && /^(ready|entered)/.test(look?.phase)) { enter = s; missing = look.missing }
-  // so long somebody in a hurry needs to the podiums
-  if (enter && podiums === null && s >= enter + 23 && look) podiums = look.podiums
-  idle = enter && now - before < 60000 ? idle + 1 : 0; if (idle >= 3) whole = s - 30
+  if (podiums === null && look?.podiums) { podiums = look.podiums; walked = look.at }
+  idle = enter && now - before < 60000 ? idle + 1 : 0; if (idle >= 3) whole ||= s - 30
   if (k % 3 === 0 || enter === s) console.log(`${String(s).padStart(4)} s  ${look?.phase ?? 'busy'}  ${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
   before = now
 }
 if (press) await Promise.race([hurried, wait(120000)])
 const both = [...asked].filter(([, [f, s]]) => f && s).map(([k]) => k), MB = +((came() - began) / 1e6).toFixed(1)
-console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10, ...(press && { pressed, inside, atThePodiums: shots, mostUnderWay: most }) }))
+console.log(JSON.stringify({ name, tier, megabits: +megabits, withoutWaiting: button || null, firstRoomMade: made || null, enter: enter || null, missingInFirstRoom: missing, podiumsReachedAfter: walked, missingAtPodiumsWhenReached: podiums, allHere: whole || null, MB, files: asked.size, atBoth: both.length, twiceAtSite: [...asked.values()].filter(([, s]) => s > 1).length, lost: lost.length, stoodStillSeconds: stood * 10, ...(press && { pressed, inside, firstWorkOfGalleryA: first, itsSmallOnes: small, allOfIt: all, atThePodiums: shots, mostUnderWay: most }) }))
 for (const l of [...both.slice(0, 8).map((k) => `at both: ${k}`), ...lost.slice(0, 8), ...new Set(said)].slice(0, 30)) console.log('  ', l)
 await Promise.race([b.close(), wait(5000)])
 if (press) process.exit(both.length || !pressed || !inside || most > 8 ? 1 : 0)
-process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing || podiums) ? 1 : 0)
+process.exit(name === 'new' && (both.length || stood >= 6 || !enter || missing || !podiums || podiums.length) ? 1 : 0)

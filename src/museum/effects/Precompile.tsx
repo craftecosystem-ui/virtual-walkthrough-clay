@@ -20,7 +20,6 @@ import { drawnZones } from '../navigation/zoneSets'
 import { ZONES, ZONE_VISIBILITY, zoneAt, type ZoneId } from '../config/layout'
 import { useMuseum } from '../state/store'
 import { injectAtmosphereTree, installAtmosphere } from '../lighting/atmosphere/inject'
-import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { isWebGPU } from '../utils/renderer'
 import { projectionTargets } from '../media/projection/projectionTarget'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
@@ -28,9 +27,12 @@ import { far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { usePrecompileProgress } from './precompileProgress'
 import { holdBack } from './holdBack'
+import { compileForFrames, smoothMirror, throughComposer } from './compileFor'
+import { caughtUp, drawAlone, isDrawable, smallTarget, type Drawable } from './firstDraw'
+import { breathing } from '../utils/breath'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-/** Between the background warm-up's slices: frames keep drawing in between. */
+/** Between the background warm-up's slices at most: frames keep drawing in between. */
 const BACKGROUND_PAUSE_MS = 200
 
 /** What is shown for a compile or a warm-up draw: a zone's list, the given zones, or every zone (null). */
@@ -70,8 +72,6 @@ function warmDraw(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
   }
   requestShadowRefresh()
 }
-
-type Drawable = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite
 
 /**
  * What decides a draw's programs: the program each material compiled to (hundreds of materials share
@@ -114,20 +114,26 @@ function representatives(gl: THREE.WebGLRenderer, scene: THREE.Scene, zone: View
   const reps: Drawable[] = []
   withZonesVisible(zone, () =>
     scene.traverseVisible((o) => {
-      const d = o as Drawable
-      if (!(d as THREE.Mesh).isMesh && !(d as THREE.Points).isPoints && !(d as THREE.Line).isLine && !(d as THREE.Sprite).isSprite) return
-      const k = drawKey(d, gl)
+      if (!isDrawable(o)) return
+      const k = drawKey(o, gl)
       if (seen.has(k)) return
       seen.add(k)
-      reps.push(d)
+      reps.push(o)
     }),
   )
   return reps
 }
 
+/** Everything drawn for a zone but these: what the first real frame would otherwise put on the graphics chip all at once. */
+function others(scene: THREE.Scene, zone: View, than: readonly Drawable[]): Drawable[] {
+  const not = new Set<THREE.Object3D>(than), out: Drawable[] = []
+  withZonesVisible(zone, () => scene.traverseVisible((o) => void (isDrawable(o) && !not.has(o) && out.push(o))))
+  return out
+}
+
 /**
- * `perSlice` drawables a task and `pause` ms between tasks: three at once behind the loading screen; one at a
- * time, well apart, once the visit is drawing frames in between. `onSlice` reports the drawables done.
+ * `perSlice` drawables a task, the next when the graphics chip has done them: three at once behind the loading screen; one at a
+ * time, well apart (`rest`), once the visit is drawing frames in between. `onSlice` reports the drawables done.
  */
 async function warmDrawSliced(
   gl: THREE.WebGLRenderer,
@@ -136,42 +142,20 @@ async function warmDrawSliced(
   composer: boolean,
   reps: Drawable[],
   cancelled: () => boolean,
-  { perSlice = 3, pause = 0, onSlice }: { perSlice?: number; pause?: number; onSlice?: (done: number) => void } = {},
+  { perSlice = 3, rest = false, samples = 0, onSlice }: { perSlice?: number; rest?: boolean; samples?: number; onSlice?: (done: number) => void } = {},
 ) {
-  const rt = composer ? new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }) : null
-  const prev = gl.getRenderTarget()
-  const PER_SLICE = perSlice
+  const rt = smallTarget(composer, samples)
   try {
-    for (let i = 0; i < reps.length; i += PER_SLICE) {
+    for (let i = 0; i < reps.length; i += perSlice) {
       if (cancelled()) return
-      const batch = new Set<THREE.Object3D>(reps.slice(i, i + PER_SLICE).filter((o) => o.parent))
+      const batch = new Set<THREE.Object3D>(reps.slice(i, i + perSlice).filter((o) => o.parent))
       if (!batch.size) continue
-      withZonesVisible(null, () => {
-        // only this slice's drawables are shown; their ancestors stay as they are
-        const hidden: THREE.Object3D[] = []
-        const culled: THREE.Object3D[] = []
-        scene.traverse((o) => {
-          const isDraw = (o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite
-          if (isDraw && o.visible && !batch.has(o)) {
-            o.visible = false
-            hidden.push(o)
-          }
-          if (batch.has(o) && o.frustumCulled) {
-            o.frustumCulled = false
-            culled.push(o)
-          }
-        })
-        try {
-          gl.setRenderTarget(rt)
-          gl.render(scene, camera)
-        } finally {
-          gl.setRenderTarget(prev)
-          for (const o of hidden) o.visible = true
-          for (const o of culled) o.frustumCulled = true
-        }
-      })
-      onSlice?.(Math.min(reps.length, i + PER_SLICE))
-      await sleep(pause)
+      const t0 = performance.now()
+      drawAlone(gl, scene, camera, batch, rt)
+      await caughtUp(gl)
+      onSlice?.(Math.min(reps.length, i + perSlice))
+      // once the visit is on: the frames have three quarters of the time
+      if (rest) await sleep(Math.min(BACKGROUND_PAUSE_MS, 3 * (performance.now() - t0)))
     }
   } finally {
     rt?.dispose()
@@ -239,11 +223,15 @@ export function LateCompile() {
       // it cast no shadow either while it was held
       const release = () => {
         back()
+        // its shape goes to the graphics chip now, not in the first frame of a room it came to while one was elsewhere
+        const target = smallTarget(throughComposer())
+        drawAlone(gl, scene, get().camera, new Set(held), target)
+        target?.dispose()
         requestShadowRefresh()
       }
       try {
         injectAtmosphereTree(root, gl)
-        gl.compileAsync(root, get().camera, scene).then(release, release)
+        compileForFrames(gl, root, get().camera, scene).then(release, release)
       } catch {
         release()
       }
@@ -275,7 +263,8 @@ export function Precompile() {
       const idle = (async () => {
         const patience = new Patience(20000)
         for (let looks = 0; !cancelled; ) {
-          looks = useProgress.getState().active ? 0 : looks + 1
+          // the walls' lettering changes its programs when it comes
+          looks = useProgress.getState().active || breathing() ? 0 : looks + 1
           if (looks > 3 && performance.now() - start > 900) return usePrecompileProgress.setState({ roomHere: true })
           if (patience.over(false, useProgress.getState().loaded + far.pieces, 150)) enough()
           await sleep(150)
@@ -287,22 +276,9 @@ export function Precompile() {
       // Every lit material mounted now joins the shared light engine before it compiles (SPECTACLE §3);
       // later ones are caught by the hook installed below.
       injectAtmosphereTree(scene, gl)
-      // Programs depend on the target drawn into (tone mapping and colour space are applied in
-      // the shader only when drawing to the canvas): compile for where the frames will go, the
-      // composer's half-float buffer when post-processing is on, or nothing is reused on the first draw.
-      const { tier } = useMuseum.getState()
-      const composer = withDevOverrides(QUALITY_PRESETS[tier]).postprocessing
-      const compile = (zone: View) => {
-        const standIn = composer ? new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }) : null
-        const prevTarget = gl.getRenderTarget()
-        gl.setRenderTarget(standIn)
-        try {
-          // compileAsync traverses only visible objects (synchronously, before its promise)
-          return withZonesVisible(zone, () => gl.compileAsync(scene, get().camera)).finally(() => standIn?.dispose())
-        } finally {
-          gl.setRenderTarget(prevTarget)
-        }
-      }
+      const composer = throughComposer()
+      // walks the visible objects at once, before its promise
+      const compile = (zone: View) => withZonesVisible(zone, () => compileForFrames(gl, scene, get().camera))
       // 1. What the visitor sees first, behind the loading screen: the zones visible from where they stand
       // (the forecourt on arrival, the room they are in after a tier change). Compiling and first-drawing the
       // whole museum here kept a laptop GPU behind "Applying graphics settings…" for minutes.
@@ -310,6 +286,7 @@ export function Precompile() {
       const here = zoneOf(eye)
       const first = here && [...drawnZones(here, eye.x, eye.z)]
       const seen = new Set<string>()
+      let mirrored: Drawable[] = []
       try {
         const t0 = performance.now()
         await compile(first)
@@ -318,10 +295,15 @@ export function Precompile() {
         const t1 = performance.now()
         if (!cancelled && !isWebGPU()) {
           const reps = representatives(gl, scene, first, seen)
+          mirrored = reps
           usePrecompileProgress.setState({ done: 0, total: reps.length })
           await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { onSlice: (done) => usePrecompileProgress.setState({ done }) })
-          // then the view's zones once (quick now): anything the slices missed, and a full shadow map
-          if (!cancelled) warmDraw(gl, scene, get().camera, composer, first)
+          // then all the rest that is seen, and at last the view's zones once (quick now): anything the slices missed, and a full shadow map
+          await warmDrawSliced(gl, scene, get().camera, composer, others(scene, first, reps), () => cancelled, { perSlice: 24 })
+          if (!cancelled) {
+            warmDraw(gl, scene, get().camera, composer, first)
+            await caughtUp(gl)
+          }
         }
         if (process.env.NODE_ENV !== 'production')
           console.info(
@@ -346,6 +328,8 @@ export function Precompile() {
           if (cancelled) return
           await pt.compile(gl)
         }
+        // the pool shows the forecourt and the court upside down: on a Mac its first picture stood still for twelve seconds
+        const forMirror = (things: Drawable[]) => (smoothMirror() ? warmDrawSliced(gl, scene, get().camera, composer, things, () => cancelled, { perSlice: 1, rest: true, samples: 4 }) : undefined)
         const done = new Set<ZoneId>([here])
         while (!cancelled) {
           const p = get().camera.position
@@ -355,7 +339,10 @@ export function Precompile() {
           done.add(next)
           await compile(next)
           if (cancelled) return
-          await warmDrawSliced(gl, scene, get().camera, composer, representatives(gl, scene, next, seen), () => cancelled, { perSlice: 1, pause: BACKGROUND_PAUSE_MS })
+          const reps = representatives(gl, scene, next, seen)
+          await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { perSlice: 1, rest: true })
+          await forMirror(reps)
+          if (done.size === 2) await forMirror(mirrored)
           await sleep(BACKGROUND_PAUSE_MS)
         }
       } catch (err) {
