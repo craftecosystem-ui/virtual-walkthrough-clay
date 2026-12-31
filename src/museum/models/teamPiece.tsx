@@ -11,9 +11,8 @@
  *                     stand stays empty
  *
  * GPU memory: a 4096² texture is ~85 MB on the GPU with its mipmaps; the sixteen pieces carry four of those,
- * about 608 MB of textures in all. On the Low tier (phones) each decoded image is resized to the tier's texture
- * size (config/quality.ts `textureSize`, 512 px: ~64 MB for all sixteen) before it is uploaded; the files stay
- * as shipped, and every other tier uploads them untouched.
+ * about 608 MB of textures in all. On the Low tier (phones) each piece has a file of its own whose pictures are at most the
+ * tier's texture size (config/quality.ts `textureSize`, 512 px: ~64 MB for all sixteen): models/teamFile.ts names it.
  */
 import { useLoader, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
@@ -21,21 +20,17 @@ import * as THREE from 'three'
 import { GLTFLoader, MeshoptDecoder } from 'three-stdlib'
 import { create } from 'zustand'
 import type { ZoneId } from '../config/layout'
-import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
-import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
+import { SCENE_OBJECTS } from '../config/objects'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { visitor } from '../state/visitor'
-import { forgetMerged } from './GLTFModel'
 import { usePrecompileProgress } from '../effects/precompileProgress'
 import { drawnFrom } from '../navigation/zoneSets'
 import { awaitedAt, isHere, missingAt, modelFiles, startModelDownload, useModelDownload } from './modelDownload'
+import { isTeamModel, teamFile, teamFiles } from './teamFile'
 import { rbox, Builder, Parts, useBuilt } from './kit'
 import { useModelMaterials } from './modelMaterials'
 import { fp, geoKey, type ModelProps } from './types'
-
-/** Is `url` one of the workshop team's GLBs? (They are downloaded ahead and shown once on the graphics card, whatever zone streams.) */
-export const isTeamModel = (url: string | undefined): url is string => !!url && url.startsWith(TEAM_MODEL_DIR)
 
 /** The 'team-piece' kind has no shape of its own: until its GLB is here its stand is empty (coming.ts). */
 export const TeamPiece = () => null
@@ -70,9 +65,6 @@ export function PlaqueStand({ config }: ModelProps) {
 /* Preloading                                                          */
 /* ------------------------------------------------------------------ */
 
-/** The Low tier uploads the team's textures at most at its texture size (px, long edge). */
-export const lowTierMax = () => withDevOverrides(QUALITY_PRESETS.low).textureSize
-
 export interface TeamModelsState {
   /** GLBs to load (from the content's scene objects). */
   total: number
@@ -84,22 +76,31 @@ export interface TeamModelsState {
 
 /** The pieces that are on the graphics card, or were given up on: only then is one drawn. */
 const useReady = create<{ urls: ReadonlyMap<string, boolean> }>(() => ({ urls: new Map() }))
-export const useTeamReady = (url: string | undefined) => useReady((s) => !!url && s.urls.has(url))
+/** The file to draw of a piece: the level's own once it is ready, until then the other level's if that one is (after a change of level), or none. Outside the museum (the 3D viewer) always the level's own. */
+export function useTeamShown(url: string | undefined, inScene: boolean): string | undefined {
+  const tier = useMuseum((s) => s.tier)
+  return useReady(({ urls }) => {
+    if (!isTeamModel(url)) return undefined
+    const files = teamFiles(url, tier)
+    return inScene ? (files.find((f) => urls.get(f)) ?? files.find((f) => urls.has(f))) : files[0]
+  })
+}
 const teamModels = (): TeamModelsState => {
-  const ok = [...useReady.getState().urls.values()]
-  return { total: teamUrls().length, done: ok.filter(Boolean).length, failed: ok.filter((v) => !v).length }
+  const { urls } = useReady.getState(), all = teamUrls(), ok = all.filter((u) => urls.has(u)).map((u) => urls.get(u))
+  return { total: all.length, done: ok.filter(Boolean).length, failed: ok.filter((v) => !v).length }
 }
 // automation handle (like window.__museum): screenshot scripts wait on it
 if (typeof window !== 'undefined') Object.assign(window, { __teamModels: teamModels, __missing: (x: number, z: number) => [...missingAt(x, z), ...teamMissing(x, z)] })
 
-function teamUrls(): string[] {
-  return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel))]
+/** The files of the pieces on the level chosen now. */
+function teamUrls(tier = useMuseum.getState().tier): string[] {
+  return [...new Set(SCENE_OBJECTS.map((o) => o.model).filter(isTeamModel).map((u) => teamFile(u, tier)))]
 }
 
 /** The pieces drawn from a place that do not stand there whole yet. */
 function teamMissing(x: number, z: number): string[] {
-  const zones = drawnFrom(x, z), { urls } = useReady.getState()
-  return SCENE_OBJECTS.flatMap((o) => (isTeamModel(o.model) && zones.has(o.zone as ZoneId) && !urls.has(o.model) ? [o.model] : []))
+  const zones = drawnFrom(x, z), { urls } = useReady.getState(), { tier } = useMuseum.getState()
+  return SCENE_OBJECTS.flatMap((o) => (isTeamModel(o.model) && zones.has(o.zone as ZoneId) && !urls.has(teamFile(o.model, tier)) ? [teamFile(o.model, tier)] : []))
 }
 
 /** What the veil of a jump still waits for: how many works, and bytes. A piece that has come and is not on the graphics card yet counts a little. */
@@ -128,48 +129,6 @@ function texturesOf(scene: THREE.Object3D): THREE.Texture[] {
   return [...out]
 }
 
-/** Files looked at for the Low tier, and whether any texture of theirs was cut down. */
-const capped = new Map<string, boolean>()
-
-/**
- * Low tier only, once per file (decided by the tier it first loads on, so a desktop is never touched): each
- * texture's decoded image larger than the tier's texture size is redrawn at that size before it reaches the GPU, halving
- * step by step for a clean filter, and the full-size bitmap is released.
- */
-function capForLowTier(url: string, scene: THREE.Object3D) {
-  if (capped.has(url)) return
-  capped.set(url, false)
-  if (useMuseum.getState().tier !== 'low' || typeof document === 'undefined') return
-  const max = lowTierMax()
-  for (const t of texturesOf(scene)) {
-    const img = t.image as (ImageBitmap | HTMLImageElement | HTMLCanvasElement) & { close?: () => void }
-    const w0 = (img as HTMLImageElement).naturalWidth || img.width
-    const h0 = (img as HTMLImageElement).naturalHeight || img.height
-    if (!w0 || !h0 || Math.max(w0, h0) <= max) continue
-    let src: CanvasImageSource = img
-    let w = w0
-    let h = h0
-    while (Math.max(w, h) > max) {
-      const k = Math.max(0.5, max / Math.max(w, h))
-      const c = document.createElement('canvas')
-      c.width = Math.max(1, Math.round(w * k))
-      c.height = Math.max(1, Math.round(h * k))
-      const g = c.getContext('2d')
-      if (!g) return
-      g.imageSmoothingEnabled = true
-      g.imageSmoothingQuality = 'high'
-      g.drawImage(src, 0, 0, c.width, c.height)
-      src = c
-      w = c.width
-      h = c.height
-    }
-    img.close?.()
-    capped.set(url, true)
-    t.image = src
-    t.needsUpdate = true
-  }
-}
-
 /** drei's useGLTF uses three-stdlib's GLTFLoader with the meshopt decoder: the same loader, so the same cache entry. */
 const withMeshopt = (loader: GLTFLoader) => {
   loader.setMeshoptDecoder(typeof MeshoptDecoder === 'function' ? MeshoptDecoder() : MeshoptDecoder)
@@ -178,8 +137,6 @@ const withMeshopt = (loader: GLTFLoader) => {
 function Warm({ url }: { url: string }) {
   const gl = useThree((s) => s.gl)
   const gltf = useLoader(GLTFLoader, url, withMeshopt)
-  // during render, before any frame can upload a texture (the frame loop waits for Precompile, which waits for us)
-  useMemo(() => capForLowTier(url, gltf.scene), [url, gltf])
   // one picture a frame: all at once, a 4096 px one among them, would hold the frame
   useEffect(() => {
     const left = texturesOf(gltf.scene)
@@ -194,36 +151,40 @@ function Warm({ url }: { url: string }) {
   return null
 }
 
+/** Whether the files fetched ahead are those of the Low level; nobody knows yet: null. */
+let fetchedLow: boolean | null = null
+
 /**
  * Mount once in the scene (MuseumScene, before the scene objects). Every file is downloaded from the first moment on, what
  * is seen first at the head (modelDownload.ts); once the first room's own files are here (effects/Precompile.tsx) the
  * team's pieces are read out of the browser's cache and put on the graphics card, one after the other in that order.
- * On any level but Low, a texture that was cut down for Low earlier in the visit is let go first, so the piece is
- * read again (from the browser's cache) with its own full-size textures, in the room and in the 3D viewer.
+ * After a change to or from Low the pieces have other files, which nobody has fetched ahead: they are read one after the other.
+ * Up from Low the small ones stand there meanwhile (`useTeamShown`).
  */
 export function TeamModelPreload() {
   const gl = useThree((s) => s.gl)
   const tier = useMuseum((s) => s.tier)
   const mayBegin = usePrecompileProgress((s) => s.roomHere)
-  const urls = useMemo(() => modelFiles('low', visitor).map((f) => f.url), [])
-  useMemo(() => {
-    if (tier === 'low') return
-    for (const url of capped.keys()) {
-      if (!capped.get(url)) continue
-      capped.delete(url)
-      useLoader.clear(GLTFLoader, url)
-      forgetMerged(url)
-    }
-  }, [tier])
+  const urls = useMemo(() => modelFiles(tier, visitor, SCENE_OBJECTS, false).map((f) => f.url), [tier])
   // a new picture (another level) has nothing on its graphics card yet
   const [on, setOn] = useState<THREE.WebGLRenderer | null>(null)
   useLayoutEffect(() => {
     useReady.setState({ urls: new Map() })
     setOn(gl)
   }, [gl])
-  useEffect(() => startModelDownload(useMuseum.getState().tier, visitor), [])
+  useEffect(() => {
+    const now = useMuseum.getState().tier
+    // the canvas, and this with it, is made anew when the level changes; what is fetched ahead stays what it was
+    fetchedLow ??= now === 'low'
+    startModelDownload(now, visitor)
+  }, [])
   const ready = useReady((s) => s.urls)
-  const next = useModelDownload(() => urls.find((u) => !ready.has(u) && isHere(u)))
+  const next = useModelDownload(() => {
+    const left = urls.filter((u) => !ready.has(u)), changed = fetchedLow !== null && fetchedLow !== (tier === 'low')
+    if (!changed) return left.find(isHere)
+    // up from Low: the small ones, which are here, stand in until the large ones have come
+    return (tier !== 'low' && left.map((u) => teamFiles(u, tier)[1]).find((u) => isHere(u) && !ready.has(u))) || left[0]
+  })
   if (!mayBegin || on !== gl || !next) return null
   return (
     <ErrorBoundary

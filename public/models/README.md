@@ -91,7 +91,9 @@ centred on x/z, then quantised (positions 16-bit, normals 12-bit, texcoords 16-b
 level `medium`. `--verify` renders source and output side by side, textured, from five views, and fails on any
 visible difference. `optimize-assets.mjs` skips `team/`. The pieces stand on the podium row
 (`config/objects.ts` `TEAM_PIECES`); the museum loads them in full before the entry screen offers Enter
-(`src/museum/models/teamPiece.tsx`) and resizes their textures to the tier's texture size (512 px) on the Low tier only.
+(`src/museum/models/teamPiece.tsx`) and draws them from
+`team/low/` on the Low tier only: the same shapes with pictures of at most 512 px, made once in Chrome by `scripts/low-team-models.mjs`.
+`scripts/pack-large-pieces.mjs` packed the pictures of the two largest pieces closer (JPEG quality 97 and 95, the normal map without loss).
 
 ## 6. Scans from museums and libraries (`sourced/`)
 

@@ -111,12 +111,16 @@ describe('the picture and its models', () => {
   it('downloads every model ahead, what is seen first at the head, and on Low the workshop pieces alone', () => {
     const files = modelFiles('medium', start), low = modelFiles('low', start)
     assert.equal(low.length, 16)
-    assert.ok(low.every((f) => f.url.startsWith(TEAM_MODEL_DIR)))
+    assert.ok(low.every((f) => f.url.startsWith(`${TEAM_MODEL_DIR}low/`)))
+    // where data is to be saved: the pieces alone, but those of the level
+    const saved = modelFiles('high', start, undefined, false)
+    assert.equal(saved.length, 16)
+    assert.ok(saved.every((f) => /^\/models\/team\/[\w-]+\.glb$/.test(f.url)))
     assert.equal(new Set(files.map((f) => f.url)).size, files.length)
     // the first room's come first, and the two figures of 20 MB and more before the small ones that are due with them
     assert.equal(files[0].due, 0)
     const place = (n: string) => files.findIndex((f) => f.url.endsWith(n))
-    for (const big of ['harvest-guardian.glb', 'black-ganesha-statue.glb']) assert.ok(place(big) < low.map((f) => files.findIndex((g) => g.url === f.url)).filter((k) => files[k].size < 2e6).reduce((n, k) => Math.min(n, k), Infinity), big)
+    for (const big of ['harvest-guardian.glb', 'black-ganesha-statue.glb']) assert.ok(place(big) < saved.map((f) => files.findIndex((g) => g.url === f.url)).filter((k) => files[k].size < 2e6).reduce((n, k) => Math.min(n, k), Infinity), big)
     assert.ok(files.reduce((n, f) => n + f.size, 0) < 150e6)
     // the door is held for little on a quick line: what can be seen in the first seconds
     assert.ok(files.filter((f) => f.due < 5).reduce((n, f) => n + f.size, 0) < 12e6)

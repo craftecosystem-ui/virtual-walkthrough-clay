@@ -19,13 +19,14 @@
  */
 import { create } from 'zustand'
 import { zoneAt, type ZoneId } from '../config/layout'
-import { SCENE_OBJECTS, TEAM_MODEL_DIR } from '../config/objects'
+import { SCENE_OBJECTS } from '../config/objects'
 import { MODEL_SIZES } from '../config/modelSizes.generated'
 import { SOURCED_REGISTRY } from '../config/sourcedRegistry.generated'
 import type { QualityTier } from '../config/quality'
 import { soonest } from '../navigation/soonest'
 import { drawnFrom } from '../navigation/zoneSets'
 import { AT_ONCE, far } from '../utils/far'
+import { isTeamModel, teamFile } from './teamFile'
 
 /** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
 const AHEAD = 1.5
@@ -72,14 +73,14 @@ export interface ModelFile {
 /** When a file has to be begun: a large one, which shares the line with others, well before it is due. */
 const begin = (f: ModelFile) => f.due && Math.max(0.01, f.due - f.size / 3e6)
 
-/** The files to fetch for a level, what can be seen first from where the visit starts at the head. */
-export function modelFiles(tier: QualityTier, start: { x: number; z: number }, objects = SCENE_OBJECTS): ModelFile[] {
+/** The files to fetch for a level, what can be seen first from where the visit starts at the head: the team's pieces, and the scans but on Low or where data is to be saved. */
+export function modelFiles(tier: QualityTier, start: { x: number; z: number }, objects = SCENE_OBJECTS, scans = tier !== 'low'): ModelFile[] {
   const seen = soonest(start), files = new Map<string, ModelFile & { d: number }>()
   for (const o of objects) {
-    const team = !!o.model?.startsWith(TEAM_MODEL_DIR)
-    const e = tier !== 'low' && o.kind === 'sourced-model' && typeof o.props?.slug === 'string' ? SOURCED_REGISTRY[o.props.slug] : undefined
+    const team = isTeamModel(o.model) ? teamFile(o.model, tier) : null
+    const e = scans && o.kind === 'sourced-model' && typeof o.props?.slug === 'string' ? SOURCED_REGISTRY[o.props.slug] : undefined
     const zone = o.zone as ZoneId, d = Math.hypot(o.position[0] - start.x, o.position[2] - start.z), due = Math.max(0, seen(zone) - (team ? AHEAD_TEAM : AHEAD))
-    for (const url of team ? [o.model!] : e ? [e.lod1, e.url] : []) {
+    for (const url of team ? [team] : e ? [e.lod1, e.url] : []) {
       if (!url) continue
       const f = files.get(url), spot = { x: o.position[0], z: o.position[2] }
       if (!f) files.set(url, { url, size: MODEL_SIZES[url] ?? 1e6, zones: new Set([zone]), due, d, spots: [spot] })
@@ -220,7 +221,7 @@ function fill() {
 /** Starts once; later calls (a change of level, a remount) do nothing. */
 export function startModelDownload(tier: QualityTier, start: { x: number; z: number }) {
   if (begun) return
-  files = modelFiles(savesData() ? 'low' : tier, start)
+  files = modelFiles(tier, start, SCENE_OBJECTS, tier !== 'low' && !savesData())
   if (!files.length) return useModelDownload.setState({ settled: true, share: 1 })
   begun = true
   const set = useModelDownload.setState

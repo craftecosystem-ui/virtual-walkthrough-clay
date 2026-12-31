@@ -17,6 +17,7 @@ import { describe, it } from 'node:test'
 import { ACCENTS } from '../../src/museum/config/accents'
 import { PODIUM, PODIUM_HOODS, PODIUM_SLOTS, podiumStandY, zoneAt } from '../../src/museum/config/layout'
 import { DEG, MUSEUM, polar } from '../../src/museum/config/museum'
+import { teamFile, teamFiles } from '../../src/museum/models/teamFile'
 import { SCENE_OBJECTS, TEAM_MODEL_DIR, TEAM_PIECES, TEAM_PIECES_SPEC, TEAM_REPLACES, type SceneObjectConfig } from '../../src/museum/config/objects'
 import { GRAND_CRAFTS_OBJECTS } from '../../src/museum/config/grandObjects/crafts'
 import { TOUR_STOPS } from '../../src/museum/config/tour'
@@ -51,6 +52,12 @@ const SUPPORT: Record<string, string> = {
 }
 /** The support's collider, for a piece on the podium row or off it (a Herd step's own collider is the base's). */
 const supportCollider = (p: SceneObjectConfig) => (onPodium.includes(p) ? `podium-${slotOf(p).id}` : SUPPORT[p.id].startsWith('herd-plinth-') ? 'object-herd-plinth-1' : `object-${SUPPORT[p.id]}`)
+/** Width and height of a WebP picture kept without loss, from its header. */
+function webpSize(b: Buffer): [number, number] {
+  assert.equal(b.toString('latin1', 8, 16), 'WEBPVP8L')
+  const n = b.readUInt32LE(21)
+  return [(n & 0x3fff) + 1, ((n >>> 14) & 0x3fff) + 1]
+}
 const slugOf = (p: SceneObjectConfig) => path.basename(p.model!, '.glb')
 
 /** World size [x, y, z] of a GLB's single mesh: the quantised accessor's bounds × the node's de-quantising scale. */
@@ -91,6 +98,26 @@ function footprintPoints(o: SceneObjectConfig): P2[] {
 }
 
 describe('the workshop team’s pieces', () => {
+  it('have a small file each for Low, in which every picture is at most 512 px, and the other levels draw the file itself', () => {
+    for (const p of pieces) {
+      const low = teamFile(p.model!, 'low')
+      assert.equal(low, `${TEAM_MODEL_DIR}low/${slugOf(p)}.glb`)
+      for (const tier of ['medium', 'high', 'ultra'] as const) assert.deepEqual(teamFiles(p.model!, tier), [p.model, low])
+      const b = fs.readFileSync(path.join(ROOT, 'public', low)), json = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))), bin = 28 + b.readUInt32LE(12)
+      const full = fs.readFileSync(path.join(ROOT, 'public', p.model!)), was = JSON.parse(full.toString('utf8', 20, 20 + full.readUInt32LE(12)))
+      const triangles = (g: typeof json) => g.meshes[0].primitives.map((q: { indices: number }) => g.accessors[q.indices].count)
+      assert.deepEqual(triangles(json), triangles(was), low)
+      assert.equal(json.images.length, was.images.length)
+      for (const i of json.images) {
+        const [w, h] = webpSize(b.subarray(bin + (json.bufferViews[i.bufferView].byteOffset ?? 0)))
+        assert.ok(Math.max(w, h) <= 512, `${low}: ${w} × ${h}`)
+      }
+    }
+    // a piece without one keeps its own file, and nothing else is touched
+    assert.equal(teamFile('/models/team/a-new-one.glb', 'low'), '/models/team/a-new-one.glb')
+    assert.equal(teamFile('/models/opt/cc0/pot.glb', 'low'), '/models/opt/cc0/pot.glb')
+  })
+
   it('places all sixteen models (the Bankura horse twice), each a titled, captioned, inspectable piece with its GLB', () => {
     assert.equal(pieces.length, 17)
     const ids = SCENE_OBJECTS.map((o) => o.id)
