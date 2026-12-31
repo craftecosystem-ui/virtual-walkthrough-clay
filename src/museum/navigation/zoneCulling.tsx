@@ -52,10 +52,12 @@ function seenNow(): Set<ZoneId> {
 const GLIMPSE_M = 30
 const wanting = (seen: Set<ZoneId>, x: number, z: number) => ZONES.filter((q) => seen.has(q.id) && !isRoomReady(q.id) && zoneDistance(q, x, z) < GLIMPSE_M).map((q) => q.id)
 
+/** The rooms seen from a place on the ground that are not ready. */
+export const missingAt = (x: number, z: number): ZoneId[] => (everythingReady() || !useMuseum.getState().sceneCompiled ? [] : wanting(drawnFrom(x, z), x, z))
+
 /** Whether somebody walking must not go on to this place yet: a room near by that is seen from there is not ready. It is made ready before all others. */
 export function holdBefore(x: number, z: number): boolean {
-  if (everythingReady() || !useMuseum.getState().sceneCompiled) return false
-  const missing = wanting(drawnFrom(x, z), x, z)
+  const missing = missingAt(x, z)
   if (missing.length || isHeld()) awaitRooms(missing, true)
   return missing.length > 0
 }

@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import pp from 'puppeteer-core'
 
-const [at, ...ways] = process.argv.slice(2), wait = (ms) => new Promise((k) => setTimeout(k, ms)), FROM = 33, PAST = 28
+const [at, ...ways] = process.argv.slice(2), wait = (ms) => new Promise((k) => setTimeout(k, ms)), FROM = 33, PAST = 30.2
 fs.mkdirSync('held-pictures', { recursive: true })
 let red = 0
 for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
@@ -32,7 +32,7 @@ for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
   await wait(300)
   const t0 = Date.now(), z = () => p.evaluate(() => window.__museum.visitor.z)
   if (way === 'keys') await p.keyboard.down('w')
-  if (way === 'tour') await p.evaluate(() => window.__museum.tour.start(4))
+  if (way === 'tour') await p.evaluate(() => window.__museum.tour.start(3))
   let took = false
   if (touch) { const q = await p.evaluate(() => { const r = document.querySelector('.ui-joy').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }); await p.touchscreen.touchStart(...q); await p.touchscreen.touchMove(q[0], q[1] - 45) }
   while ((await z()) > PAST && Date.now() - t0 < 600000) {
@@ -43,7 +43,7 @@ for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
   if (way === 'keys') await p.keyboard.up('w')
   if (touch) await p.touchscreen.touchEnd()
   const r = await p.evaluate(() => { const w = window.__held, h = w.rows.filter((q) => q[2]); return { heldFor: +(h.length / 10).toFixed(1), heldAt: h.length ? [h[0][1], h.at(-1)[1]] : null, moved: h.length ? +(Math.max(...h.map((q) => q[1])) - Math.min(...h.map((q) => q[1]))).toFixed(2) : null, veils: w.veils, paused: w.paused, jumped: w.jumped, z: +window.__museum.visitor.z.toFixed(1) } })
-  const good = r.heldFor > 0 && r.moved < 0.6 && !r.veils && !r.paused && !r.jumped && r.z <= PAST + 0.5
+  const good = r.heldFor > 0 && r.moved < 0.6 && !r.veils && !r.paused && !r.jumped && r.z <= PAST + 0.1
   if (!good) red = 1
   console.log(JSON.stringify({ name: 'held', way, good, seconds: Math.round((Date.now() - t0) / 1000), ...r }))
   await Promise.race([b.close(), wait(8000)])

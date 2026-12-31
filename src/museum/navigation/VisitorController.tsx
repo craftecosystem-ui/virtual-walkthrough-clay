@@ -20,7 +20,7 @@ import { visitor, type WalkTarget } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
 import { inSteps } from './pace'
 import { awaitRooms, isHeld } from '../effects/roomReady'
-import { holdBefore } from './zoneCulling'
+import { holdBefore, missingAt } from './zoneCulling'
 import { advance, pathPoint, pathY, projectOnPath, ridePose, usePerch } from './perch'
 import { finishRide, leavePerch } from './perchActions'
 import { useFovOverride } from './fovOverride'
@@ -381,7 +381,8 @@ export function VisitorController() {
 
     // ── Integrate + collide (slide along walls) ──────────────────────
     resolveCircle(visitor.x + visitor.vx * dt, visitor.z + visitor.vz * dt, V.collisionRadius, tmp)
-    if (held && holdBefore(tmp.x, tmp.z)) {
+    // (only asked here: what one waits for is what lies ahead)
+    if (held && missingAt(tmp.x, tmp.z).length) {
       tmp.x = visitor.x
       tmp.z = visitor.z
     }
