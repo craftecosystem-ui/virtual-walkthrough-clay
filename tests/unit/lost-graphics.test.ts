@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { useMuseum } from '../../src/museum/state/store'
-import { levelAfterLoss } from '../../src/museum/utils/lostGraphics'
+import { graphicsBack, LATER, levelAfterLoss, SOON } from '../../src/museum/utils/lostGraphics'
 
 it('goes one level down, stays on Low, and gives up the second time', () => {
   assert.equal(levelAfterLoss('ultra', false), 'high')
@@ -27,4 +27,17 @@ it('in one step, holds the picture until it is ready, and leaves the choice of t
   } finally {
     g.localStorage = before
   }
+})
+
+it('graphics refused at first are asked for again, with growing pauses, and no longer than anybody wants them', async () => {
+  const waited: number[] = [], wait = async (ms: number) => void waited.push(ms)
+  const after = (n: number) => () => n-- <= 0
+  assert.equal(await graphicsBack(after(2), () => true, SOON, wait), true)
+  assert.deepEqual(waited, SOON.slice(0, 3))
+  assert.equal(await graphicsBack(() => false, () => true, SOON, wait), false)
+  assert.equal(await graphicsBack(() => true, () => false, SOON, wait), false)
+  assert.ok(SOON.every((ms, i) => !i || ms > SOON[i - 1]))
+  // the door would open by itself after 40 s of silence; the notice has to come first, and what follows has to outlast Chrome's two minutes
+  assert.ok(SOON.reduce((a, b) => a + b) < 40000)
+  assert.ok(LATER.reduce((a, b) => a + b) > 120000)
 })

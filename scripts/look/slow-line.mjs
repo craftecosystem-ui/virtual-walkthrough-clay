@@ -90,10 +90,14 @@ for (let k = 0; (!whole || !looked || (name === 'new' && !podiums)) && Date.now(
   await wait(10000)
   const look = await Promise.race([p.evaluate(() => { const g = window.__museum?.store.getState(); return { phase: g?.phase ?? 'none', made: !!g?.sceneCompiled, button: !!document.querySelector('.ui-entry__skip')?.checkVisibility(), missing: window.__missing?.(0, 60).length ?? null, podiums: window.__walk?.missing ?? null, own: +(window.__walk?.own ?? 0).toFixed(1), at: window.__walk?.at } }).catch(() => null), wait(8000).then(() => null)]), now = came(), all = [...asked.values()], s = Math.round((Date.now() - t0) / 1000)
   if (!enter) { still = now - before < 20000 ? still + 1 : 0; stood = Math.max(stood, still) }
-  if (look?.button) button ||= s; if (look?.made) made ||= s; if (!enter && /^(ready|entered)/.test(look?.phase)) { enter = s; missing = look.missing }
+  if (look?.button) button ||= s; if (look?.made) made ||= s; if (!enter && /^(ready|entered)/.test(look?.phase)) {
+    enter = s; missing = look.missing
+    // from here on it is about files: a small picture lets a page without a graphics card walk at more than a crawl
+    if (!press) await p.setViewport({ width: 320, height: 180 }).catch(() => {})
+  }
   if (podiums === null && look?.podiums) { podiums = look.podiums; walked = look.at }
   idle = enter && now - before < 60000 ? idle + 1 : 0; if (idle >= 3) whole ||= s - 30
-  if (k % 3 === 0 || enter === s) console.log(`${String(s).padStart(4)} s  ${look?.phase ?? 'busy'}  ${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
+  if (k % 3 === 0 || enter === s) console.log(`${String(s).padStart(4)} s  ${look?.phase ?? 'busy'}  ${look?.own ? `walked ${look.own} s of its own time, ` : ''}${((now - began) / 1e6).toFixed(1)} MB, ${(((now - before) * 8) / 1e7).toFixed(1)} Mbit/s; store ${all.reduce((n, a) => n + a[0], 0)}, site ${all.reduce((n, a) => n + a[1], 0)} files`)
   before = now
 }
 if (press) await Promise.race([hurried, wait(120000)])
