@@ -1629,8 +1629,8 @@ const C_WALL_PIECES: { craft: CraftSlug; word: Word; h: number; props: Props }[]
 const C_WALL_Y = 2.1
 const C_WALL: SceneObjectConfig[] = C_WALL_PIECES.flatMap((p, i) => {
   const angs = MUSEUM.podium.anglesDeg.c
-  // between consecutive podiums, and past the last one towards the D notch
-  const a = i < angs.length - 1 ? (angs[i] + angs[i + 1]) / 2 : angs[angs.length - 1] - (angs[angs.length - 2] - angs[angs.length - 1]) / 2
+  // between consecutive podiums, and past the last one towards the D notch; the first beside the tradition's panel, which hangs there too (infographics.ts)
+  const a = i === 0 ? angs[0] * 0.83 + angs[1] * 0.17 : i < angs.length - 1 ? (angs[i] + angs[i + 1]) / 2 : angs[angs.length - 1] - (angs[angs.length - 2] - angs[angs.length - 1]) / 2
   const r = KEY.ringR - 0.17
   const rot = facingIn(a)
   return [

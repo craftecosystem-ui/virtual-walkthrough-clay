@@ -125,8 +125,8 @@ export const INFOGRAPHICS: InfographicConfig[] = [
     title: 'Longpi black pottery',
     body: 'Longpi pottery comes from the Tangkhul Naga villages of Longpi in the Ukhrul district of Manipur. It is made without a wheel, from ground black stone mixed with clay, shaped by hand and with moulds, fired, and polished with leaves to a dark sheen.',
     icon: 'map',
-    // between the first two podiums (the formation gate stands before the first)
-    placement: onDrum('c-outer-1', (MUSEUM.podium.anglesDeg.c[0] + MUSEUM.podium.anglesDeg.c[1]) / 2, 1.75),
+    // between the first two podiums (the formation gate stands before the first), beside the first bracket of the wall (grandObjects/crafts.ts, C_WALL)
+    placement: onDrum('c-outer-1', MUSEUM.podium.anglesDeg.c[0] * 0.4 + MUSEUM.podium.anglesDeg.c[1] * 0.6, 1.75),
     ...PANEL,
     placeholder: true,
     i18n: {

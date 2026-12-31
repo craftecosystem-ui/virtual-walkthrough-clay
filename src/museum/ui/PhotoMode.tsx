@@ -16,7 +16,7 @@ import { useMuseum, type TimeOfDay } from '../state/store'
 import { tour, useTour } from '../tour/engine'
 import { IconCamera, IconClose } from './icons'
 import { isCoarsePointer } from './HelpOverlay'
-import { awaitRayTraceForCapture, useRayTrace } from '../effects/rayTraceStore'
+import { awaitRayTraceForCapture, OFFERED, useRayTrace } from '../effects/rayTraceStore'
 import { QUALITY_PRESETS } from '../config/quality'
 import { SITE } from '../../site'
 import { SCENE_OBJECTS, type SceneObjectConfig } from '../config/objects'
@@ -363,7 +363,7 @@ function RayTraceToggle() {
   const samples = useRayTrace((s) => s.samples)
   const total = useRayTrace((s) => s.target)
   const setEnabled = useRayTrace((s) => s.setEnabled)
-  if (status === 'unsupported' || !setting('quality', 'traced')) return null
+  if (!OFFERED || status === 'unsupported' || !setting('quality', 'traced')) return null
   const on = choice ?? QUALITY_PRESETS[tier].pathTracing
   const label =
     !on || status === 'off'

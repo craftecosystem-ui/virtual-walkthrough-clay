@@ -18,7 +18,15 @@ export type RayTraceStatus =
   /** this GPU / browser can't path trace (no float render targets, errors) */
   | 'unsupported'
 
+/**
+ * Whether the ray-traced view is offered at all. Not until it is proven to leave the graphics alone: on 31 December 2026 it held a strong card for two seconds until Windows took the graphics away, and
+ * Chrome on a Mac lost them at its very first piece of 64 pixels. While this is false there is no button, no key or link begins it, and what a visitor chose before does not count.
+ */
+export const OFFERED: boolean = false
+
 interface RayTraceState {
+  /** For the look scripts. */
+  offered: boolean
   /** Visitor's choice; null = tier default (on for High/Ultra, off for Low/Medium). */
   enabled: boolean | null
   status: RayTraceStatus
@@ -40,11 +48,13 @@ function stored(): boolean | null {
 }
 
 export const useRayTrace = create<RayTraceState>((set) => ({
-  enabled: typeof window !== 'undefined' ? stored() : null,
+  offered: OFFERED,
+  enabled: !OFFERED ? false : typeof window !== 'undefined' ? stored() : null,
   status: 'off',
   samples: 0,
   target: 256,
   setEnabled: (enabled) => {
+    if (!OFFERED) return
     try {
       localStorage.setItem(KEY, enabled ? '1' : '0')
     } catch {
