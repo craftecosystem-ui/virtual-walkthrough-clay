@@ -36,6 +36,11 @@ export function awaitRooms(ids: Iterable<ZoneId>, held = false) {
   listen()
 }
 
+/** Something came for the rooms somebody waits for, though no portion is done yet. */
+export const stillComing = () => {
+  if (awaited().length) listen()
+}
+
 /** Another portion is done: how many of how many. */
 export function portionDone(done: number, total: number) {
   if (!awaited().length) return

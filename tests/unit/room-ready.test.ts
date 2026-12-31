@@ -1,7 +1,7 @@
 /** A room comes into the picture when it has been drawn once, and nobody waits for one that will not come (effects/roomReady.ts, effects/portions.ts). */
 import assert from 'node:assert/strict'
-import { it } from 'node:test'
-import { allReady, awaitedRooms, awaitRooms, isHeld, isRoomReady, nothingReady, roomsReady } from '../../src/museum/effects/roomReady'
+import { it, mock } from 'node:test'
+import { allReady, awaitedRooms, awaitRooms, isHeld, isRoomReady, nothingReady, roomsReady, stillComing } from '../../src/museum/effects/roomReady'
 import { portions } from '../../src/museum/effects/portions'
 
 it('a room is ready when it has been drawn, all are when nothing more will come, and none is in a new scene', () => {
@@ -43,6 +43,21 @@ it('somebody on foot is held until the last of the rooms is ready, and only then
   awaitRooms(['shop'])
   assert.equal(isHeld(), false)
   assert.deepEqual(awaitedRooms(), ['shop'])
+  nothingReady()
+})
+
+it('whoever waits goes on waiting while something still comes, and not much longer than that', () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  nothingReady()
+  awaitRooms(['shop'])
+  for (let i = 0; i < 5; i++) {
+    mock.timers.tick(40000)
+    stillComing()
+    assert.deepEqual(awaitedRooms(), ['shop'])
+  }
+  mock.timers.tick(45001)
+  assert.deepEqual(awaitedRooms(), [])
+  mock.timers.reset()
   nothingReady()
 })
 

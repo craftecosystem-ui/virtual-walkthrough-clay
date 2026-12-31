@@ -71,16 +71,3 @@ export function drawAlone(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: T
     }
   })
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-/** Waits until the graphics chip has done all it was given, without holding the page: given more and more, it is the next call that stands still for all of it. */
-export async function caughtUp(gl: THREE.WebGLRenderer, atMost = 8000): Promise<void> {
-  const c = gl.getContext() as WebGL2RenderingContext, sync = c.fenceSync?.(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
-  if (!sync) return
-  c.flush()
-  for (const t0 = performance.now(); performance.now() - t0 < atMost && !c.isContextLost(); ) {
-    await sleep(4)
-    if (c.getSyncParameter(sync, c.SYNC_STATUS) === c.SIGNALED) break
-  }
-  c.deleteSync(sync)
-}

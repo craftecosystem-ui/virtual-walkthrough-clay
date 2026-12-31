@@ -25,18 +25,22 @@ import { isWebGPU } from '../utils/renderer'
 import { projectionTargets } from '../media/projection/projectionTarget'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { far } from '../utils/far'
+import { useModelDownload } from '../models/modelDownload'
 import { Patience } from '../utils/patience'
 import { usePrecompileProgress } from './precompileProgress'
-import { allReady, awaitedRooms, isRoomReady, nothingReady, portionDone, roomsReady } from './roomReady'
+import { allReady, awaitedRooms, isRoomReady, nothingReady, portionDone, roomsReady, stillComing } from './roomReady'
 import { portions } from './portions'
 import { holdBack } from './holdBack'
 import { compileForFrames, smoothMirror, throughComposer } from './compileFor'
-import { caughtUp, drawAlone, dropSpares, isDrawable, smallTarget, type Drawable } from './firstDraw'
+import { caughtUp } from './caughtUp'
+import { drawAlone, dropSpares, isDrawable, smallTarget, type Drawable } from './firstDraw'
 import { breathing } from '../utils/breath'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Between the background warm-up's slices at most: frames keep drawing in between. */
 const BACKGROUND_PAUSE_MS = 200
+/** So long nothing at all may stand still, no byte, no part of the scene, no program, no portion: then the picture comes without what never answers. */
+const GIVE_UP_MS = 90000
 
 /** What is shown for a compile or a warm-up draw: a zone's list, the given zones, or every zone (null). */
 type View = ZoneId | readonly ZoneId[] | null
@@ -230,22 +234,6 @@ async function drawInPortions(
   }
 }
 
-/** Waits for programs, but not for one that never answers: when not one more has become ready for two minutes, it goes on without the rest. */
-async function answered(gl: THREE.WebGLRenderer, programs: Promise<unknown>) {
-  const patience = new Patience(120000)
-  let there = false
-  const all = programs.finally(() => (there = true))
-  const silence = (async () => {
-    while (!there) {
-      await sleep(1000)
-      const ready = (gl.info.programs ?? []).filter((p) => (p as unknown as { isReady?: () => boolean }).isReady?.()).length
-      if (patience.over(there, ready, 1000)) return
-    }
-  })()
-  await Promise.race([all, silence])
-  if (!there) console.warn('[museum] a program has not answered for two minutes; going on without it')
-}
-
 /** What comes into sight on the way somebody is going: to where they walk, else straight on. */
 function ahead(): ZoneId[] {
   const { x, z, yaw, walkTarget: to } = visitor, far = to ? Math.hypot(to.x - x, to.z - z) : AHEAD_M
@@ -393,7 +381,7 @@ export function Precompile() {
       const done: Done = { things: new WeakSet(), keys: new Set(), parts: new WeakSet(), owed: [] }
       try {
         const t0 = performance.now()
-        await answered(gl, compile(first))
+        await compile(first)
         // One small offscreen draw of each distinct program: the driver finishes each program on its first
         // real draw, so that cost lands here, not on the visitor's first frames.
         const t1 = performance.now()
@@ -455,8 +443,25 @@ export function Precompile() {
         dropSpares()
       }
     })()
+    // A program or a painter that never answers would keep the screen "Applying graphics settings" up for ever; one that is only slow is waited for.
+    const patience = new Patience(GIVE_UP_MS)
+    let answered = 0
+    const guard = window.setInterval(() => {
+      const programs = (gl.info.programs ?? []).filter((p) => (p as unknown as { isReady?: () => boolean }).isReady?.()).length
+      // whoever waits for a room goes on waiting while its programs still come
+      if (programs !== answered) stillComing()
+      answered = programs
+      if (useMuseum.getState().sceneCompiled) return
+      const { parts, done } = usePrecompileProgress.getState()
+      if (!patience.over(false, useProgress.getState().loaded + far.pieces + useModelDownload.getState().bytes + parts + done + programs, 1000)) return
+      console.warn('[museum] nothing has moved for a minute and a half while the museum was made ready; going on without the rest')
+      allReady()
+      setSceneCompiled(true)
+      usePrecompileProgress.setState({ first: false })
+    }, 1000)
     return () => {
       cancelled = true
+      window.clearInterval(guard)
       dropSpares()
     }
   }, [gl, scene, get])
