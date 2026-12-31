@@ -10,7 +10,7 @@ import { PODIUM_SLOTS, ZONES } from '../../src/museum/config/layout'
 import { MODEL_SIZES } from '../../src/museum/config/modelSizes.generated'
 import { MUSEUM } from '../../src/museum/config/museum'
 import { dprFloor, lod0Radius } from '../../src/museum/config/quality'
-import { doorWait, modelFiles } from '../../src/museum/models/modelDownload'
+import { doorWait, modelFiles, Pace } from '../../src/museum/models/modelDownload'
 import { TEAM_MODEL_DIR } from '../../src/museum/config/objects'
 import { seenFrom } from '../../src/museum/navigation/sight'
 import { drawnFrom } from '../../src/museum/navigation/zoneSets'
@@ -140,5 +140,20 @@ describe('the picture and its models', () => {
     // a file of 20 MB beside hundreds of small ones has a sixth of the line: 60 s at 2 MB a second, not 10
     const many = [{ bytes: 20e6, due: 0 }, ...Array.from({ length: 200 }, () => ({ bytes: 1e6, due: 1000 }))]
     assert.ok(Math.abs(doorWait(many, 2e6) - 60) < 3)
+  })
+
+  it('a quick line is not taken for a slow one because the page was busy, nor what piled up meanwhile for its speed', () => {
+    const p = new Pace(), looks: [number, number][] = []
+    // 20 s in which the page is held 5 s at a time and takes in 1 MB after each, then it is free on a line of 8 MB a second
+    let at = 0, bytes = 0
+    for (let k = 0; k < 4; k++) { at += 5000; bytes += 1e6; looks.push([at, bytes]) }
+    for (const [t, n] of looks) assert.ok(p.look(t, n) < 1e6)
+    let rate = 0
+    for (let k = 0; k < 24; k++) { at += 250; bytes += 2e6; rate = p.look(at, bytes) }
+    assert.ok(Math.abs(rate - 8e6) < 1e5, `${rate}`)
+    // held again for 5 s: 10 MB lay ready, and then the line brings 2 MB a second
+    at += 5000; bytes += 10e6; p.look(at, bytes)
+    for (let k = 0; k < 20; k++) { at += 250; bytes += 0.5e6; rate = p.look(at, bytes) }
+    assert.ok(rate < 3e6, `${rate}`)
   })
 })

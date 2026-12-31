@@ -28,9 +28,12 @@ const HARD_MS = 240000
 /** Seconds a file must be here before its room can be seen: a scan is then decoded, a piece of the team's put on the graphics card. */
 const AHEAD = 1.5
 const AHEAD_TEAM = 4
-/** The line is trusted for so much of what it has brought so far, once it has brought this many bytes. */
+/** The line is trusted for so much of what it has shown, once it has brought this many bytes. */
 const TRUST = 0.8
 const PROOF = 1.5e6
+/** Looks (a quarter of a second each) in which the page was free, before what came in them counts as the line's own speed; and those left out after a halt, when all that had piled up comes at once. */
+const CLEAR = 12
+const SETTLE = 4
 
 export interface DownloadState {
   total: number
@@ -95,6 +98,27 @@ export function doorWait(left: readonly { bytes: number; due: number }[], rate: 
   }
 }
 
+/**
+ * How fast the line is, in bytes a second. While the page builds the first room it takes in little, however fast the line: over
+ * the whole wait that would make a quick line look slow. So what came in the last seconds counts, if the page was free in them.
+ */
+export class Pace {
+  private marks: { at: number; bytes: number }[] = []
+  private first: { at: number; bytes: number } | null = null
+  private skip = 0
+  /** `at` in ms, `bytes` all that has come by then. */
+  look(at: number, bytes: number): number {
+    const last = this.marks.at(-1)
+    if (last && at - last.at > 500) { this.marks = []; this.skip = SETTLE }
+    if (this.skip > 0) { this.skip--; this.marks = [] }
+    this.marks.push({ at, bytes })
+    if (this.marks.length > 2 * CLEAR) this.marks.shift()
+    if (!this.first && bytes > 0) this.first = { at, bytes: 0 }
+    const over = (a: { at: number; bytes: number } | null | undefined) => (a && at > a.at ? ((bytes - a.bytes) * 1000) / (at - a.at) : 0)
+    return Math.max(over(this.first), this.marks.length > CLEAR ? over(this.marks[0]) : 0)
+  }
+}
+
 const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
 
 let begun = false
@@ -131,14 +155,13 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
   set({ total: files.length, settled: false })
 
   let last = performance.now()
-  let first = 0
+  const pace = new Pace()
   const got = new Map<string, number>()
 
   const fetchOne = async ({ url }: ModelFile) => {
     const came = (n: number) => {
       got.set(url, n)
       last = performance.now()
-      first ||= last
     }
     try {
       // from our store, where the loaders will ask for it too (utils/again.ts), else from the site
@@ -183,8 +206,8 @@ export function startModelDownload(tier: QualityTier, start: { x: number; z: num
     let bytes = 0
     for (const n of got.values()) bytes += n
     const left = files.filter((f) => !here.has(f.url)).map((f) => ({ bytes: Math.max(0, f.size - (got.get(f.url) ?? 0)), due: f.due }))
-    const rate = first && now > first ? (TRUST * bytes) / ((now - first) / 1000) : 0
-    const wait = !left.length ? 0 : bytes < PROOF ? Infinity : doorWait(left, rate)
+    const rate = TRUST * pace.look(now, bytes)
+    const wait = !left.length ? 0 : bytes < PROOF || !rate ? Infinity : doorWait(left, rate)
     const s = (now - began) / 1000
     set({
       bytes,

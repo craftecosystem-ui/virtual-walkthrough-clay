@@ -40,6 +40,8 @@ export class Far {
   /** What is under way, so that nobody asks for the same file beside it; and files that came only when asked for past the service worker, which are kept under that address. */
   private running = new Map<string, Promise<number>>()
   private past = new Set<string>()
+  /** What has come whole, by its length. */
+  private whole = new Map<string, number>()
   constructor(private at: string, private files: Record<string, string> = FAR_FILES, private now: () => number = () => performance.now(), private look = LOOK_MS) {}
   /** Pieces that have come from there so far, of whatever file. */
   get pieces() { return this.heard }
@@ -79,27 +81,27 @@ export class Far {
   /** Reads a file from there to its end, or fails: then the site has it. What is under way already is waited for and not asked for beside it; `piece` then hears of it at the end, or (`head`) reads it from the browser's own store. */
   async read(address: string, piece: (b: Uint8Array<ArrayBuffer> | null, soFar: number) => void, { head = false }: How = {}): Promise<number> {
     for (;;) {
-      const other = this.running.get(address)
-      if (other) {
-        const n = await other
-        if (!head) { piece(null, n); return n }
-        continue
-      }
+      // fetched ahead only: whoever needs it will find it in the browser's own store
+      const there = head ? undefined : (await this.running.get(address)) ?? this.whole.get(address)
+      if (there !== undefined) { piece(null, there); return there }
+      if (head) await this.running.get(address)
       await this.turn(head)
-      // begun by somebody else, or the store given up on, while this one waited
-      if (!this.running.has(address)) break
+      // begun or brought by somebody else while this one waited
+      if (!this.running.has(address) && (head || !this.whole.has(address))) break
       this.leave()
     }
     const mine = (async () => {
       try {
         if (this.resting()) throw new Error(`${address}: the store is left alone`)
-        return await this.whole(address, piece)
+        const n = await this.fetched(address, piece)
+        this.whole.set(address, n)
+        return n
       } finally { this.running.delete(address); this.leave() }
     })()
     this.running.set(address, mine)
     return mine
   }
-  private async whole(address: string, piece: (b: Uint8Array<ArrayBuffer>, soFar: number) => void): Promise<number> {
+  private async fetched(address: string, piece: (b: Uint8Array<ArrayBuffer>, soFar: number) => void): Promise<number> {
     const again = `${address}?again=1`
     if (this.past.has(address)) return this.once(again, piece)
     try { return await this.once(address, piece) } catch (e) {
