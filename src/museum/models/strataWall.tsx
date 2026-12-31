@@ -18,6 +18,7 @@
  *   Low      3 noise octaves, bump relief, the sweep band
  *   Medium   5 octaves
  *   High     + a parallax step into the relief (strataPOM > 0); Ultra 6 octaves
+ * By night the section has a wide, weak wash of its own from the floor up (`uNight`), which costs no lamp.
  * Still form: no sweep (the section in even light).
  */
 import { useFrame } from '@react-three/fiber'
@@ -47,7 +48,7 @@ const PROUD = 0.004
 /** The displaced panel's stand-off at full relief (the sand's scour stays in front of the plaster). */
 const STANDOFF = 0.026
 
-type StrataU = { uDigY: { value: number }; uDig: { value: number }; uParallax: { value: number } }
+type StrataU = { uDigY: { value: number }; uDig: { value: number }; uNight: { value: number }; uParallax: { value: number } }
 
 /**
  * The section as a standard material whose colour and relief come from the procedural strata
@@ -87,6 +88,7 @@ varying vec2 vSUv;`,
         `#include <common>
 uniform float uDigY;
 uniform float uDig;
+uniform float uNight;
 uniform float uParallax;
 varying vec2 vWallP;
 varying vec3 vWallT;
@@ -143,10 +145,15 @@ ${
         `#include <emissivemap_fragment>
 {
   // the digging light: a soft slit moving down the section, raking from above
-  float band = exp(-pow((vWallP.y - uDigY) / 0.09, 2.0));
+  float band = exp(-pow((vWallP.y - uDigY) / mix(0.09, 0.2, uNight), 2.0));
   vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float rake = clamp(dot(normal, upV) * 2.4 + 0.6, 0.0, 1.7);
   totalEmissiveRadiance += diffuseColor.rgb * band * uDig * rake;
+  // by night a wide, weak wash from the floor up over the whole section: no lamp of the room reaches this wall, and whoever turned round to it saw nothing but black.
+  // It is strongest at the foot, so the floor's edge and the wall's curve are read, and swells and falls a little along the wall
+  float up = clamp((vWallP.y - 0.1) / 3.4, 0.0, 1.0);
+  float below = clamp(0.8 - dot(normal, upV) * 1.6, 0.25, 1.5);
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.62) * (uNight * below * mix(0.42, 0.15, smoothstep(0.0, 1.0, up)) * (0.86 + 0.14 * sin(vWallP.x * 1.1)));
 }`,
       )
   }
@@ -207,7 +214,7 @@ export function StrataWall({ config }: ModelProps) {
   const octaves = caps.spectacleTexPx >= 2048 ? 7 : caps.spectacleTexPx >= 1024 ? 6 : 3
   const shaderSrc = useMemo(() => genStrata(layers, 3, Y.y0, Y.y1, octaves), [layers, octaves])
   const parallax = caps.strataPOM > 0
-  const u = useMemo<StrataU>(() => ({ uDigY: { value: -10 }, uDig: { value: 0 }, uParallax: { value: DEPTH } }), [])
+  const u = useMemo<StrataU>(() => ({ uDigY: { value: -10 }, uDig: { value: 0 }, uNight: { value: 0 }, uParallax: { value: DEPTH } }), [])
   const mat = useMemo(() => strataMaterial(shaderSrc.glsl, shaderSrc.key, parallax, u, lengthM), [shaderSrc, parallax, u, lengthM])
   useEffect(() => () => mat.dispose(), [mat])
 
@@ -238,6 +245,7 @@ export function StrataWall({ config }: ModelProps) {
   })
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
+    u.uNight.value = ambience.night
     if (st.replay) {
       st.t0 = t
       st.replay = false
@@ -246,11 +254,11 @@ export function StrataWall({ config }: ModelProps) {
       u.uDig.value = 0
       return
     }
-    // sweep down over 70 % of the period, then rest dark; brighter by night
+    // sweep down over 70 % of the period, then rest; by night, when nothing outshines it, wider and calmer: a narrow bright line on the dark wall looked like a fault
     const ph = ((t - st.t0) % sweepSec) / sweepSec
     const k = Math.min(1, ph / 0.7)
     u.uDigY.value = Y.y1 + 0.1 - k * (heightM + 0.25)
-    u.uDig.value = ph < 0.72 ? 0.9 + 0.8 * ambience.night : 0
+    u.uDig.value = ph < 0.72 ? 0.9 - 0.5 * ambience.night : 0
   })
 
   return (

@@ -48,8 +48,6 @@ export interface Accent {
   cutY?: number
   /** The works it lights: curators may set their lamp (sutradhar/lamps.ts). */
   works?: readonly { type: string; id: string }[]
-  /** Lit at night only; by day it takes no place among the beams. */
-  night?: boolean
 }
 
 /** AccentField cones per tier (GRAND §10). */
@@ -467,7 +465,7 @@ export function buildAccents(objects: readonly SceneObjectConfig[] = SCENE_OBJEC
   const plan = [...podiumAccents(), ...nicheAccents(), ...courtAccents(), ...earthRoomAccents(), ...northAccents(), ...wineHallAccents(), ...lippanRake(), ...herdKey(objects), ...islandBeam(objects)]
   // a piece the plan already lights (the Earth Room table under its skylight) is not lit twice
   const planLit = (a: Accent) => plan.some((p) => Math.hypot(p.target[0] - a.target[0], p.target[2] - a.target[2]) < 0.6)
-  return [...plan, ...clusterAccents(fromObjects.filter((a) => !planLit(a))), ...corridorBack()]
+  return [...plan, ...clusterAccents(fromObjects.filter((a) => !planLit(a)))]
 }
 
 /**
@@ -489,23 +487,6 @@ function lippanRake(): Accent[] {
     const target: Vec3 = [tx, 1.5, tz]
     const d = len(sub(target, pos))
     return { id: `lippan-rake-${i + 1}`, zone: 'entry-e' as ZoneId, pos, target, beamDeg: 22, colorK: 3200, intensity: 4 * d * d, weight: 4, fixture: 'concealed' as FixtureKind }
-  })
-}
-
-/**
- * H's inner face, across the corridor from the lippan wall: five quiet pools of light at night from F's side, down the wall and onto the floor before it. No other light reaches it then, and whoever turned
- * round there saw nothing but black.
- */
-function corridorBack(): Accent[] {
-  const F = MUSEUM.innerMainWall, H = MUSEUM.descriptionWall
-  const src = F.r + F.thickness / 2 + 0.4, face = H.r - H.thickness / 2
-  return [58, 74, 90, 106, 122].map((a, i) => {
-    const [px, pz] = polar(src, a + 4)
-    const [tx, tz] = polar(face - 0.05, a)
-    const pos: Vec3 = [px, 4.2, pz]
-    const target: Vec3 = [tx, 1.3, tz]
-    const d = len(sub(target, pos))
-    return { id: `corridor-back-${i + 1}`, zone: 'entry-e' as ZoneId, pos, target, beamDeg: BEAM_MAX, colorK: 3000, intensity: 5 * d * d, weight: 4, fixture: 'concealed' as FixtureKind, night: true }
   })
 }
 
