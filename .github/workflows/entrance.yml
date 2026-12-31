@@ -196,17 +196,16 @@ jobs:
 
   # are the graphics kept on High by a Mac without a card of its own: main and this branch by turns on one machine, on foot through the entrance door and by the map
   kept:
-    name: graphics kept ${{ matrix.how }} ${{ matrix.first }}
+    name: graphics kept ${{ matrix.how }}
     needs: [build]
     if: ${{ !endsWith(github.ref_name, '-linux') }}
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         how: [foot, jump]
-        first: [new]
-    steps: &kept
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26, cache: npm }
@@ -218,29 +217,16 @@ jobs:
           (cd site-before && npx next start -p 3198 > ../before.log 2>&1 &); (cd site-after && npx next start -p 3199 > ../after.log 2>&1 &)
           for p in 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
           bad=0
-          for w in ${{ matrix.first == 'new' && 'new new before' || 'before new before' }}; do node scripts/look/foot.mjs http://localhost:$([ $w = new ] && echo 3199 || echo 3198) high 70/16 1 $w ${{ matrix.how }} || bad=1; done
+          for w in before new new before; do node scripts/look/foot.mjs http://localhost:$([ $w = new ] && echo 3199 || echo 3198) high 70/16 1 $w ${{ matrix.how }} || bad=1; done
           exit $bad
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: 'kept-${{ matrix.how }}-${{ matrix.first }}', path: foot-pictures, if-no-files-found: ignore, retention-days: 14 }
-
-  # and once more in the other order, when those are through
-  jumped:
-    name: graphics kept ${{ matrix.how }} ${{ matrix.first }}
-    needs: [kept]
-    runs-on: macos-15
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [foot, jump]
-        first: [before]
-    steps: *kept
+        with: { name: 'kept-${{ matrix.how }}', path: foot-pictures, if-no-files-found: ignore, retention-days: 14 }
 
   # each pair of main and this branch by turns on one machine, in the order a, b, b, a; hurry, link, second, faults: somebody in a hurry, somebody taken to a room by a link, the real store and a second visit, a store that fails
   visit:
     name: visit ${{ matrix.part }}
-    needs: [code, build, jumped]
+    needs: [code, build, kept]
     # a branch files/…-linux leaves the Macs alone
     if: ${{ !endsWith(github.ref_name, '-linux') }}
     runs-on: macos-15
