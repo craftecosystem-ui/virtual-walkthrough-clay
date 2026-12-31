@@ -15,7 +15,7 @@ import { stand } from '../sutradhar/settings'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
-import { ZONES, ZONE_VISIBILITY, zoneDistance, type ZoneId } from '../config/layout'
+import { ZONES, ZONE_VISIBILITY, type ZoneId } from '../config/layout'
 import { visitor } from '../state/visitor'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { clipTo, culling, unclip } from './clip'
@@ -50,14 +50,10 @@ function seenNow(): Set<ZoneId> {
   return (perched || culling.mode === 'lists' ? listedZones : drawnZones)(current, visitor.x, visitor.z)
 }
 
-/** A room further off than this (m), a glimpse through an opening, is waited for by nobody: it is there when it is ready. */
-const GLIMPSE_M = 30
-const wanting = (seen: Set<ZoneId>, x: number, z: number) => ZONES.filter((q) => seen.has(q.id) && !isRoomReady(q.id) && zoneDistance(q, x, z) < GLIMPSE_M).map((q) => q.id)
-
-/** Whether somebody walking must not go on to this place yet: a room near by that is seen from there is not ready. It is made ready before all others. */
+/** Whether somebody walking must not go on to this place yet: a room that is seen from there, however far off, is not ready. It is made ready before all others. */
 export function holdBefore(x: number, z: number): boolean {
   if (everythingReady() || !useMuseum.getState().sceneCompiled) return false
-  const missing = wanting(drawnFrom(x, z), x, z)
+  const missing = [...drawnFrom(x, z)].filter((q) => !isRoomReady(q))
   if (missing.length || isHeld()) awaitRooms(missing, true)
   return missing.length > 0
 }
@@ -66,7 +62,7 @@ export function holdBefore(x: number, z: number): boolean {
 function gated(seen: Set<ZoneId>, presenting: boolean): Set<ZoneId> {
   if (presenting || !useMuseum.getState().sceneCompiled) return seen
   if (everythingReady()) return seen
-  const missing = wanting(seen, visitor.x, visitor.z)
+  const missing = [...seen].filter((q) => !isRoomReady(q))
   if (missing.length || !isHeld()) awaitRooms(missing)
   return new Set([...seen].filter(isRoomReady))
 }

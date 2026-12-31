@@ -11,6 +11,7 @@ import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { suppressArrival, useArrival } from './museum/navigation/ArrivalFlight'
 import { setOff } from './museum/navigation/focus'
+import { tour, useTour } from './museum/tour/engine'
 import { useMuseum } from './museum/state/store'
 import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
@@ -29,10 +30,10 @@ import { setSpectacleOff } from './museum/spectacle/settings'
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; travel: typeof travel; walk: typeof setOff; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
+    __museum?: { teleport: typeof teleport; travel: typeof travel; walk: typeof setOff; tour: typeof tour; touring: typeof useTour; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
   }
 }
-window.__museum = { teleport, travel, walk: setOff, visitor, store: useMuseum, culling }
+window.__museum = { teleport, travel, walk: setOff, tour, touring: useTour, visitor, store: useMuseum, culling }
 
 // The graphics were lost for good and the page was loaded again: the visitor goes on where they stood, at the level that was left
 const kept = placeKept()

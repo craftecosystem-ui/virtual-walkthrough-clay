@@ -1,0 +1,49 @@
+/**
+ * Towards rooms that are not ready yet, by the keys, by clicks on the floor, by a finger on the round stick and with the guided tour: one is held a step before the place from which they are seen, with the
+ * picture whole and no veil, and goes on by oneself when they are ready; the tour neither pauses nor jumps.
+ *   node scripts/look/held.mjs <address> [keys|click|touch|tour …]
+ * On the level Low and in software, where a room takes long enough for one to come too early. It ends with an error when one was never held (then nothing was tried), when a veil came down, or when one does not arrive.
+ */
+import fs from 'node:fs'
+import pp from 'puppeteer-core'
+
+const [at, ...ways] = process.argv.slice(2), wait = (ms) => new Promise((k) => setTimeout(k, ms)), PAST = 24
+fs.mkdirSync('held-pictures', { recursive: true })
+let red = 0
+for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
+  const touch = way === 'touch', size = touch ? { width: 390, height: 844, hasTouch: true, isMobile: true } : { width: 960, height: 540 }
+  const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, protocolTimeout: 900000, defaultViewport: size, args: ['--mute-audio', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  const p = await b.newPage(); await p.goto(`${at}/gallery?noarrival&noanalytics&nolive&lang=en&quality=low`, { waitUntil: 'domcontentloaded', timeout: 300000 })
+  await p.waitForFunction(() => { const s = window.__museum?.store.getState(); return !!s?.sceneCompiled && s.phase !== 'loading' }, { timeout: 400000, polling: 250 })
+  await p.evaluate((way) => {
+    const m = window.__museum, w = (window.__held = { rows: [], veils: 0, paused: 0, jumped: 0 }); let was = 35
+    m.store.getState().setPhase('entered'); document.activeElement?.blur?.(); m.teleport(0, 35, 0, 0)
+    setInterval(() => {
+      const last = performance.getEntriesByType('mark').filter((e) => e.name === 'held on foot' || e.name === 'goes on').at(-1), z = m.visitor.z
+      if (document.querySelector('.ui-fade.is-on')) w.veils++
+      if (way === 'tour' && m.touring.getState().paused) w.paused++
+      if (Math.abs(z - was) > 8) w.jumped++
+      was = z; w.rows.push([Math.round(performance.now()), +z.toFixed(2), last?.name === 'held on foot'])
+    }, 100)
+  }, way)
+  // the picture is drawn once from here before one sets off
+  await wait(300)
+  const t0 = Date.now(), z = () => p.evaluate(() => window.__museum.visitor.z)
+  if (way === 'keys') await p.keyboard.down('w')
+  if (way === 'tour') await p.evaluate(() => window.__museum.tour.start(3))
+  let took = false
+  if (touch) { const q = await p.evaluate(() => { const r = document.querySelector('.ui-joy').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }); await p.touchscreen.touchStart(...q); await p.touchscreen.touchMove(q[0], q[1] - 45) }
+  while ((await z()) > PAST && Date.now() - t0 < 300000) {
+    if (way === 'click' && !(await p.evaluate(() => !!window.__museum.visitor.walkTarget))) await p.mouse.click(480, 350)
+    if (!took && (await p.evaluate(() => window.__held.rows.at(-1)?.[2]))) { took = true; await wait(1500); await p.screenshot({ path: `held-pictures/${way}.png` }) }
+    await wait(500)
+  }
+  if (way === 'keys') await p.keyboard.up('w')
+  if (touch) await p.touchscreen.touchEnd()
+  const r = await p.evaluate(() => { const w = window.__held, h = w.rows.filter((q) => q[2]); return { heldFor: +(h.length / 10).toFixed(1), heldAt: h.length ? [h[0][1], h.at(-1)[1]] : null, moved: h.length ? +(Math.max(...h.map((q) => q[1])) - Math.min(...h.map((q) => q[1]))).toFixed(2) : null, veils: w.veils, paused: w.paused, jumped: w.jumped, z: +window.__museum.visitor.z.toFixed(1) } })
+  const good = r.heldFor > 0 && !r.veils && !r.paused && !r.jumped && r.z <= PAST + 0.5
+  if (!good) red = 1
+  console.log(JSON.stringify({ name: 'held', way, good, seconds: Math.round((Date.now() - t0) / 1000), ...r }))
+  await Promise.race([b.close(), wait(8000)])
+}
+process.exit(red)
