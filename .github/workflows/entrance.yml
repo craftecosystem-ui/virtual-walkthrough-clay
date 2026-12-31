@@ -79,7 +79,7 @@ jobs:
           ln -s "$PWD/node_modules" site-real/node_modules
           (cd site-real && npx next start -p 3197 > ../real.log 2>&1 &)
           for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3197/ && break; sleep 1; done
-      - run: node scripts/look/slow-line.mjs "$AT" "$TIER" 3 14 "$WHICH"
+      - run: node scripts/look/slow-line.mjs "$AT" "$TIER" 3 16 "$WHICH"
         env:
           CHROME_PATH: /usr/bin/google-chrome
           AT: ${{ matrix.which == 'new' && 'http://localhost:3197' || 'https://clay-traditions.vercel.app' }}
