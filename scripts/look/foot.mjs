@@ -12,6 +12,7 @@ import { slow } from './slow.mjs'
 
 const [at, tier = 'high', megabits = '70/16', visits = '1', name = 'new', how = 'foot'] = process.argv.slice(2), ROOMS = [[11.6, 4.6, 100, -6], [-16.6, -8.6, 262, -4]], wait = (ms) => new Promise((k) => setTimeout(k, ms))
 let red = 0
+fs.mkdirSync('foot-pictures', { recursive: true })
 for (let v = 1; v <= +visits; v++) {
   const line = await slow(megabits, at), b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'clay-')), protocolTimeout: 900000, defaultViewport: { width: 1536, height: 730 }, args: ['--mute-audio', '--no-sandbox', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache', ...line.args] })
   const p = await b.newPage(), t0 = Date.now()
@@ -35,6 +36,10 @@ for (let v = 1; v <= +visits; v++) {
   const r = await Promise.race([p.evaluate(() => { const w = window.__foot; return { lostAfter: w.lost, courtAfter: w.court, at: Math.round(window.__museum.visitor.z), halts: w.halts.sort((a, b) => b[0] - a[0]).slice(0, 8), over100: w.halts.length, sum: Math.round(w.halts.reduce((n, h) => n + h[0], 0) / 100) / 10, tier: window.__museum.store.getState().tier } }).catch((e) => ({ error: e.message })), wait(60000).then(() => ({ error: 'no answer' }))])
   if (/^new/.test(name) && (!r || r.error || r.lostAfter !== null || !open)) red = 1
   console.log(JSON.stringify({ name: how, of: name, tier, visit: v, door, ...r }))
+  // and a look at the wall where a shelf once hung in the middle of a panel
+  if (r && !r.error) for (const [side, x, z, look] of [['front', -3.71, -11.41, 342], ['side', -5.4, -10.15, 332]]) {
+    await Promise.race([(async () => { await p.evaluate((q) => window.__museum.teleport(...q, 0), [x, z, look]); await wait(9000); await p.screenshot({ path: `foot-pictures/gallery-c-${side}-${name}-${how}.jpg`, quality: 85 }) })().catch(() => {}), wait(40000)])
+  }
   await Promise.race([b.close(), wait(8000)]); line.close()
 }
 process.exit(red)

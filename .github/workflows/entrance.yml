@@ -167,6 +167,9 @@ jobs:
           bad=0
           for w in ${{ matrix.first == 'new' && 'new before new before' || 'before new before new' }}; do node scripts/look/foot.mjs http://localhost:$([ $w = new ] && echo 3199 || echo 3198) high 70/16 1 $w ${{ matrix.how }} || bad=1; done
           exit $bad
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'kept-${{ matrix.how }}-${{ matrix.first }}', path: foot-pictures, if-no-files-found: ignore, retention-days: 14 }
 
   # each pair of main and this branch by turns on one machine, in the order a, b, b, a; hurry, link, second, faults: somebody in a hurry, somebody taken to a room by a link, the real store and a second visit, a store that fails
   visit:
