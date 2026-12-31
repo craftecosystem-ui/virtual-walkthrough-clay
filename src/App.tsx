@@ -10,6 +10,7 @@ import { autoBounds, dprFloor, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier,
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { suppressArrival, useArrival } from './museum/navigation/ArrivalFlight'
+import { setOff } from './museum/navigation/focus'
 import { useMuseum } from './museum/state/store'
 import { usePrecompileProgress } from './museum/effects/precompileProgress'
 import { culling } from './museum/navigation/clip'
@@ -28,10 +29,10 @@ import { setSpectacleOff } from './museum/spectacle/settings'
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; travel: typeof travel; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
+    __museum?: { teleport: typeof teleport; travel: typeof travel; walk: typeof setOff; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
   }
 }
-window.__museum = { teleport, travel, visitor, store: useMuseum, culling }
+window.__museum = { teleport, travel, walk: setOff, visitor, store: useMuseum, culling }
 
 // The graphics were lost for good and the page was loaded again: the visitor goes on where they stood, at the level that was left
 const kept = placeKept()
@@ -163,7 +164,7 @@ export default function App() {
           {graphics === 'here' && <Canvas
             key={`${tier}${rebuilt ? ' again' : ''}`}
             // behind the loading screen only now and then (effects/BehindTheDoor.tsx)
-            frameloop={!compiled || prep.covered ? 'never' : loading ? 'demand' : 'always'}
+            frameloop={!compiled || prep.awaited.length ? 'never' : loading ? 'demand' : 'always'}
             dpr={preset.dpr}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
             shadows={preset.shadows ? 'percentage' : false}

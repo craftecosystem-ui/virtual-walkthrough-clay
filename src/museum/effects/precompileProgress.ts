@@ -2,10 +2,10 @@
  * The first view's preparation, for the loading bar and the note shown if the visitor enters before it ends:
  * the drawables first-drawn of those it needs, and whether this is the visit's first preparation (a tier
  * change prepares again: "Applying graphics settings"). `roomHere`: the first room's own files have all arrived.
- * `covered`: the room a visitor waits for behind the veil (effects/roomReady.ts); `done` and `total` then count for it.
+ * `awaited`: the rooms somebody waits for behind the veil (effects/roomReady.ts); `done` and `total` then count for them.
  * `parts`, `mounted`: how many parts of the scene are up, and whether all are (utils/inTurn.tsx).
  */
 import { create } from 'zustand'
 import type { ZoneId } from '../config/layout'
 
-export const usePrecompileProgress = create<{ done: number; total: number; first: boolean; roomHere: boolean; parts: number; mounted: boolean; covered: ZoneId | null }>(() => ({ done: 0, total: 0, first: true, roomHere: false, parts: 0, mounted: false, covered: null }))
+export const usePrecompileProgress = create<{ done: number; total: number; first: boolean; roomHere: boolean; parts: number; mounted: boolean; awaited: readonly ZoneId[] }>(() => ({ done: 0, total: 0, first: true, roomHere: false, parts: 0, mounted: false, awaited: [] }))

@@ -1,12 +1,12 @@
-/** The veil waits for a room's first draw, and never for one that will not come (effects/roomReady.ts). */
+/** A room comes into the picture when it has been drawn once, and nobody waits for one that will not come (effects/roomReady.ts, effects/portions.ts). */
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { allReady, isRoomReady, nothingReady, roomsReady, wantedRoom, wantRoom } from '../../src/museum/effects/roomReady'
+import { allReady, awaitedRooms, awaitRooms, isRoomReady, nothingReady, roomsReady } from '../../src/museum/effects/roomReady'
+import { portions } from '../../src/museum/effects/portions'
 
 it('a room is ready when it has been drawn, all are when nothing more will come, and none is in a new scene', () => {
   nothingReady()
   assert.equal(isRoomReady('inner'), false)
-  assert.equal(isRoomReady(undefined), true, 'outside every room there is nothing to wait for')
   roomsReady(['inner', 'annex'])
   assert.equal(isRoomReady('inner'), true)
   assert.equal(isRoomReady('ring-a'), false)
@@ -16,11 +16,24 @@ it('a room is ready when it has been drawn, all are when nothing more will come,
   assert.equal(isRoomReady('inner'), false)
 })
 
-it('one room at a time is wanted', () => {
-  wantRoom('inner')
-  assert.equal(wantedRoom(), 'inner')
-  wantRoom('ring-a')
-  assert.equal(wantedRoom(), 'ring-a')
-  wantRoom(null)
-  assert.equal(wantedRoom(), null)
+it('one waits only for what is not ready, and no longer than that', () => {
+  nothingReady()
+  roomsReady(['annex'])
+  awaitRooms(['annex'])
+  assert.deepEqual(awaitedRooms(), [])
+  awaitRooms(['annex', 'inner', 'ring-a'])
+  assert.deepEqual(awaitedRooms(), ['inner', 'ring-a'])
+  roomsReady(['inner'])
+  assert.deepEqual(awaitedRooms(), ['ring-a'])
+  allReady()
+  assert.deepEqual(awaitedRooms(), [])
+  nothingReady()
+})
+
+it('no portion carries more than it may, unless one thing alone does, and nothing is left out', () => {
+  const things = [5, 1, 1, 9, 0, 0, 0, 0, 0, 2].map((bytes, n) => ({ n, bytes }))
+  const cut = portions(things, (t) => t.bytes, 6, 4)
+  assert.deepEqual(cut.flat().map((t) => t.n), things.map((t) => t.n))
+  for (const p of cut) assert.ok(p.length <= 4 && (p.length === 1 || p.reduce((s, t) => s + t.bytes, 0) <= 6))
+  assert.deepEqual(portions([], () => 1, 6, 4), [])
 })

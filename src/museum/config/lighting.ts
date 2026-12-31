@@ -163,8 +163,8 @@ export const ZONE_LIGHT: Record<string, ZoneLight> = {
   'entrance-court': { ...room(5400, 1.15, ev(0), '#403c3a', '#fff6ea'), nightFloor: 0.04 },
   /** The Earth Room (annex G, p05): 3400 K, −0.15 EV — a soft rose canyon under its skylight, never an orange cave. */
   annex: { ...room(3400, 0.42, ev(-0.15), '#362622', '#fff0e4', 1.05), nightFloor: 0.2 },
-  /** Ambulatory and H: 3000 K, 0 EV. */
-  'entry-e': { ...room(3000, 0.45, ev(0), '#3a2a24', '#ffe8d0', 1.06), nightFloor: 0.15 },
+  /** Ambulatory and H: 3000 K, 0 EV; at night as light as the court and the podiums beside it (its long wall was nearly black). */
+  'entry-e': { ...room(3000, 0.45, ev(0), '#3a2a24', '#ffe8d0', 1.06), nightFloor: 0.28 },
   /** A: 3000 K on the red lacquer ground, −0.1 EV (p02): the red ground stays dark by its own colour. */
   // (fills raised 2026-11: the podiums and the pieces' unlit sides read; the accent cones on the pieces tripled, config/accents.ts)
   'ring-a': { ...room(3000, 0.55, ev(-0.1), '#3a1c18', '#ffe4c8', 1.1), nightFloor: 0.26 },

@@ -16,7 +16,8 @@ import { useEffect } from 'react'
 import * as THREE from 'three'
 import { withZonesVisible } from '../navigation/zoneCulling'
 import { seenFrom } from '../navigation/sight'
-import { drawnZones } from '../navigation/zoneSets'
+import { drawnFrom, drawnZones } from '../navigation/zoneSets'
+import { visitor } from '../state/visitor'
 import { ZONES, ZONE_VISIBILITY, zoneAt, type ZoneId } from '../config/layout'
 import { useMuseum } from '../state/store'
 import { injectAtmosphereTree, installAtmosphere } from '../lighting/atmosphere/inject'
@@ -26,10 +27,11 @@ import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { usePrecompileProgress } from './precompileProgress'
-import { allReady, nothingReady, roomsReady, wantedRoom, wantRoom } from './roomReady'
+import { allReady, awaitedRooms, isRoomReady, nothingReady, portionDone, roomsReady } from './roomReady'
+import { portions } from './portions'
 import { holdBack } from './holdBack'
 import { compileForFrames, smoothMirror, throughComposer } from './compileFor'
-import { caughtUp, drawAlone, isDrawable, smallTarget, type Drawable } from './firstDraw'
+import { caughtUp, drawAlone, dropSpares, isDrawable, smallTarget, type Drawable } from './firstDraw'
 import { breathing } from '../utils/breath'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -104,66 +106,134 @@ function drawKey(o: Drawable, gl: THREE.WebGLRenderer): string {
   return `${o.type}|${inst}|${(o as THREE.SkinnedMesh).isSkinnedMesh ? 'skin' : ''}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${mats}|${attrs}`
 }
 
-/**
- * The first draw, in slices: one draw per distinct program set (material × vertex layout ×
- * object type), a few per task, yielding in between. On D3D the driver finishes each shader on
- * its first real draw (about a second each on a laptop GPU); in one go that froze the page for
- * minutes behind the loading screen. Sliced, the page stays live and the cost is the same.
- */
-/** One drawable for each distinct draw shown for `zone` (null: every zone) that `seen` does not hold yet. */
-function representatives(gl: THREE.WebGLRenderer, scene: THREE.Scene, zone: View, seen: Set<string>): Drawable[] {
-  const reps: Drawable[] = []
-  withZonesVisible(zone, () =>
-    scene.traverseVisible((o) => {
-      if (!isDrawable(o)) return
-      const k = drawKey(o, gl)
-      if (seen.has(k)) return
-      seen.add(k)
-      reps.push(o)
-    }),
-  )
-  return reps
+/** At most so much goes to the graphics chip for the first time in one piece, of shapes and pictures … */
+const PORTION_BYTES = 16e6
+/** … and of programs not used before, once for each: with nobody walking about, and between the pictures of a visit. */
+const NEW_AT_ONCE = 3
+/** Things whose programs have been used before. */
+const KNOWN_AT_ONCE = 24
+
+/** What has been through its first draw in this scene, and with which programs (`drawKey`). */
+interface Done {
+  things: WeakSet<THREE.Object3D>
+  keys: Set<string>
+  /** Shapes and pictures counted for a portion: the next thing that shares them brings nothing new. */
+  parts: WeakSet<object>
+  /** Drawn, but not yet with the four samples of the pool's mirror: what the first view held, left for later so that nobody waits for it at the door. */
+  owed: Drawable[]
 }
 
-/** Everything drawn for a zone but these: what the first real frame would otherwise put on the graphics chip all at once. */
-function others(scene: THREE.Scene, zone: View, than: readonly Drawable[]): Drawable[] {
-  const not = new Set<THREE.Object3D>(than), out: Drawable[] = []
-  withZonesVisible(zone, () => scene.traverseVisible((o) => void (isDrawable(o) && !not.has(o) && out.push(o))))
+/** The pictures of a thing that are not on the graphics chip yet. */
+function newPictures(o: Drawable, gl: THREE.WebGLRenderer, done: Done): THREE.Texture[] {
+  const out: THREE.Texture[] = []
+  for (const m of Array.isArray(o.material) ? o.material : [o.material])
+    for (const t of m ? Object.values(m) : []) {
+      if (!(t instanceof THREE.Texture) || done.parts.has(t)) continue
+      done.parts.add(t)
+      const image = t.image as { width?: number; complete?: boolean } | null
+      if (t.version > 0 && image?.width && image.complete !== false && !t.isRenderTargetTexture && !(t as THREE.VideoTexture).isVideoTexture && (gl.properties.get(t) as { __webglInit?: boolean }).__webglInit === undefined) out.push(t)
+    }
   return out
 }
+function pictureBytes(t: THREE.Texture): number {
+  const levels = (t.mipmaps ?? []) as { data?: { byteLength?: number } }[], data = levels.reduce((n, l) => n + (l.data?.byteLength ?? 0), 0)
+  const { width = 1, height = 1 } = t.image as { width?: number; height?: number }
+  return data || width * height * 5.4
+}
+function shapeBytes(o: Drawable, done: Done): number {
+  const g = o.geometry as THREE.BufferGeometry | undefined
+  let n = 0
+  for (const a of g ? [...Object.values(g.attributes), g.index] : []) {
+    const array = a && ((a as THREE.BufferAttribute).array ?? (a as THREE.InterleavedBufferAttribute).data?.array)
+    if (!array || done.parts.has(array)) continue
+    done.parts.add(array)
+    n += array.byteLength
+  }
+  return n
+}
 
 /**
- * `perSlice` drawables a task, the next when the graphics chip has done them: three at once behind the loading screen; one at a
- * time, well apart (`rest`), once the visit is drawing frames in between. `onSlice` reports the drawables done.
+ * The first draw of everything shown for `zone`, out of sight and in portions: its pictures, then one thing for each distinct draw (on D3D and Metal the driver finishes a program on its first real draw, up to a
+ * second each), these also into the shadow maps, then all the rest. The next portion follows when the graphics chip has done the last: no piece of work is ever long, whatever a room holds. In one go it froze
+ * the page for minutes behind the loading screen, and on a Mac Chrome took the graphics away.
+ * `rest`: so many times as long the frames of the visit have the chip for themselves in between; nobody rests while somebody waits. It ends early, false, when the scene is `gone` or `stop` says so between two portions; what is done stays done.
+ * `mirror`: also with the four samples a pixel of the pool's mirror, where programs are finished anew.
  */
-async function warmDrawSliced(
+async function drawInPortions(
   gl: THREE.WebGLRenderer,
   scene: THREE.Scene,
-  camera: THREE.Camera,
+  camera: () => THREE.Camera,
   composer: boolean,
-  reps: Drawable[],
-  cancelled: () => boolean,
-  { perSlice = 3, rest = false, samples = 0, onSlice }: { perSlice?: number; rest?: boolean; samples?: number; onSlice?: (done: number) => void } = {},
-) {
-  const rt = smallTarget(composer, samples)
-  try {
-    for (let i = 0, step = perSlice; i < reps.length; i += step) {
-      if (cancelled()) return
-      // somebody waits behind the veil: no frame needs the time, so three at once and without a rest
-      const waitedFor = rest && !!wantedRoom()
-      step = waitedFor ? 3 : perSlice
-      const batch = new Set<THREE.Object3D>(reps.slice(i, i + step).filter((o) => o.parent))
-      if (!batch.size) continue
-      const t0 = performance.now()
-      drawAlone(gl, scene, camera, batch, rt)
-      await caughtUp(gl)
-      onSlice?.(Math.min(reps.length, i + step))
-      // once the visit is on: the frames have three quarters of the time
-      if (rest && !waitedFor) await sleep(Math.min(BACKGROUND_PAUSE_MS, 3 * (performance.now() - t0)))
+  zone: View,
+  done: Done,
+  gone: () => boolean,
+  stop: () => boolean,
+  { rest = 0, mirror = false, count }: { rest?: number; mirror?: boolean; count?: (done: number, total: number) => void } = {},
+): Promise<boolean> {
+  const all: Drawable[] = []
+  withZonesVisible(zone, () => scene.traverseVisible((o) => void (isDrawable(o) && !done.things.has(o) && all.push(o))))
+  const firsts: { o: Drawable; key: string }[] = [], others: Drawable[] = [], here = new Set<string>()
+  for (const o of all) {
+    const key = drawKey(o, gl)
+    if (done.keys.has(key) || here.has(key)) others.push(o)
+    else {
+      here.add(key)
+      firsts.push({ o, key })
     }
-  } finally {
-    rt?.dispose()
   }
+  const target = smallTarget(composer), four = mirror ? smallTarget(composer, 4) : null
+  let n = 0
+  /** Hands over one piece and waits for it; whether to go on. */
+  const piece = async (work: () => void) => {
+    if (gone()) return false
+    const t0 = performance.now()
+    work()
+    await caughtUp(gl)
+    if (rest && !awaitedRooms().length) await sleep(Math.min(BACKGROUND_PAUSE_MS, rest * (performance.now() - t0)))
+    return !gone()
+  }
+  const draw = async (things: Drawable[], fresh: boolean) => {
+    const here = things.filter((o) => o.parent)
+    for (const some of portions(here.flatMap((o) => newPictures(o, gl, done)), pictureBytes, PORTION_BYTES, 64)) if (!(await piece(() => some.forEach((t) => gl.initTexture(t))))) return false
+    for (const some of portions(here, (o) => shapeBytes(o, done), PORTION_BYTES, KNOWN_AT_ONCE)) {
+      const set = new Set<THREE.Object3D>(some)
+      if (!(await piece(() => drawAlone(gl, scene, camera(), set, target)))) return false
+      if (!fresh) continue
+      if (some.some((o) => o.castShadow) && !(await piece(() => drawAlone(gl, scene, camera(), new Set(some.filter((o) => o.castShadow)), target, true)))) return false
+      if (!four) done.owed.push(...some)
+      else if (!(await piece(() => drawAlone(gl, scene, camera(), set, four)))) return false
+    }
+    for (const o of things) done.things.add(o)
+    count?.((n += things.length), all.length)
+    return true
+  }
+  try {
+    while (four && done.owed.length) {
+      if (stop()) return false
+      const some = done.owed.splice(0, NEW_AT_ONCE)
+      if (!(await piece(() => drawAlone(gl, scene, camera(), new Set(some), four)))) return false
+    }
+    for (let i = 0; i < firsts.length; ) {
+      if (stop()) return false
+      const some = firsts.slice(i, i + (rest && !awaitedRooms().length ? 1 : NEW_AT_ONCE))
+      if (!(await draw(some.map((f) => f.o), true))) return false
+      for (const f of some) done.keys.add(f.key)
+      i += some.length
+    }
+    for (let i = 0; i < others.length; i += KNOWN_AT_ONCE) if (stop() || !(await draw(others.slice(i, i + KNOWN_AT_ONCE), false))) return false
+    return true
+  } finally {
+    target?.dispose()
+    four?.dispose()
+  }
+}
+
+/** All the rooms, those seen from this place first, then what is seen from there, and so on: the way a visitor goes. */
+function inOrder(from: readonly ZoneId[]): ZoneId[] {
+  const out = new Set<ZoneId>(from)
+  for (const z of out) for (const next of ZONE_VISIBILITY[z] ?? []) out.add(next)
+  for (const z of ZONES) out.add(z.id)
+  return [...out]
 }
 
 /* ------------------------------------------------------------------ */
@@ -257,7 +327,6 @@ export function Precompile() {
     const { setSceneCompiled } = useMuseum.getState()
     setSceneCompiled(false)
     nothingReady()
-    wantRoom(null)
     let cancelled = false
     const start = performance.now()
     ;(async () => {
@@ -292,9 +361,8 @@ export function Precompile() {
       // whole museum here kept a laptop GPU behind "Applying graphics settings…" for minutes.
       const eye = get().camera.position
       const here = zoneOf(eye)
-      const first = here && [...drawnZones(here, eye.x, eye.z)]
-      const seen = new Set<string>()
-      let mirrored: Drawable[] = []
+      const first = here && [...new Set([...drawnZones(here, eye.x, eye.z), ...drawnFrom(visitor.x, visitor.z)])]
+      const done: Done = { things: new WeakSet(), keys: new Set(), parts: new WeakSet(), owed: [] }
       try {
         const t0 = performance.now()
         await compile(first)
@@ -302,12 +370,8 @@ export function Precompile() {
         // real draw, so that cost lands here, not on the visitor's first frames.
         const t1 = performance.now()
         if (!cancelled && !isWebGPU()) {
-          const reps = representatives(gl, scene, first, seen)
-          mirrored = reps
-          usePrecompileProgress.setState({ done: 0, total: reps.length })
-          await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { onSlice: (done) => usePrecompileProgress.setState({ done }) })
-          // then all the rest that is seen, and at last the view's zones once (quick now): anything the slices missed, and a full shadow map
-          await warmDrawSliced(gl, scene, get().camera, composer, others(scene, first, reps), () => cancelled, { perSlice: 24 })
+          await drawInPortions(gl, scene, () => get().camera, composer, first, done, () => cancelled, () => cancelled, { count: (done, total) => usePrecompileProgress.setState({ done, total }) })
+          // at last all of it once (quick now): anything the portions missed, and a full shadow map
           if (!cancelled) {
             warmDraw(gl, scene, get().camera, composer, first)
             await caughtUp(gl)
@@ -321,7 +385,7 @@ export function Precompile() {
         console.warn('[museum] async shader compile failed; falling back to on-demand compile', err)
       }
       if (cancelled) return
-      if (first) roomsReady([here])
+      if (first) roomsReady(first)
       else allReady()
       setSceneCompiled(true)
       usePrecompileProgress.setState({ first: false })
@@ -331,48 +395,42 @@ export function Precompile() {
       // visitor reaches it. (All the zones at once built ~80 programs in one main-thread burst.)
       if (here === null || isWebGPU()) return allReady()
       try {
-        for (let k = 0; k < 15 && !wantedRoom(); k++) await sleep(100)
+        for (let k = 0; k < 15 && !awaitedRooms().length; k++) await sleep(100)
         // generated pictures drawn into their own targets (the Kiln Film, in the theatre) live outside the scene:
         // compiled for their target, off the main thread, long before the visitor can reach them
-        const films = async () => {
-          for (const pt of projectionTargets) {
-            if (cancelled || wantedRoom()) return false
-            await pt.compile(gl)
-          }
-          return true
-        }
-        let filmsDone = await films()
+        const films = [...projectionTargets]
         // the pool shows the forecourt and the court upside down: on a Mac its first picture stood still for twelve seconds
-        const forMirror = (things: Drawable[]) => (smoothMirror() ? warmDrawSliced(gl, scene, get().camera, composer, things, () => cancelled, { perSlice: 1, rest: true, samples: 4 }) : undefined)
-        const done = new Set<ZoneId>([here])
+        const mirror = smoothMirror()
+        // the rooms next to the one that was arrived in come into sight within half a minute: the frames have as much of the time as they, later three times as much
+        const near = new Set(inOrder(first!).slice(0, first!.length + 6))
         while (!cancelled) {
-          const p = get().camera.position, wanted = wantedRoom()
-          if (!wanted && !filmsDone) filmsDone = await films()
-          const at = wanted ?? zoneOf(p) ?? here
-          const next = [...(wanted ? [wanted] : []), ...(ZONE_VISIBILITY[at] ?? []), ...seenFrom(p.x, p.z), ...ZONES.map((z) => z.id)].find((z) => !done.has(z))
+          const p = get().camera.position, at = zoneOf(p) ?? here, awaited = awaitedRooms()
+          if (films.length && !awaited.length && [...near].every(isRoomReady)) {
+            await films.shift()!.compile(gl)
+            continue
+          }
+          const next = [...awaited, ...inOrder([at, ...seenFrom(p.x, p.z)])].find((z) => !isRoomReady(z))
           if (!next) break
-          done.add(next)
-          await compile(next)
+          // somebody waits for another room: that one first
+          const stop = () => cancelled || (awaitedRooms().length > 0 && !awaitedRooms().includes(next))
+          await compile([next])
           if (cancelled) return
-          const reps = representatives(gl, scene, next, seen)
-          const count = (n: number) => wantedRoom() === next && usePrecompileProgress.setState({ done: n, total: reps.length })
-          await warmDrawSliced(gl, scene, get().camera, composer, reps, () => cancelled, { perSlice: 1, rest: true, onSlice: count })
-          // whoever waits for this room gets it whole: its shapes and pictures too are on the chip before its first picture
-          if (wantedRoom() === next) await warmDrawSliced(gl, scene, get().camera, composer, others(scene, next, reps), () => cancelled, { perSlice: 24 })
-          await forMirror(reps)
-          if (done.size === 2) await forMirror(mirrored)
-          if (cancelled) return
+          portionDone(0, 0)
+          if (!(await drawInPortions(gl, scene, () => get().camera, composer, [next], done, () => cancelled, stop, { rest: near.has(next) ? 1 : 3, mirror, count: portionDone }))) continue
           roomsReady([next])
-          await sleep(BACKGROUND_PAUSE_MS)
+          await sleep(awaitedRooms().length ? 0 : BACKGROUND_PAUSE_MS)
         }
         if (!cancelled) allReady()
       } catch (err) {
         console.warn('[museum] background shader warm-up stopped', err)
         if (!cancelled) allReady()
+      } finally {
+        dropSpares()
       }
     })()
     return () => {
       cancelled = true
+      dropSpares()
     }
   }, [gl, scene, get])
 

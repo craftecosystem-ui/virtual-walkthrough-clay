@@ -8,6 +8,7 @@
  * being entered is merged in, and what comes into sight within a metre is there already, so
  * nothing pops. Zones are tested by their real footprint (arc sectors, polygons), and only zones
  * visible from the current one count as "being entered", so a zone behind a wall never leaks in.
+ * A room comes into the picture only when it has been drawn once out of sight (effects/roomReady.ts), whatever the way there.
  * Of the rooms so shown, the visitor's own picture draws what the walls leave in sight (clip.ts).
  */
 import { stand } from '../sutradhar/settings'
@@ -20,10 +21,14 @@ import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { clipTo, culling, unclip } from './clip'
 import { perchZone } from './perch'
 import { drawnZones, listedZones, zoneOn } from './zoneSets'
+import { awaitRooms, isRoomReady } from '../effects/roomReady'
+import { useMuseum } from '../state/store'
 
 const groups = new Map<THREE.Group, ZoneId[]>()
 let visible = new Set<ZoneId>(ZONES.map((z) => z.id))
 let current: ZoneId | null = null
+/** How often rooms have come into the picture that were not in the one before (effects/OnePassAtATime.tsx). */
+export const cameIntoSight = { times: 0 }
 
 function applyVisibility() {
   for (const [g, zones] of groups) g.visible = zones.some((z) => visible.has(z))
@@ -38,11 +43,29 @@ export function setCullingOverride(all: boolean) {
 /** While rooms are shown for an off-screen draw, which wants them whole, also where it looks through the visitor's camera. */
 let borrowed = false
 
+/** The rooms seen from where the visitor is. */
+function seenNow(): Set<ZoneId> {
+  const perched = perchZone(), here = perched ?? zoneOn(visitor.x, visitor.z)
+  if (here) current = here
+  return (perched || culling.mode === 'lists' ? listedZones : drawnZones)(current, visitor.x, visitor.z)
+}
+
+/** Those of them that may be in the picture; for the others the visitor waits behind the veil. A headset is never left without a picture. */
+function gated(seen: Set<ZoneId>, presenting: boolean): Set<ZoneId> {
+  if (presenting || !useMuseum.getState().sceneCompiled) return seen
+  awaitRooms(seen)
+  return new Set([...seen].filter(isRoomReady))
+}
+
+/** At once after a move, before the next picture: whether there is something to wait for where one is now. */
+export const waitWhereOneIs = () => void gated(seenNow(), !!window.__museum?.gl?.xr.isPresenting)
+
 export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
   const last = useRef('')
   const stood = useRef<ZoneId | null>(null)
   const scene = useThree((s) => s.scene)
   const get = useThree((s) => s.get)
+  const gl = useThree((s) => s.gl)
   useLayoutEffect(() => {
     if (!enabled) return
     const before = scene.onBeforeRender
@@ -79,8 +102,7 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
       }
       return
     }
-    if (here) current = here
-    const set = (perched || culling.mode === 'lists' ? listedZones : drawnZones)(current, visitor.x, visitor.z)
+    const set = gated(seenNow(), !!gl.xr?.isPresenting)
     const key = [...set].sort().join(',')
     if (key !== last.current) {
       // the shadow maps are drawn anew for what comes, not for what goes: its shadows fall where nobody looks
@@ -88,7 +110,10 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
       last.current = key
       visible = set
       applyVisibility()
-      if (more) requestShadowRefresh(2)
+      if (more) {
+        requestShadowRefresh(2)
+        cameIntoSight.times++
+      }
     }
   })
   return null
