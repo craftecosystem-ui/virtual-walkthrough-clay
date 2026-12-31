@@ -182,6 +182,8 @@ async function drawInPortions(
     }
   }
   const target = smallTarget(composer), four = mirror ? smallTarget(composer, 4) : null
+  // a level without shadows has nothing to draw them into
+  const { enabled: shadows } = gl.shadowMap
   let n = 0
   /** Hands over one piece and waits for it; whether to go on. */
   const piece = async (work: () => void) => {
@@ -199,7 +201,7 @@ async function drawInPortions(
       const set = new Set<THREE.Object3D>(some)
       if (!(await piece(() => drawAlone(gl, scene, camera(), set, target)))) return false
       if (!fresh) continue
-      if (some.some((o) => o.castShadow) && !(await piece(() => drawAlone(gl, scene, camera(), new Set(some.filter((o) => o.castShadow)), target, true)))) return false
+      if (shadows && some.some((o) => o.castShadow) && !(await piece(() => drawAlone(gl, scene, camera(), new Set(some.filter((o) => o.castShadow)), target, true)))) return false
       if (!four) done.owed.push(...some)
       else if (!(await piece(() => drawAlone(gl, scene, camera(), set, four)))) return false
     }
