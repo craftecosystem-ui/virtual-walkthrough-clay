@@ -217,7 +217,7 @@ jobs:
           (cd site-before && npx next start -p 3198 > ../before.log 2>&1 &); (cd site-after && npx next start -p 3199 > ../after.log 2>&1 &)
           for p in 3198 3199; do for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
           bad=0
-          for w in before new new before; do node scripts/look/foot.mjs http://localhost:$([ $w = new ] && echo 3199 || echo 3198) high 70/16 1 $w ${{ matrix.how }} || bad=1; done
+          for w in before new new2 before; do node scripts/look/foot.mjs http://localhost:$([ $w = before ] && echo 3198 || echo 3199) high 70/16 1 $w ${{ matrix.how }} || bad=1; done
           exit $bad
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

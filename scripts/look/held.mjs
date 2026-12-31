@@ -2,7 +2,7 @@
  * Towards rooms that are not ready yet, by the keys, by clicks on the floor, by a finger on the round stick and with the guided tour: one is held a step before the place from which they are seen, with the
  * picture whole and no veil, and goes on by oneself when they are ready; the tour neither pauses nor jumps.
  *   node scripts/look/held.mjs <address> [keys|click|touch|tour|look …]
- * `look`: held, one turns the head: does the picture still answer, at least twice a second or, where a picture alone takes longer, half as often as when one is not held (`answers`, `free`: so many different directions a second)? BUSY=0: the chip works as it does, for how long one is held (`heldFor`, seconds) compared with another build; TIER: the level.
+ * `look`: held, one turns the head: does the picture still answer, at least twice a second or, where a picture alone takes longer, hardly less often than when one is not held (`answers`, `free`: so many different directions a second)? BUSY=0: the chip works as it does, for how long one is held (`heldFor`, seconds) compared with another build; TIER: the level.
  * On the level Low, in software. The graphics chip is made to look busy on purpose (the page is told that no portion is done yet) from the door on until one has been held for eight seconds. It ends with an error when one was never held (then nothing was tried), when a veil came down, or when one does not arrive.
  */
 import fs from 'node:fs'
@@ -32,13 +32,16 @@ for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
   // the picture is drawn once from here before one sets off
   await wait(300)
   const t0 = Date.now(), z = () => p.evaluate(() => window.__museum.visitor.z)
-  /** Drags the picture to and fro for four seconds: so many directions a second are seen. */
-  const turns = async () => {
-    await p.mouse.move(240, 150); await p.mouse.down()
-    const seen = p.evaluate(async () => { const seen = new Set(), t = performance.now(); while (performance.now() - t < 4000) { seen.add(window.__museum.visitor.yaw.toFixed(4)); await new Promise((k) => setTimeout(k, 20)) } return (seen.size * 1000) / (performance.now() - t) })
-    for (const t = Date.now(); Date.now() - t < 4000; await wait(40)) await p.mouse.move(240 + 60 * Math.sin((Date.now() - t) / 500), 150)
-    const n = await seen; await p.mouse.up(); return n
-  }
+  /** Drags the picture to and fro for ten seconds, as a pointer on the canvas would: so many directions a second are seen. */
+  const turns = () => p.evaluate(async () => {
+    const m = window.__museum, el = m.gl.domElement, seen = new Set(), t0 = performance.now(), t = () => performance.now() - t0
+    const say = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'mouse', isPrimary: true, clientX: 240 + 60 * Math.sin(t() / 700), clientY: 150 }))
+    say('pointerdown')
+    while (t() < 10000) { say('pointermove'); seen.add(m.visitor.yaw.toFixed(5)); await new Promise((k) => setTimeout(k, 20)) }
+    say('pointerup'); return (seen.size * 1000) / t()
+  })
+  // the first pictures of a visit are slow: only then is it asked how often it answers where nobody is held
+  if (way === 'look') await wait(6000)
   const free = way === 'look' ? await turns() : null
   if (free !== null) { await p.evaluate((from) => window.__museum.teleport(0, from, 0, 0), FROM); await wait(1000) }
   if (way === 'keys') await p.keyboard.down('w')
@@ -57,7 +60,7 @@ for (const way of ways.length ? ways : ['keys', 'click', 'touch', 'tour']) {
   if (way === 'keys') await p.keyboard.up('w')
   if (touch) await p.touchscreen.touchEnd()
   const r = await p.evaluate(() => { const w = window.__held, h = w.rows.filter((q) => q[2]), places = []; w.rows.forEach((q, i) => { if (q[2]) w.rows[i - 1]?.[2] ? (places.at(-1)[1] = q[1]) : places.push([q[1], q[1]]) }); return { heldFor: +(h.length / 10).toFixed(1), places, moved: +Math.max(0, ...places.map((q) => Math.abs(q[0] - q[1]))).toFixed(2), veils: w.veils, paused: w.paused, jumped: w.jumped, z: +window.__museum.visitor.z.toFixed(1) } })
-  const good = r.heldFor > 0 && r.moved < 0.6 && !r.veils && !r.paused && !r.jumped && (way === 'look' ? r.heldFor > 7 && answers >= Math.min(2, free / 2) : r.z <= PAST + 0.1)
+  const good = r.heldFor > 0 && r.moved < 0.6 && !r.veils && !r.paused && !r.jumped && (way === 'look' ? r.heldFor > 7 && free > 0.5 && answers >= Math.min(2, free * 0.6) : r.z <= PAST + 0.1)
   if (!good) red = 1
   console.log(JSON.stringify({ name: 'held', way, good, seconds: Math.round((Date.now() - t0) / 1000), ...(answers === null ? {} : { answers: +answers.toFixed(1), free: +free.toFixed(1) }), ...r }))
   await Promise.race([b.close(), wait(8000)])

@@ -30,8 +30,11 @@ export function HoldPace() {
       if ((e as KeyboardEvent).repeat) return
       s.turned = performance.now()
       if (!s.paused) return
+      const due = s.at + TURNING_MS - s.turned
+      // at once, not by a timer: on a busy page a stream of pointer events goes before every timer, and each would only set it anew
+      if (due <= 0) return resume()
       window.clearTimeout(s.timer)
-      s.timer = window.setTimeout(resume, Math.max(0, s.at + TURNING_MS - s.turned))
+      s.timer = window.setTimeout(resume, due)
     }
     const off = usePrecompileProgress.subscribe((p) => void (p.held || resume()))
     const inputs = ['pointerdown', 'pointermove', 'keydown', 'keyup', 'wheel', 'touchmove'] as const
