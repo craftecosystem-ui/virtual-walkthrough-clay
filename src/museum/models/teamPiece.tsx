@@ -103,6 +103,10 @@ function teamMissing(x: number, z: number): string[] {
 }
 export const teamHere = (x: number, z: number) => teamMissing(x, z).length === 0
 
+/** The pieces that have come and are not on the graphics card yet: a slow computer needs its time for them. */
+export const teamWaiting = () => teamUrls().filter((u) => isHere(u) && !useReady.getState().urls.has(u)).length
+export const teamDone = () => useReady.getState().urls.size
+
 const finish = (url: string, ok: boolean) => useReady.setState((s) => (s.urls.has(url) ? s : { urls: new Map(s.urls).set(url, ok) }))
 
 /** The textures of a loaded GLB's materials (each once). */

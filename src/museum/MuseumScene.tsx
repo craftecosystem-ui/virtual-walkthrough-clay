@@ -18,6 +18,7 @@ import { ArrivalFlight } from './navigation/ArrivalFlight'
 import { PresenceLayer } from './live/PresenceLayer'
 import { XRRoot } from './xr/XRRoot'
 import { useXRMode } from './xr/xrStore'
+import { BehindTheDoor } from './effects/BehindTheDoor'
 import { LateCompile, Precompile } from './effects/Precompile'
 import { ZoneCuller, ZoneGroup } from './navigation/zoneCulling'
 import { Artwork } from './exhibits/Artwork'
@@ -103,6 +104,7 @@ export function MuseumScene() {
       {!inXR && <PostFX />}
       {!inXR && <RayTraceManager />}
       {debug && <DebugScene />}
+      <BehindTheDoor />
       <Precompile />
       <LateCompile />
       <PresenceLayer />

@@ -30,9 +30,18 @@ export function StillComing() {
       setLong(false)
     }
   }, [some])
+  const text = some && long ? t('hud.stillComing', { n }) : ''
+  // read out once a room, not at every number
+  const [said, setSaid] = useState<{ zone?: ZoneId; text: string }>({ text: '' })
+  if (text && zone !== said.zone) setSaid({ zone, text })
   return (
-    <p className="ui-coming" role="status">
-      {some && long ? t('hud.stillComing', { n }) : ''}
-    </p>
+    <>
+      <p className="ui-coming" aria-hidden="true">
+        {text}
+      </p>
+      <p className="ui-sr-only" role="status">
+        {text ? said.text : ''}
+      </p>
+    </>
   )
 }

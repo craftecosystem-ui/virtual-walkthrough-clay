@@ -119,6 +119,7 @@ export default function App() {
   const rebuilt = useMuseum((s) => s.rebuilt)
   const compiled = useMuseum((s) => s.sceneCompiled)
   const entered = useMuseum((s) => s.phase === 'entered')
+  const loading = useMuseum((s) => s.phase === 'loading')
   // entered before the first view was ready (the entry screen's safety timeout): say what is happening
   const prep = usePrecompileProgress()
   const preset = withDevOverrides(QUALITY_PRESETS[tier])
@@ -134,7 +135,8 @@ export default function App() {
         <ErrorBoundary key={`${tier}${rebuilt ? ' again' : ''}`} fallback={<SceneError />}>
           <Canvas
             key={`${tier}${rebuilt ? ' again' : ''}`}
-            frameloop={compiled ? 'always' : 'never'}
+            // behind the loading screen only now and then (effects/BehindTheDoor.tsx)
+            frameloop={!compiled ? 'never' : loading ? 'demand' : 'always'}
             dpr={preset.dpr}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
             shadows={preset.shadows ? 'percentage' : false}

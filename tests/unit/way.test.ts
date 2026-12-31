@@ -179,7 +179,7 @@ describe('who will not wait', () => {
 
   it('goes in without a second press, and no graphics set-up afterwards raises the number of files again', () => {
     assert.match(fs.readFileSync('src/museum/ui/EntryScreen.tsx', 'utf8'), /phase !== 'ready'\) return\n[^\n]*\n\s*if \(useModelDownload\.getState\(\)\.skipped\) return enter\(\)/)
-    assert.match(fs.readFileSync('src/museum/effects/Precompile.tsx', 'utf8'), /\.first && !useModelDownload\.getState\(\)\.skipped\) far\.limit = AT_FIRST/)
+    assert.match(fs.readFileSync('src/museum/effects/BehindTheDoor.tsx', 'utf8'), /far\.limit = loading && !skipped \? AT_FIRST : AT_ONCE/)
   })
 
   it('on a slow line no crowd of large files stands before the room one walks to', () => {

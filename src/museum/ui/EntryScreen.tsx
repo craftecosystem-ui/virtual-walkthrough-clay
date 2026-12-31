@@ -15,6 +15,7 @@ import { DraftNote } from './Tongues'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
 import { skipDownloads, useModelDownload } from '../models/modelDownload'
+import { teamDone, teamWaiting } from '../models/teamPiece'
 import { far } from '../utils/far'
 import { Patience } from '../utils/patience'
 import { useFit } from './useFit'
@@ -117,14 +118,14 @@ export function EntryScreen() {
       const elapsed = performance.now() - mountedAt.current
       const rest = useModelDownload.getState()
       // the first room's files are here (later on the loaders bring what is farther in), and every other will be in time
-      const done = (usePrecompileProgress.getState().roomHere || (!s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)))) && rest.settled
+      const done = (usePrecompileProgress.getState().roomHere || (!s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS)))) && rest.settled && (rest.skipped || teamWaiting() === 0)
       setAssetsDone(done)
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = done && useMuseum.getState().sceneCompiled
       // as long as anything comes, or is being made ready, however slowly, the door stays shut: nobody is shown a room half done
       const { done: drawn, roomHere: begun } = usePrecompileProgress.getState()
       if (begun && !useMuseum.getState().sceneCompiled) built += Math.min(beat, 1000)
-      if (patience.over(finished, s.loaded + far.pieces + rest.bytes + drawn + (built < BUILD_MS ? built : 0), beat)) {
+      if (patience.over(finished, s.loaded + teamDone() + far.pieces + rest.bytes + drawn + (built < BUILD_MS ? built : 0), beat)) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
       const waited = elapsed + before
@@ -186,6 +187,12 @@ export function EntryScreen() {
     if (useMuseum.getState().soundOn) requestAmbientStart()
     chooseWalk(walk)
     if (withTour) window.setTimeout(() => tour.start(0), TOUR_DELAY_MS)
+  }
+
+  // pressed once is enough: they go in by themselves; the sound has to be asked for in the press itself, or Safari stays silent
+  const goInSoon = () => {
+    skipDownloads()
+    if (useMuseum.getState().soundOn) requestAmbientStart()
   }
 
   // Autostart / focus when ready.
@@ -330,8 +337,8 @@ export function EntryScreen() {
                   </span>
                 </p>
                 {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || assetPct > 80) ? 'entry.slower' : 'entry.slow')}</p>}
-                {slow > 0 && !rest.settled && (
-                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={skipDownloads}>
+                {slow > 0 && (!rest.settled || rest.skipped) && (
+                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__skip" onClick={goInSoon} disabled={rest.skipped}>
                     {t('entry.skipDownload')}
                   </button>
                 )}
